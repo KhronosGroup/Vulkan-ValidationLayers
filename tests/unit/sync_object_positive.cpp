@@ -3137,3 +3137,40 @@ TEST_F(PositiveSyncObject, ImageOwnershipTransferNormalize3dSlices) {
     m_default_queue->Submit2(m_command_buffer, vkt::Wait(semaphore));
     m_device->Wait();
 }
+
+TEST_F(PositiveSyncObject, Transition3dMipsWithDifferentSliceCounts) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_9_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance9);
+    RETURN_IF_SKIP(Init());
+
+    VkImageCreateInfo image_ci = vku::InitStructHelper();
+    image_ci.flags = VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
+    image_ci.imageType = VK_IMAGE_TYPE_3D;
+    image_ci.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image_ci.extent = {4, 4, 4};
+    image_ci.mipLevels = 3;
+    image_ci.arrayLayers = 1;
+    image_ci.samples = VK_SAMPLE_COUNT_1_BIT;
+    image_ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_ci.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (!IsImageFormatSupported(Gpu(), image_ci, 0)) {
+        GTEST_SKIP() << "3D array-compatible transfer image is not supported";
+    }
+    vkt::Image image(*m_device, image_ci);
+
+    m_command_buffer.Begin();
+    // Transition 2 slices of mip 1
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, 0, 2});
+    // Transition single slice of mip 2
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 2, 1, 0, VK_REMAINING_ARRAY_LAYERS});
+
+    // Two slices of mip 1 and the only slice of mip 2 are now in GENERAL.
+    // VK_REMAINING_ARRAY_LAYERS allows selecting the slice count per mip
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 1, 2, 0, VK_REMAINING_ARRAY_LAYERS});
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}

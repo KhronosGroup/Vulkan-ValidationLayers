@@ -79,8 +79,8 @@ class SubresourceEncoder {
           aspect_base_{0, 0, 0} {}
 
     // Create the encoder suitable to the full range (aspect mask *must* be canonical)
-    explicit SubresourceEncoder(const VkImageSubresourceRange& full_range)
-        : SubresourceEncoder(full_range, AspectParameters::Get(full_range.aspectMask)) {}
+    explicit SubresourceEncoder(const VkImageSubresourceRange& full_range, bool layers_are_depth_slices, bool corner_sampled)
+        : SubresourceEncoder(full_range, AspectParameters::Get(full_range.aspectMask), layers_are_depth_slices, corner_sampled) {}
     SubresourceEncoder(const SubresourceEncoder& from) = default;
 
     inline bool InRange(const VkImageSubresourceRange& range) const {
@@ -126,6 +126,7 @@ class SubresourceEncoder {
 
     inline IndexType AspectSize() const { return aspect_size_; }
     inline IndexType MipSize() const { return mip_size_; }
+    uint32_t LayerCountAtMip(uint32_t mip_level) const;
     inline const Subresource& Limits() const { return limits_; }
     inline const VkImageSubresourceRange& FullRange() const { return full_range_; }
     inline IndexType SubresourceCount() const { return AspectSize() * Limits().aspect_index; }
@@ -147,7 +148,8 @@ class SubresourceEncoder {
     inline VkImageSubresource IndexToVkSubresource(const IndexType& index) const { return MakeVkSubresource(Decode(index)); }
 
   protected:
-    SubresourceEncoder(const VkImageSubresourceRange& full_range, const AspectParameters* param);
+    SubresourceEncoder(const VkImageSubresourceRange& full_range, const AspectParameters* param,
+                       bool layers_are_depth_slices = false, bool corner_sampled = false);
 
     void PopulateFunctionPointers();
 
@@ -227,7 +229,13 @@ class SubresourceEncoder {
 
   private:
     VkImageSubresourceRange full_range_;
+    const bool layers_are_depth_slices_ = false;
+    const bool corner_sampled_ = false;
+
+    // Each mip reserves mip_size_ indices per aspect.
+    // A 3D mip with fewer depth slices leaves the extra indices unused
     const IndexType mip_size_;
+
     const IndexType aspect_size_;
     const VkImageAspectFlagBits* const aspect_bits_;
     IndexType (SubresourceEncoder::*encode_function_)(const Subresource&) const;

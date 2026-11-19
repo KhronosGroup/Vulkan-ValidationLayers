@@ -5705,3 +5705,49 @@ TEST_F(PositiveSyncVal, ColorWriteMaskZero) {
     vk::CmdCopyImageToBuffer(m_command_buffer, image, VK_IMAGE_LAYOUT_GENERAL, buffer, 1, &region);
     m_command_buffer.End();
 }
+
+TEST_F(PositiveSyncVal, WaitEventTransitionRemaining3dSlices) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_9_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance9);
+    RETURN_IF_SKIP(InitSyncVal());
+
+    VkImageCreateInfo image_ci = vku::InitStructHelper();
+    image_ci.flags = VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
+    image_ci.imageType = VK_IMAGE_TYPE_3D;
+    image_ci.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image_ci.extent = {4, 4, 4};
+    image_ci.mipLevels = 3;
+    image_ci.arrayLayers = 1;
+    image_ci.samples = VK_SAMPLE_COUNT_1_BIT;
+    image_ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_ci.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (!IsImageFormatSupported(Gpu(), image_ci, 0)) {
+        GTEST_SKIP() << "3D array-compatible transfer image is not supported";
+    }
+    vkt::Image image(*m_device, image_ci);
+    vkt::Buffer buffer(*m_device, 4, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+    vkt::Event event(*m_device);
+
+    VkBufferImageCopy copies[2] = {};
+    copies[0].imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 1, 0, 1};
+    copies[0].imageExtent = {1, 1, 1};
+    copies[1] = copies[0];
+    copies[1].imageSubresource.mipLevel = 2;
+
+    const VkImageSubresourceRange wait_range{VK_IMAGE_ASPECT_COLOR_BIT, 1, 1, 1, VK_REMAINING_ARRAY_LAYERS};
+    const VkImageMemoryBarrier barrier =
+        image.LayoutTransitionBarrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, wait_range);
+
+    m_command_buffer.Begin();
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 1, 2, 0, VK_REMAINING_ARRAY_LAYERS});
+    m_command_buffer.SetEvent(event, VK_PIPELINE_STAGE_TRANSFER_BIT);
+
+    // Write slice 0 of mips 1 and 2
+    vk::CmdCopyBufferToImage(m_command_buffer, buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 2, copies);
+
+    // The wait transitions only slice 1 of mip 1, so can't collide with the copy
+    m_command_buffer.WaitEvent(event, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, barrier);
+    m_command_buffer.End();
+}

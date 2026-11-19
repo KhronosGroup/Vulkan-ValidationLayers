@@ -20,7 +20,10 @@
  */
 #include "subresource_encoding.h"
 
+#include <algorithm>
 #include <array>
+
+#include "utils/image_utils.h"
 
 namespace vvl {
 Subresource::Subresource(const SubresourceEncoder& encoder, const VkImageSubresource& subres)
@@ -160,9 +163,12 @@ void SubresourceEncoder::PopulateFunctionPointers() {
     }
 }
 
-SubresourceEncoder::SubresourceEncoder(const VkImageSubresourceRange& full_range, const AspectParameters* param)
+SubresourceEncoder::SubresourceEncoder(const VkImageSubresourceRange& full_range, const AspectParameters* param,
+                                       bool layers_are_depth_slices, bool corner_sampled)
     : limits_(param->AspectMask(), full_range.levelCount, full_range.layerCount, param->AspectCount()),
       full_range_(full_range),
+      layers_are_depth_slices_(layers_are_depth_slices),
+      corner_sampled_(corner_sampled),
       mip_size_(full_range.layerCount),
       aspect_size_(mip_size_ * full_range.levelCount),
       aspect_bits_(param->AspectBits()),
@@ -180,19 +186,33 @@ SubresourceEncoder::SubresourceEncoder(const VkImageSubresourceRange& full_range
     PopulateFunctionPointers();
 }
 
-// Create an iterator like "generator" that for each increment produces the next index range matching the
-// next contiguous (in index space) section of the VkImageSubresourceRange
-// Ranges will always span the layerCount layers, and if the layerCount is the full range of the image (as known by
-// the encoder) will span the levelCount mip levels as well
+uint32_t SubresourceEncoder::LayerCountAtMip(uint32_t mip_level) const {
+    if (mip_level >= limits_.mipLevel) {
+        return 0;
+    }
+    if (!layers_are_depth_slices_) {
+        return limits_.arrayLayer;
+    }
+    return GetMipLevelSize(limits_.arrayLayer, mip_level, corner_sampled_);
+}
+
+// Create an iterator for the contiguous index ranges covered by the requested subresources.
+// Each increment advances to the next range
 SubresourceRangeGenerator::SubresourceRangeGenerator(const SubresourceEncoder& encoder, const VkImageSubresourceRange& subres_range)
     : encoder_(&encoder), isr_pos_(encoder, subres_range), pos_(), aspect_base_() {
     assert((((isr_pos_.Limits()).aspectMask & (encoder.Limits()).aspectMask) == (isr_pos_.Limits()).aspectMask));
     assert((isr_pos_.Limits()).baseMipLevel + (isr_pos_.Limits()).levelCount <= (encoder.Limits()).mipLevel);
     assert((isr_pos_.Limits()).baseArrayLayer + (isr_pos_.Limits()).layerCount <= (encoder.Limits()).arrayLayer);
 
+    if (subres_range.levelCount == 0) {
+        return;
+    }
+
     // To see if we have a full range special case, need to compare the subres_range against the *encoders* limits
     const auto& limits = encoder.Limits();
-    if ((subres_range.baseArrayLayer == 0 && subres_range.layerCount == limits.arrayLayer)) {
+    const uint32_t last_mip = subres_range.baseMipLevel + (subres_range.levelCount - 1);
+    if (subres_range.baseArrayLayer == 0 && subres_range.layerCount == limits.arrayLayer &&
+        encoder.LayerCountAtMip(last_mip) == limits.arrayLayer) {
         if ((subres_range.baseMipLevel == 0) && (subres_range.levelCount == limits.mipLevel)) {
             if (subres_range.aspectMask == limits.aspectMask) {
                 // Full range
@@ -254,10 +274,9 @@ SubresourceRangeGenerator& SubresourceRangeGenerator::operator++() {
             isr_pos_.aspectMask = 0;
         }
     } else {
-        // Note: for the layerCount < full_range.layerCount case, because the generated ranges per mip_level are discontinuous
-        // we have to do each individual array of ranges
-        pos_ += encoder_->MipSize();
+        pos_.begin += encoder_->MipSize();
         isr_pos_.SeekMip(isr_pos_.Limits().baseMipLevel + mip_index_);
+        pos_.end = pos_.begin + std::min(isr_pos_.Limits().layerCount, encoder_->LayerCountAtMip(isr_pos_.mipLevel));
     }
     return *this;
 }
