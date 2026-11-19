@@ -161,7 +161,7 @@ Image::Image(const vvl::DeviceState& dev_data, VkImage img, const VkImageCreateI
       metal_image_export(GetMetalExport(pCreateInfo, VK_EXPORT_METAL_OBJECT_TYPE_METAL_TEXTURE_BIT_EXT)),
       metal_io_surface_export(GetMetalExport(pCreateInfo, VK_EXPORT_METAL_OBJECT_TYPE_METAL_IOSURFACE_BIT_EXT)),
 #endif  // VK_USE_PLATFORM_METAL_EXT
-      subresource_encoder(GetSubresourceEncoderRange()),
+      subresource_encoder(MakeSubresourceEncoder()),
       store_device_as_workaround(dev_data.device),  // TODO REMOVE WHEN encoder can be const
       supported_video_profiles(dev_data.video_profile_cache_.Get(
           dev_data.physical_device, vku::FindStructInPNextChain<VkVideoProfileListInfoKHR>(pCreateInfo->pNext))) {
@@ -204,7 +204,7 @@ Image::Image(const vvl::DeviceState& dev_data, VkImage img, const VkImageCreateI
       metal_image_export(GetMetalExport(pCreateInfo, VK_EXPORT_METAL_OBJECT_TYPE_METAL_TEXTURE_BIT_EXT)),
       metal_io_surface_export(GetMetalExport(pCreateInfo, VK_EXPORT_METAL_OBJECT_TYPE_METAL_IOSURFACE_BIT_EXT)),
 #endif  // VK_USE_PLATFORM_METAL_EXT
-      subresource_encoder(GetSubresourceEncoderRange()),
+      subresource_encoder(MakeSubresourceEncoder()),
       store_device_as_workaround(dev_data.device),  // TODO REMOVE WHEN encoder can be const
       supported_video_profiles(dev_data.video_profile_cache_.Get(
           dev_data.physical_device, vku::FindStructInPNextChain<VkVideoProfileListInfoKHR>(pCreateInfo->pNext))) {
@@ -478,8 +478,10 @@ VkImageSubresourceRange Image::NormalizeSubresourceRange(VkImageSubresourceRange
 
 VkImageSubresourceRange Image::NormalizeImageLayoutRange(VkImageSubresourceRange transition_range) const {
     transition_range.levelCount = GetEffectiveLevelCount(transition_range, create_info.mipLevels);
-    // The encoder's layer limit already accounts for whether per-slice layouts are supported
-    transition_range.layerCount = GetEffectiveLayerCount(transition_range, subresource_encoder.Limits().arrayLayer);
+
+    const uint32_t layer_count_at_base_mip = subresource_encoder.LayerCountAtMip(transition_range.baseMipLevel);
+    transition_range.layerCount = GetEffectiveLayerCount(transition_range, layer_count_at_base_mip);
+
     transition_range.aspectMask = NormalizeAspectMask(transition_range.aspectMask, create_info.format);
     return transition_range;
 }
@@ -489,12 +491,13 @@ uint32_t Image::NormalizeLayerCount(const VkImageSubresourceLayers& resource) co
                                                               : resource.layerCount;
 }
 
-VkImageSubresourceRange Image::GetSubresourceEncoderRange() const {
+SubresourceEncoder Image::MakeSubresourceEncoder() const {
     VkImageSubresourceRange encoder_range = full_range;
     if (can_transition_depth_slices) {
         encoder_range.layerCount = create_info.extent.depth;
     }
-    return encoder_range;
+    const bool corner_sampled = (create_flags & VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV) != 0;
+    return SubresourceEncoder(encoder_range, can_transition_depth_slices, corner_sampled);
 }
 
 void Image::SetInitialLayoutMap() {
@@ -525,9 +528,8 @@ void Image::SetInitialLayoutMap() {
         new_layout_map = std::make_shared<ImageLayoutMap>(subresource_encoder.SubresourceCount());
         new_layout_map_lock = std::make_shared<std::shared_mutex>();
 
-        for (auto range_gen = RangeGenerator(subresource_encoder); range_gen->non_empty(); ++range_gen) {
-            new_layout_map->insert(new_layout_map->end(), std::make_pair(*range_gen, create_info.initialLayout));
-        }
+        const SubresourceEncoder::IndexRange all_indices(0, subresource_encoder.SubresourceCount());
+        new_layout_map->insert(new_layout_map->end(), std::make_pair(all_indices, create_info.initialLayout));
     }
     layout_map = std::move(new_layout_map);
     layout_map_lock = std::move(new_layout_map_lock);

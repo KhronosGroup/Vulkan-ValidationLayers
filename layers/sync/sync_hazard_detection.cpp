@@ -373,8 +373,7 @@ HazardResult AccessContext::DetectImageBarrierHazard(const vvl::Image& image, co
                                                      AccessContext::DetectOptions options) const {
     EventBarrierHazardDetector detector(SyncAccessIndex::SYNC_IMAGE_LAYOUT_TRANSITION, src_exec_scope, src_access_scope, scope_map,
                                         queue_id, scope_tag);
-    // TODO: Use MakeBarrierRangeGen once VK_REMAINING_ARRAY_LAYERS is expanded using the selected mip's depth
-    ImageRangeGen range_gen = SubState(image).MakeImageRangeGen(subresource_range, false);
+    ImageRangeGen range_gen = SubState(image).MakeBarrierRangeGen(subresource_range);
     return DetectHazardGeneratedRangeGen(detector, range_gen, options);
 }
 

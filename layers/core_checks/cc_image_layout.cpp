@@ -1088,12 +1088,9 @@ bool CoreChecks::ValidateImageBarrierLayouts(const vvl::CommandBuffer& cb_state,
         // comparison and won't appear in the error message (messages require original, non-normalized layouts)
         auto old_layout = NormalizeSynchronization2Layout(image_barrier.subresourceRange.aspectMask, image_barrier.oldLayout);
 
-        auto normalized_isr = image_state.NormalizeSubresourceRange(image_barrier.subresourceRange);
+        VkImageSubresourceRange normalized_isr = image_state.NormalizeImageLayoutRange(image_barrier.subresourceRange);
         normalized_isr.aspectMask = test_aspect;
 
-        // TODO: InRange check is needed here because barrier's subresource range is an API input (can be arbitrary data),
-        // but regular normalization does not produce correct range to track image layouts (need to use similar logic
-        // that is used to initialize range encoder)
         if (image_state.subresource_encoder.InRange(normalized_isr)) {
             skip |= ForEachMatchingLayoutMapRange(
                 *layout_map, RangeGenerator(image_state.subresource_encoder, normalized_isr),

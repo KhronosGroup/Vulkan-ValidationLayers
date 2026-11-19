@@ -5141,3 +5141,40 @@ TEST_F(NegativeSyncObject, BarrierSeparateStencilUsage) {
 
     m_command_buffer.End();
 }
+
+TEST_F(NegativeSyncObject, OldLayoutMismatchInRemaining3dSlices) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_9_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance9);
+    RETURN_IF_SKIP(Init());
+
+    VkImageCreateInfo image_ci = vku::InitStructHelper();
+    image_ci.flags = VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
+    image_ci.imageType = VK_IMAGE_TYPE_3D;
+    image_ci.format = VK_FORMAT_R8G8B8A8_UNORM;
+    image_ci.extent = {2, 2, 2};
+    image_ci.mipLevels = 1;
+    image_ci.arrayLayers = 1;
+    image_ci.samples = VK_SAMPLE_COUNT_1_BIT;
+    image_ci.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_ci.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (!IsImageFormatSupported(Gpu(), image_ci, 0)) {
+        GTEST_SKIP() << "3D array-compatible transfer image is not supported";
+    }
+    vkt::Image image(*m_device, image_ci);
+
+    m_command_buffer.Begin();
+    // Both slices to GENERAL
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 2});
+    // Slice 1 to DST_OPTIMAL, slice 0 remains GENERAL
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 1, 1});
+
+    // Only slice 0 still matches oldLayout
+    m_errorMonitor->SetDesiredError("VUID-VkImageMemoryBarrier-oldLayout-01197");
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                      {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, VK_REMAINING_ARRAY_LAYERS});
+    m_errorMonitor->VerifyFound();
+    m_command_buffer.End();
+}

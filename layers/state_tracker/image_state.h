@@ -228,9 +228,11 @@ class Image : public Bindable, public SubStateManager<ImageSubState> {
     std::string DescribeSubresourceLayers(const VkImageSubresourceLayers &subresource) const;
 
     VkImageSubresourceRange NormalizeSubresourceRange(VkImageSubresourceRange subresource_range) const;
+
     // Normalizes a barrier or host transition range.
-    // Layers represent 3D depth slices when per-slice layouts are supported
+    // For 3D slice ranges, resolve VK_REMAINING_ARRAY_LAYERS using the base mip's depth
     VkImageSubresourceRange NormalizeImageLayoutRange(VkImageSubresourceRange transition_range) const;
+
     uint32_t NormalizeLayerCount(const VkImageSubresourceLayers &resource) const;
 
     void SetInitialLayoutMap();
@@ -274,10 +276,9 @@ class Image : public Bindable, public SubStateManager<ImageSubState> {
     void NotifyInvalidate(const StateObject::NodeList &invalid_nodes, bool unlink) override;
 
   private:
-    // Subresource encoder need to take into account that 3d image can have a separate layout
-    // per slice, if supported by the implementation. This adjusts the layout range so
-    // layouts map can address each slice.
-    VkImageSubresourceRange GetSubresourceEncoderRange() const;
+    // Create the encoder for the image layout map. If a 3D image supports per-slice
+    // layout transitions, the encoder gives each depth slice of each mip its own index
+    SubresourceEncoder MakeSubresourceEncoder() const;
 
     // The sparse tracker is 128 bytes vs the linear 40 bytes
     // Assume sparse images are more rare and trade 88 bytes for a small indirection if using sparse
