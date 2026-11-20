@@ -427,6 +427,40 @@ TEST_F(PositiveThreading, InternallySynchronizedQueues) {
     queue.Wait();
 }
 
+TEST_F(PositiveThreading, InternallySynchronizedQueueLabels) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_INTERNALLY_SYNCHRONIZED_QUEUES_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::internallySynchronizedQueues);
+    queue_create_flags_ = VK_DEVICE_QUEUE_CREATE_INTERNALLY_SYNCHRONIZED_BIT_KHR;
+    RETURN_IF_SKIP(Init());
+
+    VkDebugUtilsLabelEXT label = vku::InitStructHelper();
+    label.pLabelName = "region";
+    vkt::CommandBuffer begin_label(*m_device, m_command_pool);
+    begin_label.Begin(VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT);
+    vk::CmdBeginDebugUtilsLabelEXT(begin_label, &label);
+    begin_label.End();
+
+    vkt::CommandBuffer end_label(*m_device, m_command_pool);
+    end_label.Begin(VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT);
+    vk::CmdEndDebugUtilsLabelEXT(end_label);
+    end_label.End();
+
+    // Each submit closes and reopens the region, so either submission order is valid
+    m_default_queue->Submit(begin_label);
+    const std::vector<VkCommandBuffer> batch = {end_label, begin_label};
+    auto submit = [&]() {
+        for (int i = 0; i < 128; ++i) {
+            m_default_queue->Submit(batch);
+        }
+    };
+    std::thread worker(submit);
+    submit();
+    worker.join();
+    m_default_queue->SubmitAndWait(end_label);
+}
+
 TEST_F(PositiveThreading, CreateDestroyRenderPass) {
     TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13535");
     RETURN_IF_SKIP(Init());

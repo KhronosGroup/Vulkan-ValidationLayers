@@ -30,6 +30,7 @@
 #include <condition_variable>
 #include <deque>
 #include <future>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <thread>
@@ -50,8 +51,7 @@ struct CommandBufferSubmitInfo {
     std::shared_ptr<vvl::CommandBuffer> cb;
 
     // Snapshot of the queue's debug label stack at the start of this command buffer.
-    // Errors can be reported when Queue::cmdbuf_label_stack has already advanced
-    // (e.g. GPU-AV post-submit error reporting, deferred wait-before-signal batches in core checks).
+    // Errors can be reported after later submissions have changed the queue's labels
     std::vector<std::string> initial_label_stack;
 };
 
@@ -209,17 +209,28 @@ class Queue : public StateObject, public SubStateManager<QueueSubState> {
 
     const VkDeviceQueueCreateFlags create_flags;
 
-    // Track command buffer label stack across all command buffers submitted to this queue.
-    // Access to this variable relies on external queue synchronization.
-    std::vector<std::string> cmdbuf_label_stack;
+    // Command buffer debug label state (vkCmdBegin/EndDebugUtilsLabelEXT) tracked across submits on this queue.
+    struct LabelState {
+        std::vector<std::string> stack;
 
-    // Track the last closed label. It is used in the error messages to help locate unbalanced vkCmdEndDebugUtilsLabelEXT command.
-    // Access to this variable relies on external queue synchronization.
-    std::string last_closed_cmdbuf_label;
+        // Used in error messages to help locate an unbalanced vkCmdEndDebugUtilsLabelEXT.
+        std::string last_closed;
 
-    // Stop per-queue label tracking after the first label mismatch error.
-    // Access to this variable relies on external queue synchronization.
-    bool found_unbalanced_cmdbuf_label = false;
+        // Stop tracking and reporting after the first mismatch.
+        // Once unbalanced, the stack cannot be reasoned about
+        bool unbalanced = false;
+
+        // Returns true on the first unmatched end label
+        bool Update(const CommandBuffer& cb);
+    };
+    LabelState GetLabelState() const {
+        std::lock_guard guard(label_mutex_);
+        return label_state_;
+    }
+    void SetLabelState(LabelState&& state) {
+        std::lock_guard guard(label_mutex_);
+        label_state_ = std::move(state);
+    }
 
     // If at any point this queue was used for specific queue operations
     bool is_used_for_presentation = false;     // QueuePresent
@@ -278,6 +289,10 @@ class Queue : public StateObject, public SubStateManager<QueueSubState> {
     // FindTimelineWaitWithoutResolvingSignal cannot miss unresolved timeline waits,
     // but it can iterate a bit longer.
     std::atomic_uint32_t timeline_wait_count_ = 0;
+
+    // Leaf lock, kept separate from lock_ to avoid lock-order inversions with validation-object locks
+    mutable std::mutex label_mutex_;
+    LabelState label_state_;
 };
 
 class QueueSubState {
