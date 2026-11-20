@@ -63,6 +63,25 @@ void vvl::QueueSubmission::EndUse() {
     }
 }
 
+bool vvl::Queue::LabelState::Update(const CommandBuffer& cb_state) {
+    if (unbalanced) {
+        return false;
+    }
+    for (const auto& command : cb_state.GetLabelCommands()) {
+        if (command.begin) {
+            stack.push_back(command.label_name);
+        } else {
+            if (stack.empty()) {
+                unbalanced = true;
+                return true;
+            }
+            last_closed = std::move(stack.back());
+            stack.pop_back();
+        }
+    }
+    return false;
+}
+
 uint64_t vvl::Queue::PreSubmit(std::vector<vvl::QueueSubmission>&& submissions) {
     if (!submissions.empty()) {
         submissions.back().is_last_submission = true;

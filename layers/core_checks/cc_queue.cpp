@@ -40,9 +40,7 @@ struct CommandBufferSubmitState {
     const CoreChecks& core;
     const vvl::Queue& queue_state;
     std::vector<VkCommandBuffer> current_cmds;
-    std::vector<std::string> cmdbuf_label_stack;
-    std::string last_closed_cmdbuf_label;
-    bool found_unbalanced_cmdbuf_label;
+    vvl::Queue::LabelState labels;
 
     // The "local" prefix is about tracking state across command buffers of a *single* QueueSubmit command.
     // This does not accumulate state from the previous submissions.
@@ -50,13 +48,7 @@ struct CommandBufferSubmitState {
     EventSignalStateMap local_event_signal_states;
     vvl::unordered_map<VkVideoSessionKHR, vvl::VideoSessionDeviceState> local_video_session_state{};
 
-    CommandBufferSubmitState(const CoreChecks& c, const vvl::Queue& q) : core(c), queue_state(q) {
-        // Queue label state is updated during PostRecord phase.
-        // Copy state to be able to track labels during validation.
-        cmdbuf_label_stack = queue_state.cmdbuf_label_stack;
-        last_closed_cmdbuf_label = queue_state.last_closed_cmdbuf_label;
-        found_unbalanced_cmdbuf_label = queue_state.found_unbalanced_cmdbuf_label;
-    }
+    CommandBufferSubmitState(const CoreChecks& c, const vvl::Queue& q) : core(c), queue_state(q), labels(q.GetLabelState()) {}
 
     bool Validate(const Location& loc, const vvl::CommandBuffer& cb_state, uint32_t perf_pass) {
         bool skip = false;
@@ -122,30 +114,13 @@ struct CommandBufferSubmitState {
   private:
     bool ValidateCmdBufLabelMatching(const Location& loc, const vvl::CommandBuffer& cb_state) {
         bool skip = false;
-        if (found_unbalanced_cmdbuf_label) {
-            // We already reported an error. After the first error, do not perform further validation or state tracking.
-            // The assumption that after label mismatch the label stack is corrupted and can't be reasoned about.
-            return skip;
-        }
-        for (const auto& command : cb_state.GetLabelCommands()) {
-            if (command.begin) {
-                cmdbuf_label_stack.emplace_back(command.label_name);
-            } else {
-                if (cmdbuf_label_stack.empty()) {
-                    found_unbalanced_cmdbuf_label = true;
-                    break;
-                }
-                last_closed_cmdbuf_label = cmdbuf_label_stack.back();
-                cmdbuf_label_stack.pop_back();
-            }
-        }
-        if (found_unbalanced_cmdbuf_label) {
+        if (labels.Update(cb_state)) {
             std::string previous_debug_region;
-            if (last_closed_cmdbuf_label.empty()) {
+            if (labels.last_closed.empty()) {
                 previous_debug_region = "There are no previous debug regions before the invalid command.";
             } else {
                 previous_debug_region =
-                    std::string("The previous debug region before the invalid command is '") + last_closed_cmdbuf_label + "'.";
+                    std::string("The previous debug region before the invalid command is '") + labels.last_closed + "'.";
             }
             skip |= core.LogError("VUID-vkCmdEndDebugUtilsLabelEXT-commandBuffer-01912", cb_state.Handle(), loc,
                                   "(%s) contains vkCmdEndDebugUtilsLabelEXT that does not have a matching "

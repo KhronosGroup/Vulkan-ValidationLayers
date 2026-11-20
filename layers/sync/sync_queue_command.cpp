@@ -267,7 +267,7 @@ QueueSubmitCommand::QueueSubmitCommand(const SyncValidator& validator, QueueId q
       queue_id(queue_id),
       fence(fence),
       submit_func(submit_func),
-      initial_label_stack(validator.GetQueueState(queue_id).GetQueue()->cmdbuf_label_stack) {
+      initial_label_stack(validator.GetQueueState(queue_id).GetQueue()->GetLabelState().stack) {
     batches.reserve(submits.size());
     for (const VkSubmitInfo2& submit : submits) {
         SubmitBatch& batch = batches.emplace_back();

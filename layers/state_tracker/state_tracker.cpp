@@ -1512,24 +1512,6 @@ void DeviceState::PreCallRecordDestroyDevice(VkDevice device, const VkAllocation
     // device destroy order.
 }
 
-static void UpdateCmdBufLabelStack(const CommandBuffer& cb_state, Queue& queue_state) {
-    if (queue_state.found_unbalanced_cmdbuf_label) {
-        return;
-    }
-    for (const auto& command : cb_state.GetLabelCommands()) {
-        if (command.begin) {
-            queue_state.cmdbuf_label_stack.push_back(command.label_name);
-        } else {
-            if (queue_state.cmdbuf_label_stack.empty()) {
-                queue_state.found_unbalanced_cmdbuf_label = true;
-                return;
-            }
-            queue_state.last_closed_cmdbuf_label = queue_state.cmdbuf_label_stack.back();
-            queue_state.cmdbuf_label_stack.pop_back();
-        }
-    }
-}
-
 // This is a common location where we can detect queue submit about to occur.
 // This is designed to capture "snapshots" of what VVL looks like, but at arbitrary time.
 void DeviceState::CheckDebugCapture() const {
@@ -1552,13 +1534,14 @@ void DeviceState::PreCallRecordQueueSubmit(VkQueue queue, uint32_t submitCount, 
     CheckDebugCapture();
     auto queue_state = Get<Queue>(queue);
     std::vector<QueueSubmission> submissions;
-    submissions.reserve(submitCount);
     if (submitCount == 0) {
-        QueueSubmission submission(record_obj.location);
-        submission.AddFence(Get<Fence>(fence));
-        submissions.emplace_back(std::move(submission));
+        submissions.emplace_back(record_obj.location).AddFence(Get<Fence>(fence));
+        queue_state->PreSubmit(std::move(submissions));
+        return;
     }
 
+    auto labels = queue_state->GetLabelState();
+    submissions.reserve(submitCount);
     // Now process each individual submit
     for (uint32_t submit_i = 0; submit_i < submitCount; submit_i++) {
         const VkSubmitInfo* submit = &pSubmits[submit_i];
@@ -1592,8 +1575,8 @@ void DeviceState::PreCallRecordQueueSubmit(VkQueue queue, uint32_t submitCount, 
 
         for (const VkCommandBuffer& cb : make_span(submit->pCommandBuffers, submit->commandBufferCount)) {
             if (auto cb_state = GetWrite<CommandBuffer>(cb)) {
-                submission.AddCommandBuffer(cb_state, queue_state->cmdbuf_label_stack);
-                UpdateCmdBufLabelStack(*cb_state, *queue_state);
+                submission.AddCommandBuffer(cb_state, labels.stack);
+                labels.Update(*cb_state);
             }
         }
         if (submit_i == (submitCount - 1) && fence != VK_NULL_HANDLE) {
@@ -1603,6 +1586,7 @@ void DeviceState::PreCallRecordQueueSubmit(VkQueue queue, uint32_t submitCount, 
         submissions.emplace_back(std::move(submission));
     }
 
+    queue_state->SetLabelState(std::move(labels));
     queue_state->PreSubmit(std::move(submissions));
 }
 
@@ -1626,13 +1610,14 @@ void DeviceState::PreCallRecordQueueSubmit2(VkQueue queue, uint32_t submitCount,
     CheckDebugCapture();
     auto queue_state = Get<Queue>(queue);
     std::vector<QueueSubmission> submissions;
-    submissions.reserve(submitCount);
     if (submitCount == 0) {
-        QueueSubmission submission(record_obj.location);
-        submission.AddFence(Get<Fence>(fence));
-        submissions.emplace_back(std::move(submission));
+        submissions.emplace_back(record_obj.location).AddFence(Get<Fence>(fence));
+        queue_state->PreSubmit(std::move(submissions));
+        return;
     }
 
+    auto labels = queue_state->GetLabelState();
+    submissions.reserve(submitCount);
     for (uint32_t submit_i = 0; submit_i < submitCount; submit_i++) {
         const VkSubmitInfo2KHR& submit = pSubmits[submit_i];
         Location submit_loc = record_obj.location.dot(Struct::VkSubmitInfo2, Field::pSubmits, submit_i);
@@ -1654,8 +1639,8 @@ void DeviceState::PreCallRecordQueueSubmit2(VkQueue queue, uint32_t submitCount,
 
         for (const VkCommandBufferSubmitInfo& cb_info : make_span(submit.pCommandBufferInfos, submit.commandBufferInfoCount)) {
             if (auto cb_state = GetWrite<CommandBuffer>(cb_info.commandBuffer)) {
-                submission.AddCommandBuffer(cb_state, queue_state->cmdbuf_label_stack);
-                UpdateCmdBufLabelStack(*cb_state, *queue_state);
+                submission.AddCommandBuffer(cb_state, labels.stack);
+                labels.Update(*cb_state);
             }
         }
         if (submit_i == (submitCount - 1)) {
@@ -1664,6 +1649,7 @@ void DeviceState::PreCallRecordQueueSubmit2(VkQueue queue, uint32_t submitCount,
 
         submissions.emplace_back(std::move(submission));
     }
+    queue_state->SetLabelState(std::move(labels));
     queue_state->PreSubmit(std::move(submissions));
 }
 
