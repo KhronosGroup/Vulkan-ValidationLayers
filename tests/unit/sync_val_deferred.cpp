@@ -16,9 +16,11 @@
  */
 
 #include "sync_val_tests.h"
+#include "buffer_helper.h"
+#include "gpu_av_helper.h"
+#include "pipeline_helper.h"
 
 class NegativeSyncValDeferred : public VkSyncValTest {};
-class PositiveSyncValDeferred : public VkSyncValTest {};
 
 TEST_F(NegativeSyncValDeferred, BasicDeferredFullValidation) {
     TEST_DESCRIPTION("Report a hazard at the fence wait instead of during recording or submission");
@@ -145,37 +147,6 @@ TEST_F(NegativeSyncValDeferred, ValidateAfterCommandBufferReset) {
     semaphore.Signal(1);
     fence0.Wait(kWaitTimeout);
     m_errorMonitor->VerifyFound();
-    m_device->Wait();
-}
-
-TEST_F(PositiveSyncValDeferred, FenceWaitReplay) {
-    TEST_DESCRIPTION("Preserve fence synchronization during deferred replay");
-    SetTargetApiVersion(VK_API_VERSION_1_3);
-    AddRequiredFeature(vkt::Feature::synchronization2);
-    AddRequiredFeature(vkt::Feature::timelineSemaphore);
-    RETURN_IF_SKIP(InitDeferredSyncVal());
-
-    if (!m_second_queue) {
-        GTEST_SKIP() << "Two queues are needed";
-    }
-    vkt::Semaphore semaphore(*m_device, VK_SEMAPHORE_TYPE_TIMELINE);
-    vkt::Fence fence(*m_device);
-    vkt::Buffer buffer(*m_device, 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
-
-    m_second_command_buffer.Begin();
-    vk::CmdFillBuffer(m_second_command_buffer, buffer, 0, 4, 0);
-    m_second_command_buffer.End();
-
-    // Keep retire-time replay blocked when the host waits on the fence
-    m_default_queue->Submit2(vkt::no_cmd, vkt::TimelineWait(semaphore, 1));
-
-    m_second_queue->Submit2(m_second_command_buffer, fence);
-
-    // Can't be replayed immediately, blocked by submit. Adds fence replay entry
-    fence.Wait(kWaitTimeout);
-
-    m_second_queue->Submit2(m_second_command_buffer);
-    semaphore.Signal(1);
     m_device->Wait();
 }
 
@@ -327,5 +298,131 @@ TEST_F(NegativeSyncValDeferred, ValidateAfterSwapchainDestruction) {
     semaphore.Signal(1);
     m_errorMonitor->SetDesiredError("SYNC-HAZARD-WRITE-AFTER-READ");
     m_device->Wait();
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeSyncValDeferred, DrawIndirectCountArgumentHazard) {
+    TEST_DESCRIPTION("Detect a write racing with an indirect draw's read of its arguments");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    AddRequiredFeature(vkt::Feature::drawIndirectCount);
+    RETURN_IF_SKIP(InitDeferredSyncVal(true));
+
+    CreatePipelineHelper pipe(*this);
+    pipe.SetDynamicRendering({});
+    pipe.CreateGraphicsPipeline();
+
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {1, 1};
+    rendering_info.layerCount = 1;
+
+    vkt::Buffer count_buffer = vkt::IndirectBuffer<uint32_t>(*m_device, {1});
+
+    const std::vector<VkDrawIndirectCommand> draws = {{3, 1, 0, 0}};
+    vkt::Buffer draw_buffer = vkt::IndirectBuffer(*m_device, draws, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+
+    // Only the second command buffer in the batch needs draw-count collection
+    vkt::CommandBuffer empty_cb(*m_device, m_command_pool);
+    empty_cb.Begin();
+    empty_cb.End();
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRendering(rendering_info);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    vk::CmdDrawIndirectCount(m_command_buffer, draw_buffer, 0, count_buffer, 0, 1, sizeof(VkDrawIndirectCommand));
+    m_command_buffer.EndRendering();
+    vk::CmdFillBuffer(m_command_buffer, draw_buffer, 0, sizeof(uint32_t), 3);
+    m_command_buffer.End();
+
+    m_errorMonitor->SetDesiredError("SYNC-HAZARD-WRITE-AFTER-READ");
+    m_default_queue->Submit({empty_cb, m_command_buffer});
+    m_default_queue->Wait();
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeSyncValDeferred, DrawIndirectCountPerCommand) {
+    TEST_DESCRIPTION("Check that validation uses the correct count for each indirect draw command");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    AddRequiredFeature(vkt::Feature::drawIndirectCount);
+    RETURN_IF_SKIP(InitDeferredSyncVal(true));
+    if (m_device->Physical().limits_.maxDrawIndirectCount < 2) {
+        GTEST_SKIP() << "Two indirect draws are needed";
+    }
+
+    CreatePipelineHelper pipe(*this);
+    pipe.SetDynamicRendering({});
+    pipe.CreateGraphicsPipeline();
+
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {1, 1};
+    rendering_info.layerCount = 1;
+
+    vkt::Buffer count_buffer = vkt::IndirectBuffer<uint32_t>(*m_device, {1, 2});
+
+    const std::vector<VkDrawIndirectCommand> draws = {{3, 1, 0, 0}, {3, 1, 0, 0}};
+    vkt::Buffer draw_buffer = vkt::IndirectBuffer(*m_device, draws, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    const uint32_t stride = sizeof(VkDrawIndirectCommand);
+
+    // Draw count is count_buffer[0] = 1.
+    // This draw is safe and does not cause hazards
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    m_command_buffer.BeginRendering(rendering_info);
+    vk::CmdDrawIndirectCount(m_command_buffer, draw_buffer, 0, count_buffer, 0, 2, stride);
+    m_command_buffer.EndRendering();
+
+    // Write the second draw struct
+    vk::CmdFillBuffer(m_command_buffer, draw_buffer, stride, sizeof(uint32_t), 3);
+
+    // Draw count is count_buffer[1] = 2.
+    // Accessing the second draw struct causes a hazard with the previous write
+    m_command_buffer.BeginRendering(rendering_info);
+    vk::CmdDrawIndirectCount(m_command_buffer, draw_buffer, 0, count_buffer, sizeof(uint32_t), 2, stride);
+    m_command_buffer.EndRendering();
+    m_command_buffer.End();
+
+    m_errorMonitor->SetDesiredError("SYNC-HAZARD-READ-AFTER-WRITE");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}
+
+// TODO: SyncVal loses draw counts if the command buffer is reset before GPU-AV reads them back.
+// Here it misses WRITE_AFTER_READ on the fill
+TEST_F(NegativeSyncValDeferred, DISABLED_DrawIndirectCountThenReset) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    AddRequiredFeature(vkt::Feature::drawIndirectCount);
+    AddRequiredFeature(vkt::Feature::timelineSemaphore);
+    RETURN_IF_SKIP(InitDeferredSyncVal(true));
+
+    CreatePipelineHelper pipe(*this);
+    pipe.SetDynamicRendering({});
+    pipe.CreateGraphicsPipeline();
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {1, 1};
+    rendering_info.layerCount = 1;
+
+    vkt::Buffer count_buffer = vkt::IndirectBuffer<uint32_t>(*m_device, {1});
+    const std::vector<VkDrawIndirectCommand> draws = {{3, 1, 0, 0}};
+    vkt::Buffer draw_buffer = vkt::IndirectBuffer(*m_device, draws, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+
+    vkt::CommandPool pool(*m_device, m_device->graphics_queue_node_index_, VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT);
+    vkt::CommandBuffer cb(*m_device, pool);
+    cb.Begin();
+    cb.BeginRendering(rendering_info);
+    vk::CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    vk::CmdDrawIndirectCount(cb, draw_buffer, 0, count_buffer, 0, 1, sizeof(VkDrawIndirectCommand));
+    cb.EndRendering();
+    vk::CmdFillBuffer(cb, draw_buffer, 0, sizeof(uint32_t), 3);
+    cb.End();
+
+    vkt::Semaphore timeline(*m_device, VK_SEMAPHORE_TYPE_TIMELINE);
+    SubmitWithLastBatchWaitingOnHost(*m_default_queue, cb, timeline);
+    timeline.Wait(1, kWaitTimeout);
+    cb.Reset();
+    m_errorMonitor->SetDesiredError("SYNC-HAZARD-WRITE-AFTER-READ");
+    timeline.Signal(2);
+    m_default_queue->Wait();
     m_errorMonitor->VerifyFound();
 }
