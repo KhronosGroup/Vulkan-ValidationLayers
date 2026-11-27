@@ -324,8 +324,7 @@ struct InterfaceSlot {
     const uint32_t bit_width = 0;
 
     // For a block member, this is the variable's OpDecorate flags combined with the member's OpMemberDecorate flags
-    // (decoration such as Flat can be on either and applies the same way)
-    // Always zero for members of nested structs.
+    // (decoration such as Flat can be on either and applies the same way), including those of any enclosing structs
     const uint32_t decoration_flags = 0;
 
     uint32_t Location() const { return slot / 4; }
@@ -426,7 +425,6 @@ struct StageInterfaceVariable : public VariableBase {
     uint32_t array_size = 1;  // flatten size of all dimensions; 1 if no array
     const Instruction &base_type;
     const bool is_built_in;
-    bool nested_struct;
 
     const std::vector<InterfaceSlot> interface_slots;  // Only for User Defined variables
     const std::vector<spv::BuiltIn> built_in_block;
