@@ -683,8 +683,8 @@ TEST_F(NegativeShaderInterface, VsFsTypeMismatchBlockArrayOfStruct) {
 
         out block {
             layout(location=0) float x;
-            layout(location=6) S[2] y; // each array is 4 locations slots
-            layout(location=14) int[4] z;
+            layout(location=2) S[2] y; // each array is 4 locations slots
+            layout(location=10) int[4] z;
         } outBlock;
 
         void main() {
@@ -703,8 +703,8 @@ TEST_F(NegativeShaderInterface, VsFsTypeMismatchBlockArrayOfStruct) {
 
         in block {
             layout(location=0) float x;
-            layout(location=6) S[2] y;
-            layout(location=14) int[4] z;
+            layout(location=2) S[2] y;
+            layout(location=10) int[4] z;
         } inBlock;
 
         layout(location=0) out vec4 color;
@@ -2849,22 +2849,22 @@ TEST_F(NegativeShaderInterface, PhysicalStorageBufferNested) {
     m_errorMonitor->VerifyFound();
 }
 
-// More interface checks that require deeping spirv matching
-// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/11267
-TEST_F(NegativeShaderInterface, DISABLED_NestedStructInBlock) {
+TEST_F(NegativeShaderInterface, NestedStructInBlock) {
     ASSERT_NO_FATAL_FAILURE(Init());
     ASSERT_NO_FATAL_FAILURE(InitRenderTarget());
 
     const char vsSource[] = R"glsl(
         #version 450
         struct Foo {
-            vec2 a;
+            float a[8];
+            vec4 b;
         };
         layout(location = 0) out block {
             Foo foo;
         } testBlock;
         void main(void) {
-            testBlock.foo.a = vec2(0);
+            testBlock.foo.a[0] = 0.0;
+            testBlock.foo.b = vec4(0);
         }
     )glsl";
 
@@ -2887,6 +2887,277 @@ TEST_F(NegativeShaderInterface, DISABLED_NestedStructInBlock) {
 
     auto set_info = [&](CreatePipelineHelper& info) { info.shader_stages_ = {vs.GetStageCreateInfo(), fs.GetStageCreateInfo()}; };
     CreatePipelineHelper::OneshotTest(*this, set_info, kErrorBit, "VUID-RuntimeSpirv-OpEntryPoint-07754");
+}
+
+TEST_F(NegativeShaderInterface, LocationAssignmentMultipleLocations) {
+    TEST_DESCRIPTION("Matrices and arrays take one Location per column/element, 64-bit columns take 2");
+    AddRequiredFeature(vkt::Feature::shaderFloat64);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    // mat3 and float[3] take 3 Locations each, y is at Location 6
+    const char* vs_source1 = R"glsl(
+        #version 450
+        layout(location = 0) out block {
+            mat3 m;
+            float a[3];
+            float y;
+        } blk;
+        void main() {}
+    )glsl";
+    const char* fs_source1 = R"glsl(
+        #version 450
+        layout(location = 6) flat in int y;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs1(*m_device, vs_source1, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs1(*m_device, fs_source1, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe1(*this);
+    pipe1.shader_stages_ = {vs1.GetStageCreateInfo(), fs1.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe1.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // Each dvec3 column of a dmat2x3 takes 2 Locations, the second column ends on Location 3
+    const char* vs_source2 = R"glsl(
+        #version 450
+        layout(location = 0) out dmat2x3 m;
+        void main() {}
+    )glsl";
+    const char* fs_source2 = R"glsl(
+        #version 450
+        layout(location = 3) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs2(*m_device, vs_source2, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs2(*m_device, fs_source2, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe2(*this);
+    pipe2.shader_stages_ = {vs2.GetStageCreateInfo(), fs2.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe2.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeShaderInterface, LocationAssignment) {
+    TEST_DESCRIPTION("The fragment shader reads an int where a float of the vertex output has to land");
+    AddRequiredFeature(vkt::Feature::shaderFloat64);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    // Array of a non-Block struct, foo[1].b is at Location 3
+    const char* vs_source1 = R"glsl(
+        #version 450
+        struct Foo {
+            vec3 a;
+            float b;
+        };
+        layout(location = 0) out Foo foo[2];
+        void main() {}
+    )glsl";
+    const char* fs_source1 = R"glsl(
+        #version 450
+        layout(location = 3) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs1(*m_device, vs_source1, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs1(*m_device, fs_source1, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe1(*this);
+    pipe1.shader_stages_ = {vs1.GetStageCreateInfo(), fs1.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe1.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // Array of Blocks, blk[1].b is at Location 3
+    const char* vs_source2 = R"glsl(
+        #version 450
+        layout(location = 0) out block {
+            vec4 a;
+            float b;
+        } blk[2];
+        void main() {}
+    )glsl";
+    const char* fs_source2 = R"glsl(
+        #version 450
+        layout(location = 3) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs2(*m_device, vs_source2, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs2(*m_device, fs_source2, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe2(*this);
+    pipe2.shader_stages_ = {vs2.GetStageCreateInfo(), fs2.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe2.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // Every array element keeps the Component
+    const char* vs_source3 = R"glsl(
+        #version 450
+        layout(location = 0, component = 1) out float a[3];
+        void main() {}
+    )glsl";
+    const char* fs_source3 = R"glsl(
+        #version 450
+        layout(location = 2, component = 1) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs3(*m_device, vs_source3, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs3(*m_device, fs_source3, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe3(*this);
+    pipe3.shader_stages_ = {vs3.GetStageCreateInfo(), fs3.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe3.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // Block member with a Component
+    const char* vs_source4 = R"glsl(
+        #version 450
+        out block {
+            layout(location = 0, component = 1) float a[2];
+        } blk;
+        void main() {}
+    )glsl";
+    const char* fs_source4 = R"glsl(
+        #version 450
+        layout(location = 1, component = 1) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs4(*m_device, vs_source4, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs4(*m_device, fs_source4, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe4(*this);
+    pipe4.shader_stages_ = {vs4.GetStageCreateInfo(), fs4.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe4.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // Array of dvec3 in a struct in a Block, f is at Location 5
+    const char* vs_source5 = R"glsl(
+        #version 450
+        struct Foo {
+            dvec3 d[2];
+            float f;
+        };
+        layout(location = 0) out block {
+            float x;
+            Foo foo;
+        } blk;
+        void main() {}
+    )glsl";
+    const char* fs_source5 = R"glsl(
+        #version 450
+        layout(location = 5) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs5(*m_device, vs_source5, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs5(*m_device, fs_source5, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe5(*this);
+    pipe5.shader_stages_ = {vs5.GetStageCreateInfo(), fs5.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe5.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // dvec4 matrix columns take 2 Locations each, f is at Location 6
+    const char* vs_source6 = R"glsl(
+        #version 450
+        struct Foo {
+            dmat3x4 m;
+            float f;
+        };
+        layout(location = 0) out block {
+            Foo foo;
+        } blk;
+        void main() {}
+    )glsl";
+    const char* fs_source6 = R"glsl(
+        #version 450
+        layout(location = 6) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs6(*m_device, vs_source6, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs6(*m_device, fs_source6, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe6(*this);
+    pipe6.shader_stages_ = {vs6.GetStageCreateInfo(), fs6.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe6.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+
+    // 3 levels of structs in a Block with member Locations, inner[1].f is at Location 11
+    const char* vs_source7 = R"glsl(
+        #version 450
+        struct Inner {
+            mat2 m[2];
+            float f;
+        };
+        struct Mid {
+            float a;
+            Inner inner[2];
+        };
+        out block {
+            layout(location = 1) Mid mid;
+        } blk;
+        void main() {}
+    )glsl";
+    const char* fs_source7 = R"glsl(
+        #version 450
+        layout(location = 11) flat in int x;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs7(*m_device, vs_source7, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs7(*m_device, fs_source7, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe7(*this);
+    pipe7.shader_stages_ = {vs7.GetStageCreateInfo(), fs7.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe7.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeShaderInterface, LocationAssignmentBlockMemberComponent) {
+    TEST_DESCRIPTION("A member of a Block with a Location can still have a Component");
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    // layout(location = 0) out block { float a; float b; } blk; with Component 1 on b
+    const char* vs_source = R"(
+               OpCapability Shader
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Vertex %main "main" %blk
+               OpDecorate %block Block
+               OpDecorate %blk Location 0
+               OpMemberDecorate %block 1 Component 1
+       %void = OpTypeVoid
+          %3 = OpTypeFunction %void
+      %float = OpTypeFloat 32
+      %block = OpTypeStruct %float %float
+%_ptr_Output_block = OpTypePointer Output %block
+        %blk = OpVariable %_ptr_Output_block Output
+       %main = OpFunction %void None %3
+          %5 = OpLabel
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    const char* fs_source = R"glsl(
+        #version 450
+        layout(location = 1, component = 1) flat in int probe;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs(*m_device, vs_source, VK_SHADER_STAGE_VERTEX_BIT, SPV_ENV_VULKAN_1_0, SPV_SOURCE_ASM);
+    VkShaderObj fs(*m_device, fs_source, VK_SHADER_STAGE_FRAGMENT_BIT);
+
+    CreatePipelineHelper pipe(*this);
+    pipe.shader_stages_ = {vs.GetStageCreateInfo(), fs.GetStageCreateInfo()};
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    pipe.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
 }
 
 TEST_F(NegativeShaderInterface, MeshFragmentPerPrimitive) {

@@ -2411,56 +2411,47 @@ bool StageInterfaceVariable::IsBuiltIn(const StageInterfaceVariable& variable, c
     return decoration_set.HasAnyBuiltIn() || (variable.type_struct_info && variable.type_struct_info->decorations.HasAnyBuiltIn());
 }
 
-// This logic is based off assumption that the Location are implicit and not member decorations
-// when we have structs-of-structs, only the top struct can have explicit locations given
-static uint32_t GetStructInterfaceSlots(const Module& module_state, std::shared_ptr<const TypeStructInfo> type_struct_info,
-                                        std::vector<InterfaceSlot>& slots, uint32_t starting_location) {
-    uint32_t locations_added = 0;
-    for (uint32_t i = 0; i < type_struct_info->length; i++) {
-        const auto& member = type_struct_info->members[i];
-
-        // Keep walking down nested structs
-        if (member.type_struct_info) {
-            const uint32_t array_size = module_state.GetFlattenArraySize(*member.insn);
-            for (uint32_t j = 0; j < array_size; j++) {
-                locations_added +=
-                    GetStructInterfaceSlots(module_state, member.type_struct_info, slots, starting_location + locations_added);
+// Adds the slots for |type| starting at |location| and returns how many Locations it consumes.
+// Array elements, matrix columns and struct members each start a new Location, so only scalars and vectors fill components.
+static uint32_t AddInterfaceSlots(const Module& module_state, const Instruction& type, uint32_t location, uint32_t component,
+                                  uint32_t decoration_flags, std::vector<InterfaceSlot>& slots) {
+    switch (type.Opcode()) {
+        case spv::OpTypeArray:
+        case spv::OpTypeMatrix: {
+            const Instruction& element_type = *module_state.FindDef(type.Word(2));
+            const uint32_t count =
+                type.Opcode() == spv::OpTypeArray ? module_state.GetConstantValueById(type.Word(3)) : type.Word(3);
+            uint32_t locations = 0;
+            for (uint32_t i = 0; i < count; i++) {
+                locations +=
+                    AddInterfaceSlots(module_state, element_type, location + locations, component, decoration_flags, slots);
             }
-            continue;
+            return locations;
         }
-
-        const uint32_t member_id = member.id;
-        const Instruction* member_type = module_state.FindDef(member_id);
-        const uint32_t components = module_state.GetComponentsConsumedByType(member_type);
-        const uint32_t locations = module_state.GetLocationsConsumedByType(member_type);
-
-        // If we have a |mat4x3| it is 12 components, but spread over the first 3 components of each Location
-        uint32_t column_components = 0;
-        if (member_type->Opcode() == spv::OpTypeMatrix) {
-            const Instruction* column_type = module_state.FindDef(member_type->Word(2));
-            column_components = module_state.GetComponentsConsumedByType(column_type);
-        }
-        const uint32_t padding_components = (4 - column_components % 4) % 4;
-
-        // Info needed to test type matching later
-        const Instruction* numerical_type = module_state.GetBaseTypeInstruction(member_type);
-        const uint32_t numerical_type_opcode = numerical_type->Opcode();
-        const uint32_t numerical_type_width = numerical_type->GetBitWidth();
-
-        for (uint32_t j = 0; j < locations; j++) {
-            for (uint32_t k = 0; k < components; k++) {
-                // Skip padding for matrix columns
-                uint32_t component_offset = 0;
-                if (padding_components != 0) {
-                    component_offset = padding_components * (k / column_components);
-                }
-                slots.emplace_back(starting_location + locations_added, k + component_offset, numerical_type_opcode,
-                                   numerical_type_width);
+        case spv::OpTypeStruct: {
+            uint32_t locations = 0;
+            for (const auto& member : module_state.GetTypeStructInfo(&type)->members) {
+                const uint32_t member_component = member.decorations ? member.decorations->component : 0;
+                const uint32_t member_flags = member.decorations ? member.decorations->flags : 0;
+                locations += AddInterfaceSlots(module_state, *member.insn, location + locations, member_component,
+                                               decoration_flags | member_flags, slots);
             }
-            locations_added++;
+            return locations;
+        }
+        default: {
+            const Instruction* numerical_type = module_state.GetBaseTypeInstruction(&type);
+            if (!numerical_type) {
+                return 0;
+            }
+            // A 64-bit vec3/vec4 has more than 4 components, InterfaceSlot rolls those into the next Location
+            const uint32_t components = module_state.GetComponentsConsumedByType(&type);
+            for (uint32_t i = 0; i < components; i++) {
+                slots.emplace_back(location, component + i, numerical_type->Opcode(), numerical_type->GetBitWidth(),
+                                   decoration_flags);
+            }
+            return module_state.GetLocationsConsumedByType(&type);
         }
     }
-    return locations_added;
 }
 
 std::vector<InterfaceSlot> StageInterfaceVariable::GetInterfaceSlots(StageInterfaceVariable& variable, const Module& module_state) {
@@ -2475,131 +2466,23 @@ std::vector<InterfaceSlot> StageInterfaceVariable::GetInterfaceSlots(StageInterf
         return slots;
     }
 
-    if (variable.type_struct_info) {
-        // Structs has two options being labeled
-        // 1. The block is given a Location, need to walk though and add up starting for that value
-        // 2. The block is NOT given a Location, each member has dedicated decoration
-        const bool block_decorated_with_location = variable.decorations.location != kInvalidValue;
-        if (block_decorated_with_location) {
-            // In case of option 1, need to keep track as we go
-            uint32_t base_location = variable.decorations.location;
-            for (const auto& members : variable.type_struct_info->members) {
-                const uint32_t member_id = members.id;
-                const Instruction* member_type = module_state.FindDef(member_id);
-                const uint32_t components = module_state.GetComponentsConsumedByType(member_type);
-
-                // If we have a |mat4x3| it is 12 components, but spread over the first 3 components of each Location
-                uint32_t column_components = 0;
-                if (member_type->Opcode() == spv::OpTypeMatrix) {
-                    const Instruction* column_type = module_state.FindDef(member_type->Word(2));
-                    column_components = module_state.GetComponentsConsumedByType(column_type);
-                }
-                const uint32_t padding_components = (4 - column_components % 4) % 4;
-
-                // Info needed to test type matching later
-                const Instruction* numerical_type = module_state.GetBaseTypeInstruction(member_type);
-                ASSERT_AND_CONTINUE(numerical_type);
-
-                const uint32_t numerical_type_opcode = numerical_type->Opcode();
-                // TODO - Handle nested structs
-                if (numerical_type_opcode == spv::OpTypeStruct) {
-                    variable.nested_struct = true;
-                    break;
-                }
-                const uint32_t numerical_type_width = numerical_type->GetBitWidth();
-
-                for (uint32_t j = 0; j < components; j++) {
-                    // Skip padding for matrix columns
-                    uint32_t component_offset = 0;
-                    if (padding_components != 0) {
-                        component_offset = padding_components * (j / column_components);
-                    }
-                    slots.emplace_back(base_location, j + component_offset, numerical_type_opcode, numerical_type_width,
-                                       variable.decorations.flags | (members.decorations ? members.decorations->flags : 0));
-                }
-                base_location++;  // If using, each members starts a new Location
+    if (variable.type_struct_info && variable.decorations.location == kInvalidValue) {
+        // Block without a Location, every member has its own Location (nested structs can't)
+        for (const auto& member : variable.type_struct_info->members) {
+            if (!member.decorations) {
+                continue;
             }
-        } else {
-            // Option 2
-            for (uint32_t i = 0; i < variable.type_struct_info->length; i++) {
-                const auto& member = variable.type_struct_info->members[i];
-                const uint32_t member_id = member.id;
-                // Location/Components cant be decorated in nested structs, so no need to keep checking further
-                // The spec says all or non of the member variables must have Location
-                const auto member_decoration = variable.type_struct_info->decorations.member_decorations.at(i);
-                uint32_t location = member_decoration.location;
-                const uint32_t starting_component = member_decoration.component;
-
-                if (member.type_struct_info) {
-                    const uint32_t array_size = module_state.GetFlattenArraySize(*member.insn);
-                    for (uint32_t j = 0; j < array_size; j++) {
-                        location += GetStructInterfaceSlots(module_state, member.type_struct_info, slots, location);
-                    }
-                } else {
-                    const Instruction* member_type = module_state.FindDef(member_id);
-                    const uint32_t components = module_state.GetComponentsConsumedByType(member_type);
-
-                    // If we have a |mat4x3| it is 12 components, but spread over the first 3 components of each Location
-                    uint32_t column_components = 0;
-                    if (member_type->Opcode() == spv::OpTypeMatrix) {
-                        const Instruction* column_type = module_state.FindDef(member_type->Word(2));
-                        column_components = module_state.GetComponentsConsumedByType(column_type);
-                    }
-                    const uint32_t padding_components = (4 - column_components % 4) % 4;
-
-                    // Info needed to test type matching later
-                    const Instruction* numerical_type = module_state.GetBaseTypeInstruction(member_type);
-                    const uint32_t numerical_type_opcode = numerical_type->Opcode();
-                    const uint32_t numerical_type_width = numerical_type->GetBitWidth();
-
-                    for (uint32_t j = 0; j < components; j++) {
-                        // Skip padding for matrix columns
-                        uint32_t component_offset = 0;
-                        if (padding_components != 0) {
-                            component_offset = padding_components * (j / column_components);
-                        }
-                        slots.emplace_back(location, starting_component + j + component_offset, numerical_type_opcode,
-                                           numerical_type_width, variable.decorations.flags | member_decoration.flags);
-                    }
-                }
-            }
+            AddInterfaceSlots(module_state, *member.insn, member.decorations->location, member.decorations->component,
+                              variable.decorations.flags | member.decorations->flags, slots);
         }
-    } else {
-        uint32_t locations = 0;
-        // Will have array peeled off already
-        const uint32_t type_id = variable.base_type.ResultId();
-        const Instruction* type_insn = module_state.FindDef(type_id);
+        return slots;
+    }
 
-        locations = module_state.GetLocationsConsumedByType(type_insn);
-        const uint32_t components = module_state.GetComponentsConsumedByType(type_insn);
-
-        // If we have a |mat4x3| it is 12 components, but spread over the first 3 components of each Location
-        uint32_t vector_components = 0;
-        if (type_insn->Opcode() == spv::OpTypeMatrix) {
-            const Instruction* column_type = module_state.FindDef(type_insn->Word(2));
-            vector_components = module_state.GetComponentsConsumedByType(column_type);
-        }
-
-        // Info needed to test type matching later
-        const Instruction* numerical_type = module_state.GetBaseTypeInstruction(type_insn);
-        const uint32_t numerical_type_opcode = numerical_type->Opcode();
-        const uint32_t numerical_type_width = numerical_type->GetBitWidth();
-
-        const uint32_t starting_location = variable.decorations.location;
-        const uint32_t starting_component = variable.decorations.component;
-        for (uint32_t array_index = 0; array_index < variable.array_size; array_index++) {
-            // Matrix don't consume the entire location
-            uint32_t matrix_offset = 0;
-            // offet into array if there is one
-            const uint32_t location = starting_location + (locations * array_index);
-            for (uint32_t component = 0; component < components; component++) {
-                if (vector_components != 0 && component != 0 && component % vector_components == 0) {
-                    matrix_offset += (4 - vector_components);  // skip to next Location
-                }
-                slots.emplace_back(location, component + starting_component + matrix_offset, numerical_type_opcode,
-                                   numerical_type_width, variable.decorations.flags);
-            }
-        }
+    // Will have array peeled off already
+    uint32_t location = variable.decorations.location;
+    for (uint32_t array_index = 0; array_index < variable.array_size; array_index++) {
+        location += AddInterfaceSlots(module_state, variable.base_type, location, variable.decorations.component,
+                                      variable.decorations.flags, slots);
     }
     return slots;
 }
@@ -2649,7 +2532,6 @@ StageInterfaceVariable::StageInterfaceVariable(const Module& module_state, const
       is_array_interface(IsArrayInterface(*this)),
       base_type(FindBaseType(*this, module_state)),
       is_built_in(IsBuiltIn(*this, module_state)),
-      nested_struct(false),
       interface_slots(GetInterfaceSlots(*this, module_state)),
       built_in_block(GetBuiltInBlock(*this, module_state)),
       total_built_in_components(GetBuiltInComponents(*this, module_state)) {}

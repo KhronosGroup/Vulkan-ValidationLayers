@@ -960,6 +960,225 @@ TEST_F(PositiveShaderInterface, NestedStructs) {
     pipe.CreateGraphicsPipeline();
 }
 
+TEST_F(PositiveShaderInterface, NestedStructInBlock) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/11267");
+    AddRequiredFeature(vkt::Feature::shaderFloat64);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    const char* vs_source1 = R"glsl(
+        #version 450
+        struct Foo {
+            vec2 a;
+            int b[2];
+        };
+        layout(location = 0) out block {
+            float x;
+            Foo foo[2];
+            vec4 y;
+        } testBlock;
+        void main() {}
+    )glsl";
+    const char* fs_source1 = R"glsl(
+        #version 450
+        struct Foo {
+            vec2 a;
+            int b[2];
+        };
+        layout(location = 0) in block {
+            float x;
+            flat Foo foo[2];
+            vec4 y;
+        } testBlock;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs1(*m_device, vs_source1, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs1(*m_device, fs_source1, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe1(*this);
+    pipe1.shader_stages_ = {vs1.GetStageCreateInfo(), fs1.GetStageCreateInfo()};
+    pipe1.CreateGraphicsPipeline();
+
+    const char* vs_source2 = R"glsl(
+        #version 450
+        struct Foo {
+            mat3 m;
+            dvec3 d;
+            float f;
+        };
+        layout(location = 0) out block {
+            Foo foo;
+            vec4 y;
+        } testBlock;
+        void main() {}
+    )glsl";
+    const char* fs_source2 = R"glsl(
+        #version 450
+        struct Foo {
+            mat3 m;
+            dvec3 d;
+            float f;
+        };
+        layout(location = 0) in block {
+            flat Foo foo;
+            vec4 y;
+        } testBlock;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs2(*m_device, vs_source2, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs2(*m_device, fs_source2, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe2(*this);
+    pipe2.shader_stages_ = {vs2.GetStageCreateInfo(), fs2.GetStageCreateInfo()};
+    pipe2.CreateGraphicsPipeline();
+
+    // Members of a block with a Location that take more than one Location
+    const char* vs_source3 = R"glsl(
+        #version 450
+        layout(location = 0) out block {
+            mat3 m;
+            float a[3];
+            dvec3 d;
+            vec4 y;
+        } testBlock;
+        layout(location = 9) out vec4 z;
+        void main() {}
+    )glsl";
+    const char* fs_source3 = R"glsl(
+        #version 450
+        layout(location = 0) in block {
+            mat3 m;
+            float a[3];
+            flat dvec3 d;
+            vec4 y;
+        } testBlock;
+        layout(location = 9) in vec4 z;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs3(*m_device, vs_source3, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs3(*m_device, fs_source3, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe3(*this);
+    pipe3.shader_stages_ = {vs3.GetStageCreateInfo(), fs3.GetStageCreateInfo()};
+    pipe3.CreateGraphicsPipeline();
+
+    // 3 levels of structs, arrays of matrices, members with their own Location
+    const char* vs_source4 = R"glsl(
+        #version 450
+        struct Inner {
+            mat2 m[2];
+            int i;
+        };
+        struct Mid {
+            float f;
+            Inner inner[2];
+        };
+        out block {
+            layout(location = 0) Mid mid;
+            layout(location = 11) vec4 y;
+        } testBlock;
+        void main() {}
+    )glsl";
+    const char* fs_source4 = R"glsl(
+        #version 450
+        struct Inner {
+            mat2 m[2];
+            int i;
+        };
+        struct Mid {
+            float f;
+            Inner inner[2];
+        };
+        in block {
+            layout(location = 0) flat Mid mid;
+            layout(location = 11) vec4 y;
+        } testBlock;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs4(*m_device, vs_source4, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs4(*m_device, fs_source4, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe4(*this);
+    pipe4.shader_stages_ = {vs4.GetStageCreateInfo(), fs4.GetStageCreateInfo()};
+    pipe4.CreateGraphicsPipeline();
+
+    // 64-bit matrix columns take 2 Locations each
+    const char* vs_source5 = R"glsl(
+        #version 450
+        layout(location = 0) out dmat2x3 m;
+        layout(location = 4) out float f;
+        void main() {}
+    )glsl";
+    const char* fs_source5 = R"glsl(
+        #version 450
+        layout(location = 0) flat in dmat2x3 m;
+        layout(location = 4) in float f;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs5(*m_device, vs_source5, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs5(*m_device, fs_source5, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe5(*this);
+    pipe5.shader_stages_ = {vs5.GetStageCreateInfo(), fs5.GetStageCreateInfo()};
+    pipe5.CreateGraphicsPipeline();
+
+    // Arrays of a non-Block struct and of Blocks
+    const char* vs_source6 = R"glsl(
+        #version 450
+        struct Foo {
+            vec3 a;
+            dmat2x4 m;
+        };
+        layout(location = 0) out Foo foo[2];
+        layout(location = 10) out block {
+            vec4 a;
+            float b;
+        } blk[2];
+        void main() {}
+    )glsl";
+    const char* fs_source6 = R"glsl(
+        #version 450
+        struct Foo {
+            vec3 a;
+            dmat2x4 m;
+        };
+        layout(location = 0) flat in Foo foo[2];
+        layout(location = 10) in block {
+            vec4 a;
+            float b;
+        } blk[2];
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs6(*m_device, vs_source6, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs6(*m_device, fs_source6, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe6(*this);
+    pipe6.shader_stages_ = {vs6.GetStageCreateInfo(), fs6.GetStageCreateInfo()};
+    pipe6.CreateGraphicsPipeline();
+
+    // Free Components next to arrays can be used
+    const char* vs_source7 = R"glsl(
+        #version 450
+        layout(location = 0, component = 1) out float a[3];
+        layout(location = 1, component = 0) out float b;
+        layout(location = 2, component = 2) out vec2 c;
+        void main() {}
+    )glsl";
+    const char* fs_source7 = R"glsl(
+        #version 450
+        layout(location = 0, component = 1) in float a[3];
+        layout(location = 1, component = 0) in float b;
+        layout(location = 2, component = 2) in vec2 c;
+        layout(location = 0) out vec4 color;
+        void main() {}
+    )glsl";
+    VkShaderObj vs7(*m_device, vs_source7, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs7(*m_device, fs_source7, VK_SHADER_STAGE_FRAGMENT_BIT);
+    CreatePipelineHelper pipe7(*this);
+    pipe7.shader_stages_ = {vs7.GetStageCreateInfo(), fs7.GetStageCreateInfo()};
+    pipe7.CreateGraphicsPipeline();
+}
+
 TEST_F(PositiveShaderInterface, AlphaToCoverageOffsetToAlpha) {
     TEST_DESCRIPTION("Only set the needed component and nothing else.");
 
