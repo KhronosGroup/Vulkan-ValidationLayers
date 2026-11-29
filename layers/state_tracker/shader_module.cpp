@@ -1521,6 +1521,36 @@ std::shared_ptr<const TypeStructInfo> Module::GetTypeStructInfo(const Instructio
     }
 }
 
+// Follows access chains and OpCopyObject from a pointer back to its OpVariable/OpUntypedVariable
+// This is only really needed because of Untyped Pointers and only used in cases where we need to global lookup
+// (which is rare for the core validation checks that are normally tied to something already)
+const Instruction* Module::FindVariable(uint32_t pointer_id) const {
+    const Instruction* insn = FindDef(pointer_id);
+    while (insn) {
+        const uint32_t opcode = insn->Opcode();
+        if (opcode == spv::OpVariable || opcode == spv::OpUntypedVariableKHR) {
+            return insn;
+        } else if (insn->IsAccessChain()) {
+            insn = FindDef(insn->Word(insn->IsUntypedAccessChain() ? 4 : 3));
+        } else if (opcode == spv::OpCopyObject) {
+            insn = FindDef(insn->Word(3));
+        } else {
+            return nullptr;
+        }
+    }
+    return nullptr;
+}
+
+// https://docs.vulkan.org/guide/latest/extensions/shader_features.html#VK_KHR_storage_buffer_storage_class
+bool Module::IsBufferBlock(uint32_t pointer_id) const {
+    const Instruction* variable = FindVariable(pointer_id);
+    if (!variable || variable->StorageClass() != spv::StorageClassUniform) {
+        return false;
+    }
+    std::shared_ptr<const TypeStructInfo> struct_info = GetTypeStructInfo(variable);
+    return struct_info && struct_info->decorations.Has(DecorationSet::buffer_block_bit);
+}
+
 std::string Module::GetDecorations(uint32_t id) const {
     std::ostringstream ss;
     for (const spirv::Instruction& insn : GetInstructions()) {

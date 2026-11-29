@@ -848,6 +848,8 @@ struct Module {
     }
 
     std::shared_ptr<const TypeStructInfo> GetTypeStructInfo(const Instruction *insn) const;
+    const Instruction* FindVariable(uint32_t pointer_id) const;
+    bool IsBufferBlock(uint32_t pointer_id) const;
 
     // Used to get human readable strings for error messages
     std::string GetDecorations(uint32_t id) const;

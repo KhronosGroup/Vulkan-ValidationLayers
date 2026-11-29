@@ -2801,3 +2801,53 @@ TEST_F(PositiveShaderSpirv, MultipleWaitQueuesAtMaxShaderWaitQueues) {
 
     VkShaderObj cs{*m_device, spv_source.c_str(), VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_1, SPV_SOURCE_ASM};
 }
+
+TEST_F(PositiveShaderSpirv, StorageBuffer16BitAccessBufferBlock) {
+    TEST_DESCRIPTION("Vulkan 1.0 SSBO (Uniform + BufferBlock) with 16-bit member only needs storageBuffer16BitAccess");
+    AddRequiredExtensions(VK_KHR_16BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::storageBuffer16BitAccess);
+    RETURN_IF_SKIP(Init());
+
+    const char* cs_source = R"glsl(
+        #version 450
+        #extension GL_EXT_shader_16bit_storage : require
+        #extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+        layout(set = 0, binding = 0) buffer SSBO {
+            float16_t x;
+        } data;
+        void main() {
+            data.x = float16_t(float(data.x) + 1.0);
+        }
+    )glsl";
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cs_ = VkShaderObj(*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_0);
+    pipe.dsl_bindings_[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    pipe.CreateComputePipeline();
+}
+
+TEST_F(PositiveShaderSpirv, StorageBuffer16BitAccessBufferBlockUntypedPointers) {
+    TEST_DESCRIPTION("Vulkan 1.0 SSBO (Uniform + BufferBlock) with 16-bit access when shaderUntypedPointers is enabled");
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::storageBuffer16BitAccess);
+    AddRequiredFeature(vkt::Feature::shaderUntypedPointers);
+    RETURN_IF_SKIP(Init());
+
+    const char* cs_source = R"glsl(
+        #version 450
+        #extension GL_EXT_shader_16bit_storage : require
+        #extension GL_EXT_shader_explicit_arithmetic_types_float16 : require
+        layout(set = 0, binding = 0) buffer SSBO {
+            float16_t x;
+        } data;
+        void main() {
+            data.x = float16_t(float(data.x) + 1.0);
+        }
+    )glsl";
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cs_ = VkShaderObj(*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_0);
+    pipe.dsl_bindings_[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
+    pipe.CreateComputePipeline();
+}
