@@ -660,7 +660,7 @@ TEST_F(NegativeShaderSpirv, SpirvStatelessMaintenance5) {
             gl_Position = vec4(float(a) * 0.0);
         }
     )glsl";
-    std::vector<uint32_t> shader = GLSLToSPV(VK_SHADER_STAGE_VERTEX_BIT, vsSource);
+    std::vector<uint32_t> shader = GLSLToSPV(VK_SHADER_STAGE_VERTEX_BIT, vsSource, SPV_ENV_VULKAN_1_1);
 
     VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
     module_create_info.pCode = shader.data();
@@ -676,7 +676,7 @@ TEST_F(NegativeShaderSpirv, SpirvStatelessMaintenance5) {
     pipe.gp_ci_.pStages = &stage_ci;
     pipe.dsl_bindings_[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr};
 
-    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-uniformAndStorageBuffer8BitAccess-06329");  // feature
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-storageBuffer8BitAccess-06328");            // feature
     m_errorMonitor->SetDesiredError("VUID-VkShaderModuleCreateInfo-pCode-08740", 2);               // Int8
     pipe.CreateGraphicsPipeline();
     m_errorMonitor->VerifyFound();

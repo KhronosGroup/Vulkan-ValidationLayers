@@ -477,6 +477,7 @@ bool SpirvValidator::Validate8And16BitStorage(const spirv::Module& module_state,
     const bool variable = insn.Opcode() == spv::OpVariable;
     const uint32_t storage_class = module_state.StorageClass(insn);
     bool untyped_access = false;
+    bool is_buffer_block = false;
 
     VariableInstInfo info;
 
@@ -542,6 +543,8 @@ bool SpirvValidator::Validate8And16BitStorage(const spirv::Module& module_state,
             }
         }
 
+        is_buffer_block = module_state.IsBufferBlock(pointer_id);
+
         uint32_t byte_size = 0;
         const spirv::Instruction* type_insn = module_state.FindDef(type_id);
         byte_size = module_state.GetTypeBytesSize(type_insn);
@@ -556,7 +559,8 @@ bool SpirvValidator::Validate8And16BitStorage(const spirv::Module& module_state,
         // type will either be a float, int, or struct and if struct need to traverse it
         const spirv::Instruction* type = module_state.GetVariablePointerType(insn);
         std::shared_ptr<const spirv::TypeStructInfo> struct_info = module_state.GetTypeStructInfo(type);
-        // Only check block-deocrated workgroup variables.
+        is_buffer_block = module_state.IsBufferBlock(insn.ResultId());
+        // Only check block-decorated workgroup variables.
         if (storage_class != spv::StorageClassWorkgroup ||
             (struct_info && struct_info->decorations.Has(spirv::DecorationBase::block_bit))) {
             GetVariableInfo(module_state, type, info);
@@ -575,10 +579,10 @@ bool SpirvValidator::Validate8And16BitStorage(const spirv::Module& module_state,
                          untyped_access ? "access" : "OpVariable",
                          spv::StorageClassToString(static_cast<spv::StorageClass>(storage_class)), insn.Describe().c_str());
         }
-        if (!enabled_features.uniformAndStorageBuffer8BitAccess && storage_class == spv::StorageClassUniform) {
+        if (!enabled_features.uniformAndStorageBuffer8BitAccess && storage_class == spv::StorageClassUniform && !is_buffer_block) {
             skip |= LogError("VUID-RuntimeSpirv-uniformAndStorageBuffer8BitAccess-06329", module_state.handle(), loc,
                              "SPIR-V contains an 8-bit %s with Uniform Storage Class, but uniformAndStorageBuffer8BitAccess was "
-                             "enabled.\n%s\n",
+                             "not enabled.\n%s\n",
                              untyped_access ? "access" : "OpVariable", insn.Describe().c_str());
         }
         if (!enabled_features.storagePushConstant8 && storage_class == spv::StorageClassPushConstant) {
@@ -614,7 +618,7 @@ bool SpirvValidator::Validate8And16BitStorage(const spirv::Module& module_state,
                          untyped_access ? "access" : "OpVariable",
                          spv::StorageClassToString(static_cast<spv::StorageClass>(storage_class)), insn.Describe().c_str());
         }
-        if (!enabled_features.uniformAndStorageBuffer16BitAccess && storage_class == spv::StorageClassUniform) {
+        if (!enabled_features.uniformAndStorageBuffer16BitAccess && storage_class == spv::StorageClassUniform && !is_buffer_block) {
             skip |= LogError("VUID-RuntimeSpirv-uniformAndStorageBuffer16BitAccess-06332", module_state.handle(), loc,
                              "SPIR-V contains a 16-bit %s with Uniform Storage Class, but uniformAndStorageBuffer16BitAccess was "
                              "not enabled.\n%s\n",
