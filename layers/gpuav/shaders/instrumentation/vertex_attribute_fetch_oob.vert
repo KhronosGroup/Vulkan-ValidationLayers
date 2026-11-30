@@ -18,15 +18,12 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/vertex_attribute_fetch_oob.h"
 
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstVertexAttributeFetchLimits, scalar)
-readonly buffer VertexAttributeFetchLimits {
-    uint has_max_vbb_vertex_input_rate;
-    uint vertex_attribute_fetch_limit_vertex_input_rate;
-
-    uint has_max_vbb_instance_input_rate;
-    uint vertex_attribute_fetch_limit_instance_input_rate;
+readonly buffer VertexAttributeFetchLimitsBuffer {
+    VertexAttributeFetchLimits gpuav;
 };
 
 void inst_vertex_attribute_fetch_oob(const uvec4 stage_info)
@@ -37,11 +34,11 @@ void inst_vertex_attribute_fetch_oob(const uvec4 stage_info)
     bool valid_vertex_attribute_fetch_vertex_input_rate = true;
     bool valid_vertex_attribute_fetch_instance_input_rate = true;
 
-    if (has_max_vbb_vertex_input_rate == 1u) {
-        valid_vertex_attribute_fetch_vertex_input_rate = vertex_index < vertex_attribute_fetch_limit_vertex_input_rate;
+    if (gpuav.has_max_vbb_vertex_input_rate == 1u) {
+        valid_vertex_attribute_fetch_vertex_input_rate = vertex_index < gpuav.vertex_attribute_fetch_limit_vertex_input_rate;
     }
-    if (has_max_vbb_instance_input_rate == 1u) {
-        valid_vertex_attribute_fetch_instance_input_rate = instance_index < vertex_attribute_fetch_limit_instance_input_rate;
+    if (gpuav.has_max_vbb_instance_input_rate == 1u) {
+        valid_vertex_attribute_fetch_instance_input_rate = instance_index < gpuav.vertex_attribute_fetch_limit_instance_input_rate;
     }
 
     if (!valid_vertex_attribute_fetch_vertex_input_rate || !valid_vertex_attribute_fetch_instance_input_rate) {
@@ -53,21 +50,20 @@ void inst_vertex_attribute_fetch_oob(const uvec4 stage_info)
             return;
         }
 
-        uint write_pos = atomicAdd(inst_errors_buffer.written_count, kErrorRecordDwordSize);
-        const bool errors_buffer_not_filled = (write_pos + kErrorRecordDwordSize) <= SpecConstantInstErrorBufferLengthId;
+        uint record_i = atomicAdd(error_buffer_written_count, 1);
+        const bool errors_buffer_not_filled = record_i < SpecConstantInstErrorBufferLengthId;
 
         if (errors_buffer_not_filled) {
             const uint error = valid_vertex_attribute_fetch_vertex_input_rate ? kErrorSubCode_IndexedDraw_OOBInstanceIndex : kErrorSubCode_IndexedDraw_OOBVertexIndex;
 
-            inst_errors_buffer.data[write_pos + kHeader_ErrorRecordSizeOffset] = kErrorRecordDwordSize;
-            inst_errors_buffer.data[write_pos + kHeader_ShaderIdErrorOffset] = SpecConstantLinkShaderId | (kErrorGroup_InstIndexedDraw << kErrorGroup_Shift) | (error << kErrorSubCode_Shift);
+            error_records[record_i].header.shader_error_encoding = SpecConstantLinkShaderId | (kErrorGroup_InstIndexedDraw << kErrorGroup_Shift) | (error << kErrorSubCode_Shift);
             // The shader stage is irrelevant because we know it is a vertex shader
-            inst_errors_buffer.data[write_pos + kHeader_StageInstructionIdOffset] = stage_info[0] << kStageId_Shift;
-            inst_errors_buffer.data[write_pos + kHeader_StageInfoOffset_0] = stage_info[1];
-            inst_errors_buffer.data[write_pos + kHeader_StageInfoOffset_1] = stage_info[2];
-            inst_errors_buffer.data[write_pos + kHeader_StageInfoOffset_2] = stage_info[3];
+            error_records[record_i].header.stage_and_instruction_id = stage_info[0] << kStageId_Shift;
+            error_records[record_i].header.stage_info_0 = stage_info[1];
+            error_records[record_i].header.stage_info_1 = stage_info[2];
+            error_records[record_i].header.stage_info_2 = stage_info[3];
 
-            inst_errors_buffer.data[write_pos + kHeader_ActionIdErrorLoggerIdOffset] = (inst_action_index_buffer.data << kActionId_Shift) | inst_error_logger_index_buffer.data;
+            error_records[record_i].action_id_error_logger_id = (inst_action_index_buffer.data << kActionId_Shift) | inst_error_logger_index_buffer.data;
         }
     }
 }

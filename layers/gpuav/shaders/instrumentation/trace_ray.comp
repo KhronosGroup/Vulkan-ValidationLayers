@@ -19,21 +19,15 @@
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
-#include "descriptor_encoding.h"
-#include "../setup/acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
+#include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/instrumentation/bound_descriptor_sets.h"
 
-layout(buffer_reference, buffer_reference_align = 8, scalar) buffer DescriptorEncodings {
-    DescriptorEncoding data[];
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) buffer BoundDescriptorSetsBuffer {
+    BoundDescriptorSetsSSBO gpuav;
 };
-
-layout(buffer_reference) buffer UnusedInitializedStatus;
-
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) buffer BoundDescriptorSetsSSBO {
-    UnusedInitializedStatus unused_initialized_status;
-    DescriptorEncodings descriptor_encodings[kDebugInputBindlessMaxDescSets];
-} gpuav;
 
 // from RayFlagsMask in spirv.hpp
 const uint SpvRayFlags_OpaqueKHR = 0x00000001;
@@ -66,10 +60,10 @@ bool inst_trace_ray_acceleration_structure(const uint inst_offset,
 
     // dwords_1_2 holds the AS gpu_state device address; can be zero when using VK_EXT_descriptor_buffer for instance,
     // BoundDescriptorSetsSSBO is only populated for classic descriptor sets
-    const uvec2 raw_gpu_state_ptr = descriptor_encodings.data[global_descriptor_index].dwords_1_2;
+    const uvec2 raw_gpu_state_ptr = descriptor_encodings.encodings[global_descriptor_index].dwords_1_2;
     if (raw_gpu_state_ptr != uvec2(0)) {
-        AsGpuStatePtr gpu_state_ptr = AsGpuStatePtr(raw_gpu_state_ptr);
-        const uint gpu_state = gpu_state_ptr.state;
+        AccelerationStructureGpuState gpu_state_ptr = AccelerationStructureGpuState(raw_gpu_state_ptr);
+        const uint gpu_state = gpu_state_ptr.encoded;
         if (((gpu_state & kAsGpuStateBuiltMask) >> kAsGpuStateBuiltShift) == 0) {
             param_0 = (desc_set << kInst_DescriptorIndexing_SetShift) | global_descriptor_index;
             param_1 = gpu_state;

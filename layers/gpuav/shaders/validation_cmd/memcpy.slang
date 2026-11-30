@@ -14,8 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "common.h"
-#include "mem.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/mem.h"
 
 using namespace gpuav::shader;
 
@@ -45,7 +45,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         const uint u32_i = gid - pc.uvec4_count;
         const uint u32_start_byte_offset = pc.uvec4_count * sizeof_uvec4;
         uint* update_time_indices_u32_array = (uint*)(pc.update_time_indices + u32_start_byte_offset);
-        uint* build_time_indices_u32_array = (uint*)(pc.index_buffer_copy + u32_start_byte_offset);
+        uint* build_time_indices_u32_array = (uint*)(pc.index_buffer_copy + uint64_t(u32_start_byte_offset));
         build_time_indices_u32_array[u32_i] = update_time_indices_u32_array[u32_i];
         return;
     }
@@ -55,7 +55,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         const uint u16_i = gid - pc.uvec4_count - pc.u32_count;
         const uint u16_start_byte_offset = pc.uvec4_count * sizeof_uvec4 + pc.u32_count * sizeof_u32;
         uint16_t* update_time_indices_u16_array = (uint16_t*)(pc.update_time_indices + u16_start_byte_offset);
-        uint16_t* build_time_indices_u16_array = (uint16_t*)(pc.index_buffer_copy + u16_start_byte_offset);
+        uint16_t* build_time_indices_u16_array = (uint16_t*)(pc.index_buffer_copy + uint64_t(u16_start_byte_offset));
         build_time_indices_u16_array[u16_i] = update_time_indices_u16_array[u16_i];
         return;
     }

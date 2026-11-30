@@ -50,6 +50,9 @@ class QueueSubState;
 namespace spirv {
 struct InstrumentationStatus;
 }
+namespace shader {
+struct GpuAvRecordHeader;
+}
 
 // There are 3 ways to have a null VkShaderModule
 // 1. Use GPL for something like Vertex Input which won't have a shader
@@ -180,7 +183,7 @@ class GpuShaderInstrumentor : public vvl::DeviceProxy {
 
     bool IsSelectiveInstrumentationEnabled(const void *pNext);
 
-    std::string GenerateDebugInfoMessage(VkCommandBuffer commandBuffer, const uint32_t* error_record,
+    std::string GenerateDebugInfoMessage(VkCommandBuffer commandBuffer, const shader::GpuAvRecordHeader& error_record_header,
                                          const InstrumentedShader* instrumented_shader, VkPipelineBindPoint pipeline_bind_point,
                                          uint32_t operation_index) const;
 
@@ -265,8 +268,6 @@ class GpuShaderInstrumentor : public vvl::DeviceProxy {
     bool hint_descriptor_buffer_ = false;
 
     // VK_EXT_descriptor_heap
-    // Each action command advances into the global indirect buffer by this stride
-    VkDeviceSize heap_indirect_buffer_stride_ = 0;
     // where in push data we provide our address to the indirect buffer
     uint32_t push_data_offset_ = 0;
 

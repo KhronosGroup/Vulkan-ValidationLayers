@@ -18,8 +18,8 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
 
 void inst_log_error(const uvec4 stage_info) {
     if (error_payload.inst_offset != 0) {
@@ -28,52 +28,30 @@ void inst_log_error(const uvec4 stage_info) {
         const bool max_cmd_errors_count_reached = cmd_errors_count >= kMaxErrorsPerCmd;
         if (!max_cmd_errors_count_reached) {
 
-            uint write_pos = atomicAdd(inst_errors_buffer.written_count, kErrorRecordDwordSize);
-            const bool errors_buffer_not_filled = (write_pos + kErrorRecordDwordSize) <= SpecConstantInstErrorBufferLengthId;
+            uint record_i = atomicAdd(error_buffer_written_count, 1);
+            const bool errors_buffer_not_filled = record_i < SpecConstantInstErrorBufferLengthId;
 
             if (errors_buffer_not_filled) {
-                inst_errors_buffer.data[write_pos + kHeader_ErrorRecordSizeOffset] = kErrorRecordDwordSize;
-                inst_errors_buffer.data[write_pos + kHeader_ShaderIdErrorOffset] = error_payload.shader_error_encoding;
-                inst_errors_buffer.data[write_pos + kHeader_StageInstructionIdOffset] = error_payload.inst_offset | (stage_info.x << kStageId_Shift);
-                inst_errors_buffer.data[write_pos + kHeader_StageInfoOffset_0] = stage_info.y;
-                inst_errors_buffer.data[write_pos + kHeader_StageInfoOffset_1] = stage_info.z;
-                inst_errors_buffer.data[write_pos + kHeader_StageInfoOffset_2] = stage_info.w;
+                error_records[record_i].header.shader_error_encoding = error_payload.shader_error_encoding;
+                error_records[record_i].header.stage_and_instruction_id = error_payload.inst_offset | (stage_info.x << kStageId_Shift);
+                error_records[record_i].header.stage_info_0 = stage_info.y;
+                error_records[record_i].header.stage_info_1 = stage_info.z;
+                error_records[record_i].header.stage_info_2 = stage_info.w;
 
-                inst_errors_buffer.data[write_pos + kHeader_ActionIdErrorLoggerIdOffset] = (inst_action_index_buffer.data << kActionId_Shift) | inst_error_logger_index_buffer.data;
+                error_records[record_i].action_id_error_logger_id = (inst_action_index_buffer.data << kActionId_Shift) | inst_error_logger_index_buffer.data;
 
-                inst_errors_buffer.data[write_pos + kInst_LogError_ParameterOffset_0] = error_payload.parameter_0;
-                inst_errors_buffer.data[write_pos + kInst_LogError_ParameterOffset_1] = error_payload.parameter_1;
-                inst_errors_buffer.data[write_pos + kInst_LogError_ParameterOffset_2] = error_payload.parameter_2;
+                error_records[record_i].payload[0] = error_payload.parameter_0;
+                error_records[record_i].payload[1] = error_payload.parameter_1;
+                error_records[record_i].payload[2] = error_payload.parameter_2;
             }
         }
     }
 }
 
-// assert(sizeof(AbortMessage) == kAbortMessageDwordSize);
-struct AbortMessage {
-    uint magic;
-    uint cmd_buffer_id;
-
-    // Same layout as an error record in inst_errors_buffer
-    uint record_size;
-    uint shader_error_encoding;
-    uint stage_instruction_id;
-    uint stage_info_0;
-    uint stage_info_1;
-    uint stage_info_2;
-    uint action_id_error_logger_id;
-    uint parameter_0;
-    uint parameter_1;
-    uint parameter_2;
-    uint unused_0;
-    uint unused_1;
-};
-
 AbortMessage inst_abort_message(const uvec4 stage_info) {
     return AbortMessage(
         kAbortMessageMagic,
-        inst_errors_buffer.cmd_buffer_id,
-        kErrorRecordDwordSize,
+        cmd_buffer_id,
         error_payload.shader_error_encoding,
         error_payload.inst_offset | (stage_info.x << kStageId_Shift),
         stage_info.y,

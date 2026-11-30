@@ -15,20 +15,23 @@
 
 #include "error_message/spirv_logging.h"
 #include "gpuav/core/gpuav.h"
+#include "gpuav/resources/gpuav_shader_resources.h"
 #include "gpuav/resources/gpuav_state_trackers.h"
 #include "gpuav/resources/gpuav_vulkan_objects.h"
 #include "gpuav/shaders/gpuav_error_codes.h"
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "gpuav/shaders/gpuav_shaders_constants.h"
+#include "gpuav/shaders/instrumentation/buffer_device_address.h"
 
 namespace gpuav {
 
 struct BufferDeviceAddressCbState {
     BufferDeviceAddressCbState(CommandBufferSubState& cb) {
-        bda_ranges_snapshot_ptr = cb.gpu_resources_manager.GetDeviceLocalBufferRange(sizeof(VkDeviceAddress));
+        bda_ranges_snapshot_ptr =
+            cb.gpu_resources_manager.GetDeviceLocalBufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>();
     }
 
-    vko::BufferRange bda_ranges_snapshot_ptr{};
+    vko::BufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>> bda_ranges_snapshot_ptr{};
 };
 
 void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubState& cb) {
@@ -39,24 +42,24 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
     cb.on_instrumentation_error_logger_register_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,
                                                                           const LastBound&) {
         CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-            [](Validator& gpuav, const Location&, const uint32_t* error_record, const InstrumentedShader* instrumented_shader,
-               InstrumentationError& out_error) {
+            [](Validator& gpuav, const Location&, const shader::ErrorRecord* error_record,
+               const InstrumentedShader* instrumented_shader, InstrumentationError& out_error) {
                 using namespace shader;
                 bool error_found = false;
-                if (GetErrorGroup(error_record) != kErrorGroup_InstBufferDeviceAddress) {
+                if (shader::GetErrorGroup(error_record) != kErrorGroup_InstBufferDeviceAddress) {
                     return error_found;
                 }
                 error_found = true;
 
                 std::ostringstream ss;
 
-                const uint32_t payload = error_record[kInst_LogError_ParameterOffset_2];
+                const uint32_t payload = error_record->payload[2];
                 const bool is_write = ((payload >> kInst_BuffAddrAccess_PayloadShiftIsWrite) & 1) != 0;
                 const bool is_atomic = ((payload >> kInst_BuffAddrAccess_PayloadShiftIsAtomic) & 1) != 0;
                 const bool is_struct = ((payload >> kInst_BuffAddrAccess_PayloadShiftIsStruct) & 1) != 0;
 
-                const uint64_t address = *reinterpret_cast<const uint64_t*>(error_record + kInst_LogError_ParameterOffset_0);
-                const uint32_t error_sub_code = GetSubError(error_record);
+                const uint64_t address = GetUint64(&error_record->payload[0]);
+                const uint32_t error_sub_code = shader::GetSubError(error_record);
                 switch (error_sub_code) {
                     case kErrorSubCode_BufferDeviceAddress_UnallocRef: {
                         const char* access_type = is_atomic ? "atomically access" : (is_write ? "write" : "read");
@@ -68,7 +71,7 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
                             ss << " This " << (is_write ? "write" : "read") << " corresponds to a full OpTypeStruct load";
                             if (instrumented_shader) {
                                 const uint32_t instruction_position_offset =
-                                    error_record[kHeader_StageInstructionIdOffset] & kInstructionId_Mask;
+                                    error_record->header.stage_and_instruction_id & kInstructionId_Mask;
                                 ::spirv::FindOpStructFromBDA(ss, instrumented_shader->original_spirv, instruction_position_offset);
                             }
                             ss << ". While not all members of the struct might be accessed, "
@@ -124,11 +127,12 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
     cb.on_instrumentation_common_desc_update_functions.emplace_back(
         [](CommandBufferSubState& cb, const LastBound&, const Location&, CommonDescriptorUpdate& out_update) {
             BufferDeviceAddressCbState& bda_cb_state = cb.shared_resources_cache.GetOrCreate<BufferDeviceAddressCbState>(cb);
-            const vko::BufferRange& buffer_range = bda_cb_state.bda_ranges_snapshot_ptr;
+            const vko::BufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>& buffer_range =
+                bda_cb_state.bda_ranges_snapshot_ptr;
             out_update.buffer = buffer_range.buffer;
-            out_update.offset = buffer_range.offset;
-            out_update.range = buffer_range.size;
-            out_update.address = buffer_range.offset_address;
+            out_update.offset = buffer_range.byte_offset;
+            out_update.range = buffer_range.byte_size;
+            out_update.address = buffer_range.device_address;
             out_update.binding = shader::kBindingInstBufferDeviceAddress;
         });
 
@@ -145,17 +149,18 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
         // One snapshot update per CB submission, to prevent concurrent submissions of the same CB to write and read
         // to the same snapshot.
         const size_t bda_ranges_count = gpuav.device_state->GetBufferAddressRangesCount();
-        const VkDeviceSize bda_table_byte_size = 2 * sizeof(uint32_t) + 2 * sizeof(VkDeviceAddress) * bda_ranges_count;
-        vko::BufferRange bda_table = queue_submission.resources_manager->GetHostCachedBufferRange(bda_table_byte_size);
+        vko::BufferRange<vko::ShaderRuntimeArray<shader::BufferDeviceAddressRanges>> bda_table =
+            queue_submission.resources_manager
+                ->GetHostCachedBufferRange<vko::ShaderRuntimeArray<shader::BufferDeviceAddressRanges>>(bda_ranges_count);
 
-        auto bda_table_ranges_u32_ptr = (uint32_t*)bda_table.offset_mapped_ptr;
-        *bda_table_ranges_u32_ptr = (uint32_t)bda_ranges_count;
-        gpuav.device_state->GetBufferAddressRanges((vvl::DeviceState::BufferAddressRange*)(bda_table_ranges_u32_ptr + 2));
+        bda_table.mapped_ptr->bda_range_count = (uint32_t)bda_ranges_count;
+        gpuav.device_state->GetBufferAddressRanges((vvl::DeviceState::BufferAddressRange*)bda_table.mapped_ptr->bda_ranges());
         queue_submission.resources_manager->FlushAllocation(bda_table);
 
         // Fill a GPU buffer with a pointer to the BDA table
-        vko::BufferRange bda_table_ptr = queue_submission.resources_manager->GetHostCoherentBufferRange(sizeof(VkDeviceAddress));
-        *(VkDeviceAddress*)bda_table_ptr.offset_mapped_ptr = bda_table.offset_address;
+        vko::BufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>> bda_table_ptr =
+            queue_submission.resources_manager->GetHostCoherentBufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>();
+        *bda_table_ptr.mapped_ptr = bda_table.DeviceAddress();
 
         vko::CmdSynchronizedCopyBufferRange(per_submission_cb, bda_cb_state->bda_ranges_snapshot_ptr, bda_table_ptr);
     });

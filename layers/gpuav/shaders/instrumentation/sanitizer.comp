@@ -18,8 +18,8 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
 
 // Instead of having to support many permutation of GLSL, do the check in C++ and just use this to report the error
 bool inst_sanitizer_divide_by_zero(const bool is_invalid, const uint inst_offset, const uint opcode, const uint vector_size)

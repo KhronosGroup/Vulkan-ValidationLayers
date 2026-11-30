@@ -40,35 +40,35 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
             }
 
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-                [&cb, descriptor_binding_index](Validator& gpuav, const Location& loc, const uint32_t* error_record,
+                [&cb, descriptor_binding_index](Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record,
                                                 const InstrumentedShader*, InstrumentationError& out_error) {
                     using namespace shader;
                     bool error_found = false;
-                    if (GetErrorGroup(error_record) != kErrorGroup_TraceRay) {
+                    if (shader::GetErrorGroup(error_record) != kErrorGroup_TraceRay) {
                         return error_found;
                     }
                     error_found = true;
 
                     std::ostringstream strm;
 
-                    const uint32_t error_sub_code = GetSubError(error_record);
-                    const spv::Op opcode = static_cast<spv::Op>(error_record[kInst_LogError_ParameterOffset_2]);
+                    const uint32_t error_sub_code = shader::GetSubError(error_record);
+                    const spv::Op opcode = static_cast<spv::Op>(error_record->payload[2]);
 
                     switch (error_sub_code) {
                         case kErrorSubCode_RayHitObject_NegativeMin: {
                             // Should use std::bit_cast but requires c++20
-                            const float tmin = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
+                            const float tmin = *(float*)(&error_record->payload[0]);
                             strm << spv::OpToString(opcode) << " operand Ray Tmin value (" << tmin << ") is negative. ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11879";
                         } break;
                         case kErrorSubCode_RayHitObject_NegativeMax: {
-                            const float tmax = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
+                            const float tmax = *(float*)(&error_record->payload[0]);
                             strm << spv::OpToString(opcode) << " operand Ray Tmax value (" << tmax << ") is negative. ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11879";
                         } break;
                         case kErrorSubCode_RayHitObject_MinMax: {
-                            const float tmin = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float tmax = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
+                            const float tmin = *(float*)(&error_record->payload[0]);
+                            const float tmax = *(float*)(&error_record->payload[1]);
                             strm << spv::OpToString(opcode) << " operand Ray Tmax (" << tmax << ") is less than Ray Tmin (" << tmin
                                  << "). ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11880";
@@ -98,29 +98,29 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11878";
                         } break;
                         case kErrorSubCode_RayHitObject_BothSkip: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags is 0x" << std::hex << value << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11883";
                         } break;
                         case kErrorSubCode_RayHitObject_SkipCull: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags is 0x" << std::hex << value << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11884";
                         } break;
                         case kErrorSubCode_RayHitObject_Opaque: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags is 0x" << std::hex << value << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11885";
                         } break;
                         case kErrorSubCode_RayHitObject_SkipTrianglesWithPipelineSkipAABBs: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags (0x" << std::hex << value
                                  << ") contains SkipTrianglesKHR, but pipeline was created with "
                                     "VK_PIPELINE_CREATE_RAY_TRACING_SKIP_AABBS_BIT_KHR. ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpHitObjectTraceRayEXT-11886";
                         } break;
                         case kErrorSubCode_RayHitObject_SkipAABBsWithPipelineSkipTriangles: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags (0x" << std::hex << value
                                  << ") contains SkipAABBsKHR, but pipeline was created with "
                                     "VK_PIPELINE_CREATE_RAY_TRACING_SKIP_TRIANGLES_BIT_KHR. ";
@@ -132,8 +132,8 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                         } break;
                         case kErrorSubCode_RayHitObject_SBTIndexExceedsLimit: {
                             // For this case, param_0 contains the SBT index and opcode_type slot contains the max SBT index
-                            const uint32_t sbt_index = error_record[kInst_LogError_ParameterOffset_0];
-                            const uint32_t max_sbt_index = error_record[kInst_LogError_ParameterOffset_1];
+                            const uint32_t sbt_index = error_record->payload[0];
+                            const uint32_t max_sbt_index = error_record->payload[1];
                             strm << "OpHitObjectSetShaderBindingTableRecordIndexEXT SBT index (" << std::dec << sbt_index
                                  << ") exceeds "
                                     "VkPhysicalDeviceRayTracingInvocationReorderPropertiesEXT::maxShaderBindingTableRecordIndex ("
@@ -141,55 +141,55 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                             out_error.vuid = "VUID-RuntimeSpirv-maxShaderBindingTableRecordIndex-11888";
                         } break;
                         case kErrorSubCode_TraceRay_TrianglesFlags: {
-                            const uint32_t ray_flags = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t ray_flags = error_record->payload[0];
                             strm << "OpTraceRayKHR operand Ray Flags (" << string_SpvRayFlagsMask(ray_flags)
                                  << ") form an invalid combination of mutually exclusive flags.";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06892";
                         } break;
                         case kErrorSubCode_TraceRay_OpaqueFlags: {
-                            const uint32_t ray_flags = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t ray_flags = error_record->payload[0];
                             strm << "OpTraceRayKHR operand Ray Flags (" << string_SpvRayFlagsMask(ray_flags)
                                  << ") form an invalid combination of mutually exclusive flags.";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06893";
                         } break;
                         case kErrorSubCode_TraceRay_BothSkip: {
-                            const uint32_t ray_flags = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t ray_flags = error_record->payload[0];
                             strm << "OpTraceRayKHR operand Ray Flags (" << string_SpvRayFlagsMask(ray_flags)
                                  << ") form an invalid combination of mutually exclusive flags.";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06552";
                         } break;
                         case kErrorSubCode_TraceRay_OriginNaNOrInf: {
-                            const float ray_origin_x = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float ray_origin_y = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
-                            const float ray_origin_z = *(float*)(error_record + kInst_LogError_ParameterOffset_2);
+                            const float ray_origin_x = *(float*)(&error_record->payload[0]);
+                            const float ray_origin_y = *(float*)(&error_record->payload[1]);
+                            const float ray_origin_z = *(float*)(&error_record->payload[2]);
                             strm << "OpTraceRayKHR operand Ray Origin (" << ray_origin_x << ", " << ray_origin_y << ", "
                                  << ray_origin_z << ") has a component with non-finite floating-point value.";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06355";
                         } break;
                         case kErrorSubCode_TraceRay_DirectionNaNOrInf: {
-                            const float ray_direction_x = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float ray_direction_y = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
-                            const float ray_direction_z = *(float*)(error_record + kInst_LogError_ParameterOffset_2);
+                            const float ray_direction_x = *(float*)(&error_record->payload[0]);
+                            const float ray_direction_y = *(float*)(&error_record->payload[1]);
+                            const float ray_direction_z = *(float*)(&error_record->payload[2]);
                             strm << "OpTraceRayKHR operand Ray Direction (" << ray_direction_x << ", " << ray_direction_y << ", "
                                  << ray_direction_z << ") has a component with non-finite floating-point value.";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06355";
                         } break;
                         case kErrorSubCode_TraceRay_TNegative: {
-                            const float t_min = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float t_max = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
+                            const float t_min = *(float*)(&error_record->payload[0]);
+                            const float t_max = *(float*)(&error_record->payload[1]);
                             strm << "OpTraceRayKHR operand Ray Tmin or Ray Tmax is negative (Tmin: " << t_min << ", Tmax: " << t_max
                                  << ").";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06356";
                         } break;
                         case kErrorSubCode_TraceRay_TMaxLessThanTMin: {
-                            const float t_min = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float t_max = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
+                            const float t_min = *(float*)(&error_record->payload[0]);
+                            const float t_max = *(float*)(&error_record->payload[1]);
                             strm << "OpTraceRayKHR operand Ray Tmin (" << t_min << ") is greater than Ray Tmax (" << t_max << ").";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06357";
                         } break;
                         case kErrorSubCode_TraceRay_RayParametersNans: {
-                            const float t_min = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float t_max = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
+                            const float t_min = *(float*)(&error_record->payload[0]);
+                            const float t_max = *(float*)(&error_record->payload[1]);
                             strm << "OpTraceRayKHR operand Ray Tmin (" << t_min << ") or Ray Tmax (" << t_max << ") are NaNs.";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06358";
                         } break;
@@ -201,7 +201,7 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                                 return false;
                             }
 
-                            const uint32_t encoded_set_index = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t encoded_set_index = error_record->payload[0];
                             const uint32_t set_num = encoded_set_index >> kInst_DescriptorIndexing_SetShift;
                             const uint32_t global_descriptor_index = encoded_set_index & kInst_DescriptorIndexing_IndexMask;
 
@@ -232,14 +232,14 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                             break;
                         }
                         case kErrorSubCode_TraceRay_SkipTrianglesWithPipelineSkipAABBs: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags (0x" << std::hex << value
                                  << ") contains SkipTrianglesKHR, but pipeline was created with "
                                     "VK_PIPELINE_CREATE_RAY_TRACING_SKIP_AABBS_BIT_KHR. ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpTraceRayKHR-06553";
                         } break;
                         case kErrorSubCode_TraceRay_SkipAABBsWithPipelineSkipTriangles: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << spv::OpToString(opcode) << " operand Ray Flags (0x" << std::hex << value
                                  << ") contains SkipAABBsKHR, but pipeline was created with "
                                     "VK_PIPELINE_CREATE_RAY_TRACING_SKIP_TRIANGLES_BIT_KHR. ";
@@ -247,18 +247,18 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                         } break;
                         case kErrorSubCode_RayQuery_NegativeMin: {
                             // Should use std::bit_cast but requires c++20
-                            const float tmin = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
+                            const float tmin = *(float*)(&error_record->payload[0]);
                             strm << "OpRayQueryInitializeKHR operand Ray Tmin value (" << tmin << ") is negative. ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06349";
                         } break;
                         case kErrorSubCode_RayQuery_NegativeMax: {
-                            const float tmax = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
+                            const float tmax = *(float*)(&error_record->payload[0]);
                             strm << "OpRayQueryInitializeKHR operand Ray Tmax value (" << tmax << ") is negative. ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06349";
                         } break;
                         case kErrorSubCode_RayQuery_MinMax: {
-                            const float tmin = *(float*)(error_record + kInst_LogError_ParameterOffset_0);
-                            const float tmax = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
+                            const float tmin = *(float*)(&error_record->payload[0]);
+                            const float tmax = *(float*)(&error_record->payload[1]);
                             strm << "OpRayQueryInitializeKHR operand Ray Tmax (" << tmax << ") is less than Ray Tmin (" << tmin
                                  << "). ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06350";
@@ -288,22 +288,22 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06348";
                         } break;
                         case kErrorSubCode_RayQuery_BothSkip: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << "OpRayQueryInitializeKHR operand Ray Flags is 0x" << std::hex << value << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06889";
                         } break;
                         case kErrorSubCode_RayQuery_SkipCull: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << "OpRayQueryInitializeKHR operand Ray Flags is 0x" << std::hex << value << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06890";
                         } break;
                         case kErrorSubCode_RayQuery_Opaque: {
-                            const uint32_t value = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t value = error_record->payload[0];
                             strm << "OpRayQueryInitializeKHR operand Ray Flags is 0x" << std::hex << value << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06891";
                         } break;
                         case kErrorSubCode_ReportIntersection_HitKindOutOfRange: {
-                            const uint32_t hit_kind = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t hit_kind = error_record->payload[0];
                             strm << "OpReportIntersectionKHR operand Hit Kind is " << hit_kind << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpReportIntersectionKHR-06998";
                         } break;
@@ -376,7 +376,7 @@ void UpdateAccelerationStructureGpuState(Validator& gpuav, CommandBufferSubState
         AccelerationStructureKHRSubState& dst_as_gpuav_state = SubState(*dst_as_state);
 
         AccelerationStructureGpuStateUpdateShader shader_resources;
-        shader_resources.push_constants.dst_gpu_state_ptr = (shader::AsGpuStatePtr)dst_as_gpuav_state.gpu_state.offset_address;
+        shader_resources.push_constants.dst_gpu_state_ptr = dst_as_gpuav_state.gpu_state.DeviceAddress();
 
         if (update.src != VK_NULL_HANDLE) {
             auto src_as_state = gpuav.Get<vvl::AccelerationStructureKHR>(update.src);
@@ -386,14 +386,14 @@ void UpdateAccelerationStructureGpuState(Validator& gpuav, CommandBufferSubState
                 return;
             }
             AccelerationStructureKHRSubState& src_as_gpuav_state = SubState(*src_as_state);
-            shader_resources.push_constants.src_gpu_state_ptr = (shader::AsGpuStatePtr)src_as_gpuav_state.gpu_state.offset_address;
+            shader_resources.push_constants.src_gpu_state_ptr = src_as_gpuav_state.gpu_state.DeviceAddress();
         } else {
-            shader_resources.push_constants.src_gpu_state_ptr = nullptr;
-            shader_resources.push_constants.state = 0;
-            shader_resources.push_constants.state |= 1u << shader::kAsGpuStateBuiltShift;
-            shader_resources.push_constants.state |= (uint32_t)update.mode << shader::kBuildModeShift;
+            shader_resources.push_constants.src_gpu_state_ptr = vko::GpuPointer<shader::AccelerationStructureGpuState>{};
+            shader_resources.push_constants.encoded = 0;
+            shader_resources.push_constants.encoded |= 1u << shader::kAsGpuStateBuiltShift;
+            shader_resources.push_constants.encoded |= (uint32_t)update.mode << shader::kBuildModeShift;
             VkAccelerationStructureTypeKHR type = dst_as_state->GetType();
-            shader_resources.push_constants.state |= (uint32_t)type << shader::kAsTypeShift;
+            shader_resources.push_constants.encoded |= (uint32_t)type << shader::kAsTypeShift;
         }
         ASSERT_AND_RETURN(as_gpu_state_update_pipeline.BindShaderResources(gpuav, cb, shader_resources));
 

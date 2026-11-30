@@ -17,7 +17,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 
-#include "descriptor_encoding_update.h"
+#include "gpuav/shaders/setup/descriptor_encoding_update.h"
 
 layout(push_constant, scalar)
 uniform PushConstants {
@@ -31,5 +31,5 @@ uniform PushConstants {
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
 void main() {
     const uint gid = gl_GlobalInvocationID.x;
-    pc.cb_desc_encodings_ptr.array[pc.start_binding + gid] = pc.staged_desc_encodings_ptr.array[gid];
+    pc.cb_desc_encodings_ptr.encodings[pc.start_binding + gid] = pc.staged_desc_encodings_ptr.encodings[gid];
 }

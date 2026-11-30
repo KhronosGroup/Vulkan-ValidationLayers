@@ -15,8 +15,8 @@
 // limitations under the License.
 
 // common.h is still written in GLSL, it is compiled thanks to the slangc -allow-glsl option
-#include "common.h"
-#include "build_acceleration_structures.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/build_acceleration_structures.h"
 
 using namespace gpuav::shader;
 
@@ -124,11 +124,11 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
 
-        if (pc.last_build_as_geometries_gpu == nullptr) {
+        if (pc.last_build_as_geometries_gpu_ptr == nullptr) {
             return;
         }
 
-        AccelerationStructureGeometriesGPU* last_build = *(pc.last_build_as_geometries_gpu);
+        AccelerationStructureGeometriesGPU* last_build = *(pc.last_build_as_geometries_gpu_ptr);
         // Can happen is no VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR was issued (deserialized AS)
         if (last_build == nullptr) {
             return;
@@ -152,7 +152,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
 
-        uint64_t last_build_indices = last_build->array[geom_i].index_buffer_copies;
+        uint8_t* last_build_indices = last_build->array[geom_i].index_buffer_copies;
         const uint last_build_index_type = last_build->array[geom_i].index_type;
         float* last_build_x_components = last_build->array[geom_i].geometry_x_components_copies;
 
@@ -160,7 +160,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         if (last_build_x_components == nullptr) {
             return;
         }
-        if (last_build_index_type != VK_INDEX_TYPE_NONE_KHR && last_build_indices == 0) {
+        if (last_build_index_type != VK_INDEX_TYPE_NONE_KHR && last_build_indices == nullptr) {
             return;
         }
 
@@ -168,7 +168,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
 
-        const uint fetched_index = LoadIndex(last_build_indices, last_build_index_type, 0, gid);
+        const uint fetched_index = LoadIndex((uint64_t)last_build_indices, last_build_index_type, 0, gid);
 
         if (fetched_index > last_build->array[geom_i].max_vertex) {
             return;
@@ -242,11 +242,11 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         }
 
         if (pc.as_geometry_gpu->is_update_build != 0) {
-            if (pc.last_build_as_geometries_gpu == nullptr) {
+            if (pc.last_build_as_geometries_gpu_ptr == nullptr) {
                 return;
             }
 
-            AccelerationStructureGeometriesGPU* last_build = *(pc.last_build_as_geometries_gpu);
+            AccelerationStructureGeometriesGPU* last_build = *(pc.last_build_as_geometries_gpu_ptr);
             // Can happen is no VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR was issued (deserialized AS)
             if (last_build == nullptr) {
                 return;

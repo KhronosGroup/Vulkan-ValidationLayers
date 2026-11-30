@@ -23,6 +23,7 @@
 
 #include <vulkan/utility/vk_struct_helper.hpp>
 #include "gpuav/resources/gpuav_vulkan_objects.h"
+#include "gpuav/shaders/instrumentation/vertex_attribute_fetch_oob.h"
 
 namespace gpuav {
 
@@ -35,7 +36,7 @@ struct VertexAttributeFetchOff {
 
     VertexAttributeFetchOff(Validator& gpuav) : buffer(gpuav) {
         VkBufferCreateInfo buffer_info = vku::InitStructHelper();
-        buffer_info.size = 4 * sizeof(uint32_t);
+        buffer_info.size = sizeof(shader::VertexAttributeFetchLimits);
         buffer_info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         VmaAllocationCreateInfo alloc_info = {};
         alloc_info.requiredFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -47,9 +48,10 @@ struct VertexAttributeFetchOff {
         }
         valid = true;
 
-        auto vertex_attribute_fetch_limits_buffer_ptr = (uint32_t*)buffer.GetMappedPtr();
-        vertex_attribute_fetch_limits_buffer_ptr[0] = 0u;  // has_max_vbb_vertex_input_rate
-        vertex_attribute_fetch_limits_buffer_ptr[2] = 0u;  // has_max_vbb_instance_input_rate
+        shader::VertexAttributeFetchLimits* vertex_attribute_fetch_limits_buffer_ptr =
+            buffer.Ptr<shader::VertexAttributeFetchLimits>();
+        vertex_attribute_fetch_limits_buffer_ptr->has_max_vbb_vertex_input_rate = 0u;
+        vertex_attribute_fetch_limits_buffer_ptr->has_max_vbb_instance_input_rate = 0u;
     }
 
     ~VertexAttributeFetchOff() { buffer.Destroy(); }

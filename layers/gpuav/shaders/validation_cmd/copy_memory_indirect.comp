@@ -17,8 +17,9 @@
 #version 460
 #extension GL_GOOGLE_include_directive : enable
 
-#include "common.h"
-#include "push_data.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/push_data.h"
+#include "gpuav/shaders/validation_cmd/copy_memory_indirect.h"
 
 // Same as VkCopyMemoryIndirectCommandKHR
 // (Use camelCase to match Vulkan API)
@@ -47,18 +48,6 @@ layout(buffer_reference, buffer_reference_align = 8, scalar) buffer CopyMemoryTo
     uint imageExtent_width;
     uint imageExtent_height;
     uint imageExtent_depth;
-};
-
-struct CopyMemoryIndirectApiData {
-    // VkStridedDeviceAddressRangeKHR
-    uint64_t range_address;
-    uint range_size;
-    uint range_stride;
-    // VkCopyMemoryIndirectInfoKHR::copyCount
-    uint copy_count;
-    // vkCmdCopyMemoryIndirectKHR vs vkCmdCopyMemoryToImageIndirectKHR
-    uint is_image_copy;
-    uint safe_mode;
 };
 
 layout(set = kValPipeDescSet, binding = kPreCopyMemoryIndirectBinding, scalar) buffer SrcBuffer {

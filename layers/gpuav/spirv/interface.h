@@ -127,7 +127,7 @@ struct DeviceSettings {
     bool disable_dontinline;
     bool support_non_semantic_info;
     // Lets us embed the size instead of calling OpArrayLength
-    uint32_t error_buffer_data_length;
+    uint32_t error_records_count;
     uint32_t debug_printf_buffer_size;
 
     bool descriptor_hashing;

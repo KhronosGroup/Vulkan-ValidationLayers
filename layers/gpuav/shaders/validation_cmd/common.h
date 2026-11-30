@@ -14,12 +14,18 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "gpuav_error_header.h"
-#include "gpuav_shaders_constants.h"
+#include "gpuav/shaders/gpuav_error_header.h"
+#include "gpuav/shaders/gpuav_shaders_constants.h"
+
+#ifndef __SLANG__
+#extension GL_EXT_scalar_block_layout : require
+#endif
+
+#define GPUAV_ERROR_BUFFER_DESC_SET kDiagCommonDescriptorSet
+#define GPUAV_ERROR_BUFFER_DESC_BINDING kBindingDiagErrorBuffer
+#include "gpuav/shaders/gpuav_error_buffer.h"
 
 #ifdef __SLANG__
-
-[vk::binding(kBindingDiagErrorBuffer, kDiagCommonDescriptorSet)] RWStructuredBuffer<uint> error_buffer;
 
 [vk::binding(kBindingDiagActionIndex, kDiagCommonDescriptorSet)] StructuredBuffer<uint> action_index;
 
@@ -39,39 +45,26 @@ void GpuavLogError5(uint error_group, uint error_sub_code, uint dword_0, uint dw
         return;
     }
 
-    uint error_offset = 0;
-    InterlockedAdd(error_buffer[error_buffer_used_size_member_offset], kErrorRecordDwordSize, error_offset);
-    error_offset = error_offset + error_buffer_data_member_offset;
+    uint record_i = 0;
+    InterlockedAdd(error_buffer_written_count, 1, record_i);
 
-    const uint error_buffer_u32_size = error_buffer[error_buffer_u32_size_member_offset];
-    const bool errors_buffer_filled = (error_offset + kErrorRecordDwordSize) > error_buffer_u32_size;
+    const bool errors_buffer_filled = record_i >= error_records_count;
     if (errors_buffer_filled) {
         return;
     }
 
-    error_buffer[error_offset + kHeader_ShaderIdErrorOffset] =
+    error_records[record_i].header.shader_error_encoding =
         (error_group << kErrorGroup_Shift) | (error_sub_code << kErrorSubCode_Shift);
-    error_buffer[error_offset + kHeader_ErrorRecordSizeOffset] = kErrorRecordDwordSize;
-    error_buffer[error_offset + kHeader_ActionIdErrorLoggerIdOffset] = (action_index[0] << kActionId_Shift) | resource_index[0];
+    error_records[record_i].action_id_error_logger_id = (action_index[0] << kActionId_Shift) | resource_index[0];
 
-    error_buffer[error_offset + kValCmd_ErrorPayloadDword_0] = dword_0;
-    error_buffer[error_offset + kValCmd_ErrorPayloadDword_1] = dword_1;
-    error_buffer[error_offset + kValCmd_ErrorPayloadDword_2] = dword_2;
-    error_buffer[error_offset + kValCmd_ErrorPayloadDword_3] = dword_3;
-    error_buffer[error_offset + kValCmd_ErrorPayloadDword_4] = dword_4;
+    error_records[record_i].payload[0] = dword_0;
+    error_records[record_i].payload[1] = dword_1;
+    error_records[record_i].payload[2] = dword_2;
+    error_records[record_i].payload[3] = dword_3;
+    error_records[record_i].payload[4] = dword_4;
 }
 
 #else
-
-#extension GL_EXT_scalar_block_layout : require
-
-layout(set = kDiagCommonDescriptorSet, binding = kBindingDiagErrorBuffer, scalar) buffer ErrorBuffer {
-    uint flags;
-    uint error_buffer_u32_size;
-    uint errors_count;
-    uint cmd_buffer_id;
-    uint errors_buffer[];
-};
 
 layout(set = kDiagCommonDescriptorSet, binding = kBindingDiagActionIndex, scalar) readonly buffer ActionIndexBuffer {
     uint action_index[];
@@ -96,23 +89,21 @@ void GpuavLogError5(uint error_group, uint error_sub_code, uint dword_0, uint dw
         return;
     }
 
-    uint error_offset = atomicAdd(errors_count, kErrorRecordDwordSize);
-    const bool errors_buffer_filled =
-        (error_offset + error_buffer_data_member_offset + kErrorRecordDwordSize) > error_buffer_u32_size;
+    uint record_i = atomicAdd(error_buffer_written_count, 1);
+    const bool errors_buffer_filled = record_i >= error_records_count;
     if (errors_buffer_filled) {
         return;
     }
 
-    errors_buffer[error_offset + kHeader_ShaderIdErrorOffset] =
+    error_records[record_i].header.shader_error_encoding =
         (error_group << kErrorGroup_Shift) | (error_sub_code << kErrorSubCode_Shift);
-    errors_buffer[error_offset + kHeader_ErrorRecordSizeOffset] = kErrorRecordDwordSize;
-    errors_buffer[error_offset + kHeader_ActionIdErrorLoggerIdOffset] = (action_index[0] << kActionId_Shift) | resource_index[0];
+    error_records[record_i].action_id_error_logger_id = (action_index[0] << kActionId_Shift) | resource_index[0];
 
-    errors_buffer[error_offset + kValCmd_ErrorPayloadDword_0] = dword_0;
-    errors_buffer[error_offset + kValCmd_ErrorPayloadDword_1] = dword_1;
-    errors_buffer[error_offset + kValCmd_ErrorPayloadDword_2] = dword_2;
-    errors_buffer[error_offset + kValCmd_ErrorPayloadDword_3] = dword_3;
-    errors_buffer[error_offset + kValCmd_ErrorPayloadDword_4] = dword_4;
+    error_records[record_i].payload[0] = dword_0;
+    error_records[record_i].payload[1] = dword_1;
+    error_records[record_i].payload[2] = dword_2;
+    error_records[record_i].payload[3] = dword_3;
+    error_records[record_i].payload[4] = dword_4;
 }
 
 #endif

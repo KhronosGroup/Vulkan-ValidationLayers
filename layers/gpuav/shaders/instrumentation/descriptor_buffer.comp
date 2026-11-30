@@ -18,45 +18,9 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
-
-struct DescriptorBufferBindingEncodingData {
-    uint binding;
-    // vkGetDescriptorSetLayoutBindingOffsetEXT
-    uint offset;
-};
-
-layout(buffer_reference, scalar) buffer DescriptorBufferBindingEncoding {
-    DescriptorBufferBindingEncodingData data[];
-};
-
-layout(buffer_reference, scalar) buffer DescriptorBufferSetEncoding {
-    // vkCmdBindDescriptorBuffersEXT::pBindingInfo[i].address + pOffset
-    uint64_t buffer_address;
-    DescriptorBufferBindingEncoding bindings;
-    uint binding_count;
-    uint skip; // skip if non-zero
-};
-
-layout(buffer_reference, scalar) buffer DescriptorBufferSets {
-    DescriptorBufferSetEncoding sets[];
-};
-
-// see descriptor_hashing.h
-struct DescriptorHashTableSlot {
-    uint64_t key;
-// struct Entry {
-    uint types;
-    uint padding;
-    uint64_t unused_entry_0;
-    uint64_t unused_entry_1;
-// }
-};
-
-layout(buffer_reference, scalar) buffer HashTable {
-    DescriptorHashTableSlot slots[];
-};
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/descriptor_buffer.h"
 
 // This is "the" actual heap we need to look at when to see if the memory inside
 // is the correct descriptor type or not
@@ -65,10 +29,9 @@ layout(buffer_reference, scalar) buffer AppBuffer {
     uint data[];
 };
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorBuffer, scalar) buffer DescriptorBufferEncoding {
-    DescriptorBufferSets descriptors;
-    HashTable hash_table;
-} gpuav;
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorBuffer, scalar) buffer DescriptorBufferEncodingBuffer {
+    DescriptorBufferEncoding gpuav;
+};
 
 bool inst_buffer_descriptor_hashing(const uint inst_offset, const uint desc_set, const uint desc_binding, const uint desc_index, const uint desc_type, const uint desc_size) {
     DescriptorBufferSetEncoding set_encoding = gpuav.descriptors.sets[desc_set];

@@ -17,15 +17,7 @@
 #ifndef DESCRIPTOR_ENCODING_UPDATE_H
 #define DESCRIPTOR_ENCODING_UPDATE_H
 
-#ifdef __cplusplus
-
-#include <cstdint>
-
-namespace gpuav {
-namespace shader {
-using uint = uint32_t;
-#else
-
+#ifndef __cplusplus
 #extension GL_ARB_gpu_shader_int64 : require
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_buffer_reference2 : require
@@ -33,24 +25,16 @@ using uint = uint32_t;
 #extension GL_EXT_scalar_block_layout : require
 #endif
 
-#ifdef __cplusplus
-using DescriptorEncodingsPtr = uint64_t;
-#else
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
 
-#include "../instrumentation/descriptor_encoding.h"
-layout(buffer_reference, scalar) buffer DescriptorEncodingsPtr { DescriptorEncoding array[]; };
-
-#endif
+SHADER_STRUCT_DECLARATIONS_BEG()
 
 struct DescriptorEncodingUpdateShaderPushData {
-    DescriptorEncodingsPtr cb_desc_encodings_ptr;
-    DescriptorEncodingsPtr staged_desc_encodings_ptr;
+    GPU_POINTER(DescriptorEncodings, cb_desc_encodings_ptr);
+    GPU_POINTER(DescriptorEncodings, staged_desc_encodings_ptr);
     uint start_binding;
 };
 
-#ifdef __cplusplus
-}  // namespace shader
-}  // namespace gpuav
-#endif
+SHADER_STRUCT_DECLARATIONS_END()
 
 #endif

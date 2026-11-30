@@ -19,8 +19,9 @@
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_EXT_scalar_block_layout : require
 
-#include "gpuav_shaders_constants.h"
-#include "push_data.h"
+#include "gpuav/shaders/gpuav_shaders_constants.h"
+#include "gpuav/shaders/validation_cmd/push_data.h"
+#include "gpuav/shaders/validation_cmd/setup.h"
 
 layout(push_constant, scalar) uniform UniformInfo {
     DrawIndexedIndirectIndexBufferPushData pc;
@@ -34,9 +35,7 @@ readonly buffer CountBuffer {
 
 layout(set = kValPipeDescSet, binding = kPreDrawBinding_DispatchIndirectBuffer, scalar)
 buffer DipatchIndirectBuffer {
-    uint dispatch_indirect_x;
-    uint dispatch_indirect_y;
-    uint dispatch_indirect_z;
+    DispatchIndirect dispatch_indirect;
 };
 
 layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
@@ -51,9 +50,9 @@ void main() {
         draw_count = min(count_buffer[pc.api_count_buffer_offset_dwords], pc.api_draw_count);
     }
 
-    dispatch_indirect_x =
+    dispatch_indirect.x =
         (draw_count / DrawIndexedIndirect_LocalWorkGroupSizeX) +
         uint((draw_count % DrawIndexedIndirect_LocalWorkGroupSizeX) > 0);
-    dispatch_indirect_y = 1;
-    dispatch_indirect_z = 1;
+    dispatch_indirect.y = 1;
+    dispatch_indirect.z = 1;
 }

@@ -18,23 +18,14 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
-#include "descriptor_encoding.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
+#include "gpuav/shaders/instrumentation/bound_descriptor_sets.h"
 
-layout(buffer_reference, buffer_reference_align = 8, scalar) buffer DescriptorEncodings {
-    DescriptorEncoding data[];
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) buffer BoundDescriptorSetsBuffer {
+    BoundDescriptorSetsSSBO gpuav;
 };
-
-layout(buffer_reference, buffer_reference_align = 8, scalar) buffer InitializedStatus {
-    // Maps to DescriptorIdPool and used to detect if descriptor is still valid on CPU
-    uint data[];
-};
-
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) buffer BoundDescriptorSetsSSBO {
-    InitializedStatus descriptor_init_status;
-    DescriptorEncodings descriptor_encodings[kDebugInputBindlessMaxDescSets];
-} gpuav;
 
 // Unlike the bindless version, we don't need to check for Uninitialized and Destroyed descriptors.
 // At draw time on the CPU we can verify that information.
@@ -69,7 +60,7 @@ bool inst_descriptor_indexing_oob_bindless(const uint inst_offset, const uint de
 
         // check if the descriptor was ever initialized
         const uint global_descriptor_index = binding_layout_offset + desc_index;
-        uint desc_id = descriptor_encodings.data[global_descriptor_index].id & kNullDescriptor;
+        uint desc_id = descriptor_encodings.encodings[global_descriptor_index].id & kNullDescriptor;
         if (desc_id == 0u) {
             error = kErrorSubCode_DescriptorIndexing_Uninitialized;
         } else if (desc_id != kNullDescriptor) {
@@ -108,7 +99,7 @@ bool inst_descriptor_indexing_oob_bindless_combined_image_sampler(const uint ins
 
         // check if the descriptor was ever initialized
         const uint global_descriptor_index = binding_layout_offset + desc_index;
-        DescriptorEncoding descriptor_encoding = descriptor_encodings.data[global_descriptor_index];
+        DescriptorEncoding descriptor_encoding = descriptor_encodings.encodings[global_descriptor_index];
         uint desc_id = descriptor_encoding.id & kNullDescriptor;
         if (desc_id == 0u) {
             error = kErrorSubCode_DescriptorIndexing_Uninitialized;

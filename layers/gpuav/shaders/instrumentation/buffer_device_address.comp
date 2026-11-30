@@ -18,25 +18,10 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/buffer_device_address.h"
 
-// Represent a [begin, end) range, where end is one past the last element held in range
-struct Range {
-    uint64_t begin;
-    uint64_t end;
-};
-
-
-layout(buffer_reference, buffer_reference_align = 8, scalar) buffer BufferDeviceAddressRanges {
-    uint bda_range_count;
-    uint padding_unused;
-    Range bda_ranges[];
-};
-
-// Ranges are supposed to:
-// 1) be stored from low to high
-// 2) not overlap
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstBufferDeviceAddress, scalar) buffer BuffAddrInputBuffer {
     BufferDeviceAddressRanges bda_ranges_ptr;
 };
@@ -60,7 +45,7 @@ bool inst_buffer_device_address_range(
     const uint access_type,
     const uint access_byte_size)
 {
-    const Range cache_range = bda_ranges_ptr.bda_ranges[index_cache];
+    const BufferDeviceAddressRange cache_range = bda_ranges_ptr.bda_ranges[index_cache];
     if (addr >= cache_range.begin && ((addr + access_byte_size) <= cache_range.end)) {
         return true;
     }
@@ -69,7 +54,7 @@ bool inst_buffer_device_address_range(
     // ---
     for (uint range_i = 0; range_i < bda_ranges_ptr.bda_range_count; ++range_i) {
 
-        const Range range = bda_ranges_ptr.bda_ranges[range_i];
+        const BufferDeviceAddressRange range = bda_ranges_ptr.bda_ranges[range_i];
         if (addr < range.begin) {
             // Invalid address, proceed to error logging
             break;
