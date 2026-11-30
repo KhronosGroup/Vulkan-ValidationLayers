@@ -416,7 +416,7 @@ bool CoreChecks::ValidateIndirectExecutionSetShaderInfo(const VkIndirectExecutio
             for (uint32_t layout_i = 0; layout_i < ies_shader_layout_info.setLayoutCount; layout_i++) {
                 const auto ies_dsl = Get<vvl::DescriptorSetLayout>(ies_shader_layout_info.pSetLayouts[layout_i]);
                 if (!ies_dsl) {
-                    assert(shader_object->descriptor_heap_mode || shader_object->is_independent_set);
+                    // A null layout is a set the shader doesn't use (heap mode, independent sets, or an unused set of the stage)
                     continue;
                 }
                 const auto& bindings = ies_dsl->GetBindings();
