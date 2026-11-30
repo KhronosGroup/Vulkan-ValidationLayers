@@ -70,11 +70,14 @@ namespace threadsafety {
 
 static std::atomic_uint32_t next_thread_id{1};  // 0 is reserved as default state (no thread)
 
-// Entries are intentionally retained after thread exit, so the map grows with the
-// total number of registered threads. The overhead is about 100 bytes per thread.
 // Cleanup using thread_local destructors adds TLS destruction order and library
 // unloading concerns (Android < 28 can unload libraries with pending destructors)
 static vvl::concurrent_unordered_map<uint32_t, ThreadInfo, 4> thread_id_map;
+// We found some apps keep creating threads once per frame for secondary command buffer recording
+// and this was leaking about 1.5 MB at 10,000 frames
+// An id is only looked up while its thread is inside a call, and GetThreadInfo handles a
+// missing entry, so a thread that outlives that many newer threads only loses its name in messages.
+static constexpr uint32_t kMaxRegisteredThreads = 4096;
 
 std::string GetCurrentThreadName() {
 #if defined(_WIN32)
@@ -90,6 +93,9 @@ static uint32_t RegisterCurrentThread() {
     const uint32_t id = next_thread_id.fetch_add(1);
     const std::string thread_name = GetCurrentThreadName();
     thread_id_map.insert(id, ThreadInfo{std::this_thread::get_id(), thread_name});
+    if (id > kMaxRegisteredThreads) {
+        thread_id_map.erase(id - kMaxRegisteredThreads);
+    }
     return id;
 }
 

@@ -230,9 +230,13 @@ class Counter {
 
         if (other_internal_tid != 0) {  // common case
             const ThreadInfo other_info = GetThreadInfo(other_internal_tid);
-            ss << "thread " << other_info.tid;
-            if (!other_info.thread_name.empty()) {
-                ss << " \"" << other_info.thread_name << "\"";
+            if (other_info.tid == std::thread::id{}) {
+                ss << "another thread";
+            } else {
+                ss << "thread " << other_info.tid;
+                if (!other_info.thread_name.empty()) {
+                    ss << " \"" << other_info.thread_name << "\"";
+                }
             }
             ss << " (" << vvl::String(other_func) << ")";
         } else {  // rare case
