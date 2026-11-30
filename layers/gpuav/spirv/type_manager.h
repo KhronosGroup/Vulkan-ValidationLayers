@@ -184,8 +184,8 @@ class TypeManager {
     const Type& GetTypeAccelerationStructure();
     const Type& GetTypeInt(uint32_t bit_width, bool is_signed);
     const Type& GetTypeFloat(uint32_t bit_width);
-    const Type& GetTypeArray(const Type& element_type, const Constant& length, bool get_explicit_layout = true);
-    const Type& GetTypeRuntimeArray(const Type& element_type, bool get_explicit_layout = true);
+    const Type& GetTypeArray(const Type& element_type, const Constant& length);
+    const Type& GetTypeRuntimeArray(const Type& element_type);
     const Type& GetTypeVector(const Type& component_type, uint32_t component_count);
     const Type& GetTypeMatrix(const Type& column_type, uint32_t column_count);
     const Type& GetTypeSampledImage(const Type& image_type);

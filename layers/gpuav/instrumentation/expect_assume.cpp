@@ -30,18 +30,18 @@ void RegisterExpectAssume(Validator& gpuav, CommandBufferSubState& cb) {
     cb.on_instrumentation_error_logger_register_functions.emplace_back(
         [](Validator& gpuav, CommandBufferSubState& cb, const LastBound& last_bound) {
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-                [](Validator& gpuav, const Location& loc, const uint32_t* error_record, const InstrumentedShader*,
+                [](Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record, const InstrumentedShader*,
                    InstrumentationError& out_error) {
                     using namespace shader;
                     bool error_found = false;
-                    if (GetErrorGroup(error_record) != kErrorGroup_InstExpectAssume) {
+                    if (shader::GetErrorGroup(error_record) != kErrorGroup_InstExpectAssume) {
                         return error_found;
                     }
                     error_found = true;
 
                     std::ostringstream ss;
 
-                    const uint32_t error_sub_code = GetSubError(error_record);
+                    const uint32_t error_sub_code = shader::GetSubError(error_record);
                     switch (error_sub_code) {
                         case kErrorSubCode_ExpectAssume_AssumeTrue: {
                             ss << "OpAssumeTrueKHR condition was false, which is undefined behavior as the driver might have "

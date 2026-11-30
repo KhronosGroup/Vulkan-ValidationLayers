@@ -324,14 +324,12 @@ const Type& TypeManager::GetTypeFloat(uint32_t bit_width) {
     return AddType(std::move(new_inst), SpvType::kFloat);
 }
 
-const Type& TypeManager::GetTypeArray(const Type& element_type, const Constant& length, bool get_explicit_layout) {
-    if (get_explicit_layout || !IsExplicitLayoutType(element_type)) {
-        for (const auto type : array_types_) {
-            const Type* this_element_type = FindTypeById(type->inst_.Word(2));
-            if (this_element_type && (*this_element_type == element_type)) {
-                if (type->inst_.Word(3) == length.Id()) {
-                    return *type;
-                }
+const Type& TypeManager::GetTypeArray(const Type& element_type, const Constant& length) {
+    for (const auto type : array_types_) {
+        const Type* this_element_type = FindTypeById(type->inst_.Word(2));
+        if (this_element_type && (*this_element_type == element_type)) {
+            if (type->inst_.Word(3) == length.Id()) {
+                return *type;
             }
         }
     }
@@ -342,13 +340,11 @@ const Type& TypeManager::GetTypeArray(const Type& element_type, const Constant& 
     return AddType(std::move(new_inst), SpvType::kArray);
 }
 
-const Type& TypeManager::GetTypeRuntimeArray(const Type& element_type, bool get_explicit_layout) {
-    if (get_explicit_layout || !IsExplicitLayoutType(element_type)) {
-        for (const auto type : runtime_array_types_) {
-            const Type* this_element_type = FindTypeById(type->inst_.Word(2));
-            if (this_element_type && (*this_element_type == element_type)) {
-                return *type;
-            }
+const Type& TypeManager::GetTypeRuntimeArray(const Type& element_type) {
+    for (const auto type : runtime_array_types_) {
+        const Type* this_element_type = FindTypeById(type->inst_.Word(2));
+        if (this_element_type && (*this_element_type == element_type)) {
+            return *type;
         }
     }
 

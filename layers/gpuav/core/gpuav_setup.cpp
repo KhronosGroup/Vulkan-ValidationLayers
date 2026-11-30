@@ -270,7 +270,7 @@ void Validator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const L
     // Create error logging buffer allocation pool
     {
         VkBufferCreateInfo error_buffer_ci = vku::InitStructHelper();
-        error_buffer_ci.size = shader::kErrorBufferByteSize;
+        error_buffer_ci.size = shader::ErrorBuffer::ByteSize(shader::kErrorRecordCounts);
         error_buffer_ci.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         VmaAllocationCreateInfo error_buffer_alloc_ci = {};
         error_buffer_alloc_ci.requiredFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -300,7 +300,7 @@ void Validator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const L
         }
 
         uint32_t stride = indices_buffer_alignment_ / sizeof(uint32_t);
-        uint32_t* indices_ptr = (uint32_t*)global_indices_buffer_.GetMappedPtr();
+        uint32_t* indices_ptr = global_indices_buffer_.Ptr<uint32_t>();
         for (uint32_t i = 0; i < gpuav_settings.indices_buffer_count; ++i) {
             const uint32_t offset = i * stride;
             indices_ptr[offset] = i;

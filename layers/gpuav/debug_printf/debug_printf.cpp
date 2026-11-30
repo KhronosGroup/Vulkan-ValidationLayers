@@ -169,15 +169,9 @@ static std::vector<Substring> ParseFormatString(const std::string& format_string
 
 // The contents each "printf" is writing to the output buffer streams
 //
-// We make sure the first few bytes match the header of the shader instrumentation
-// (this allows it easier to parse the shader debug info the same)
 struct OutputRecord {
-    uint32_t size;                  // kHeader_ErrorRecordSizeOffset
-    uint32_t shader_id;             // kHeader_ShaderIdErrorOffset
-    uint32_t stage_instruction_id;  // kHeader_StageInstructionIdOffset
-    uint32_t stage_info_0;          // kHeader_StageInfoOffset_0
-    uint32_t stage_info_1;          // kHeader_StageInfoOffset_1
-    uint32_t stage_info_2;          // kHeader_StageInfoOffset_2
+    uint32_t record_size;
+    shader::GpuAvRecordHeader header;
     uint32_t format_string_id;
     uint32_t double_bitmask;     // used to distinguish if float is 1 or 2 dwords
     uint32_t signed_8_bitmask;   // used to distinguish if signed int is a int8_t
@@ -187,15 +181,15 @@ struct OutputRecord {
 
 struct BufferInfo {
     // The buffer where DebugPrintf data was written to (and need to report)
-    vko::BufferRange output_mem_buffer;
+    vko::BufferRange<vko::Array<uint32_t>> output_mem_buffer;
     // Same as GPU-AV, we need these to generate details in error message where error occurred in the CmdBuffer
     VkPipelineBindPoint pipeline_bind_point;
     uint32_t action_command_index;
     // Before the draw/dispatch/etc we can save the pipeline/shaderObject that are being used
     LogObjectList objlist;
 
-    BufferInfo(vko::BufferRange output_mem_buffer, VkPipelineBindPoint pipeline_bind_point, uint32_t action_command_index,
-               const LogObjectList& objlist)
+    BufferInfo(vko::BufferRange<vko::Array<uint32_t>> output_mem_buffer, VkPipelineBindPoint pipeline_bind_point,
+               uint32_t action_command_index, const LogObjectList& objlist)
         : output_mem_buffer(output_mem_buffer),
           pipeline_bind_point(pipeline_bind_point),
           action_command_index(action_command_index),
@@ -222,7 +216,7 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
         // Lookup the VkShaderModule handle and SPIR-V code used to create the shader, using the unique shader ID value returned
         // by the instrumented shader.
         const gpuav::InstrumentedShader* instrumented_shader = nullptr;
-        auto it = gpuav.instrumented_shaders_map_.find(debug_record->shader_id);
+        auto it = gpuav.instrumented_shaders_map_.find(debug_record->header.shader_error_encoding);
         if (it != gpuav.instrumented_shaders_map_.end()) {
             instrumented_shader = &it->second;
         }
@@ -241,7 +235,7 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
         } else {
             // We have plumbed the OpString from the instrumented shader
             for (auto debug_instrumented_info : gpuav.internal_only_debug_printf_) {
-                if ((debug_instrumented_info.unique_shader_id == debug_record->shader_id) &&
+                if ((debug_instrumented_info.unique_shader_id == debug_record->header.shader_error_encoding) &&
                     (debug_record->format_string_id == debug_instrumented_info.op_string_id)) {
                     format_string = debug_instrumented_info.op_string_text;
                     break;
@@ -360,7 +354,7 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
         const bool use_stdout = gpuav.gpuav_settings.debug_printf_to_stdout;
         if (gpuav.gpuav_settings.debug_printf_verbose) {
             std::string debug_info_message =
-                gpuav.GenerateDebugInfoMessage(command_buffer, (uint32_t*)debug_record, instrumented_shader,
+                gpuav.GenerateDebugInfoMessage(command_buffer, debug_record->header, instrumented_shader,
                                                buffer_info.pipeline_bind_point, buffer_info.action_command_index);
             if (use_stdout) {
                 std::cout << "VVL-DEBUG-PRINTF " << shader_message.str() << '\n' << debug_info_message;
@@ -376,16 +370,19 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
                 gpuav.LogInfo("VVL-DEBUG-PRINTF", buffer_info.objlist, loc, "DebugPrintf:\n%s", shader_message.str().c_str());
             }
         }
-        output_record_i += debug_record->size;
+        output_record_i += debug_record->record_size;
     }
     if ((output_record_i - gpuav::kDebugPrintf_OutputBuffer_Data) < output_buffer_dwords_counts) {
         // Originally we had this to log a warning, but if using the default settings, warnings are hidden.
         // We report this information the same we report the "real" debug printf message so we know it is seen
+        // The buffer size setting is in bytes, and also has to fit the dwords count stored before the messages
+        const VkDeviceSize needed_byte_size =
+            (output_buffer_dwords_counts + gpuav::kDebugPrintf_OutputBuffer_Data) * sizeof(uint32_t);
         std::ostringstream message;
         message << "[WARNING] Debug Printf message was truncated due to the buffer size ("
-                << gpuav.gpuav_settings.debug_printf_buffer_size << ") being too small for the messages consuming "
-                << output_buffer_dwords_counts
-                << " bytes.\nThis can be adjusted setting env var VK_LAYER_PRINTF_BUFFER_SIZE=" << output_buffer_dwords_counts
+                << gpuav.gpuav_settings.debug_printf_buffer_size << " bytes) being too small for the messages consuming "
+                << needed_byte_size
+                << " bytes.\nThis can be adjusted setting env var VK_LAYER_PRINTF_BUFFER_SIZE=" << needed_byte_size
                 << " or in vkconfig";
         if (gpuav.gpuav_settings.debug_printf_to_stdout) {
             std::cout << message.str() << "\n";
@@ -440,8 +437,8 @@ void RegisterDebugPrintf(Validator& gpuav, CommandBufferSubState& cb_state) {
             }
 
             // Ceil to dwords, DebugPrintfPass relies on it to compute its data[] buffer length
-            vko::BufferRange output_buffer =
-                cb.gpu_resources_manager.GetHostCoherentBufferRange(((debug_printf_buffer_size + 3) / 4) * sizeof(uint32_t));
+            vko::BufferRange<vko::Array<uint32_t>> output_buffer =
+                cb.gpu_resources_manager.GetHostCoherentBufferRange<vko::Array<uint32_t>>((debug_printf_buffer_size + 3) / 4);
             output_buffer.Clear();
 
             out_update.buffer = output_buffer.buffer;
@@ -465,7 +462,7 @@ void RegisterDebugPrintf(Validator& gpuav, CommandBufferSubState& cb_state) {
                 return true;
             }
             for (debug_printf::BufferInfo& buffer_info : debug_printf_cb_state->buffer_infos) {
-                uint32_t* output_ptr = (uint32_t*)buffer_info.output_mem_buffer.mapped_ptr;
+                uint32_t* output_ptr = buffer_info.output_mem_buffer.mapped_ptr;
                 debug_printf::AnalyzeAndGenerateMessage(gpuav, cb.VkHandle(), buffer_info, output_ptr, loc);
             }
             return true;

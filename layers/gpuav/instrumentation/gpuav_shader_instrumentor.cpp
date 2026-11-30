@@ -191,8 +191,6 @@ void GpuShaderInstrumentor::SetupDescriptorHeap(const Location& loc) {
         return;
     }
 
-    heap_indirect_buffer_stride_ = sizeof(VkDeviceAddress) * shader::kTotalInstrumentationBindings;
-
     const VkPhysicalDeviceDescriptorHeapPropertiesEXT& descriptor_heap_props = phys_dev_ext_props.descriptor_heap_props;
     push_data_offset_ = static_cast<uint32_t>(descriptor_heap_props.maxPushDataSize) - 8u;
 }
@@ -265,7 +263,7 @@ void GpuShaderInstrumentor::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateI
     instrumentation_device_settings_.max_instrumentations_count = gpuav_settings.debug_max_instrumentations_count;
     instrumentation_device_settings_.disable_dontinline = gpuav_settings.debug_disable_dontinline;
     instrumentation_device_settings_.support_non_semantic_info = IsExtEnabled(extensions.vk_khr_shader_non_semantic_info);
-    instrumentation_device_settings_.error_buffer_data_length = shader::kErrorBufferDataLength;
+    instrumentation_device_settings_.error_records_count = shader::kErrorRecordCounts;
     instrumentation_device_settings_.debug_printf_buffer_size = gpuav_settings.debug_printf_buffer_size;
     instrumentation_device_settings_.descriptor_hashing = global_settings.descriptor_hashing;
     instrumentation_device_settings_.descriptor_hashing_total_descriptors = global_settings.descriptor_hashing_total_descriptors;
@@ -2180,11 +2178,12 @@ static std::string LookupDebugUtilsNameNoLock(const DebugReport* debug_report, c
 }
 
 // Generate the stage-specific part of the message.
-static void GenerateStageMessage(std::ostringstream& ss, const uint32_t* error_record, const std::vector<uint32_t>& instructions) {
-    const uint32_t stage_id = error_record[shader::kHeader_StageInstructionIdOffset] >> shader::kStageId_Shift;
-    const uint32_t stage_info_0 = error_record[shader::kHeader_StageInfoOffset_0];
-    const uint32_t stage_info_1 = error_record[shader::kHeader_StageInfoOffset_1];
-    const uint32_t stage_info_2 = error_record[shader::kHeader_StageInfoOffset_2];
+static void GenerateStageMessage(std::ostringstream& ss, const shader::GpuAvRecordHeader& error_record_header,
+                                 const std::vector<uint32_t>& instructions) {
+    const uint32_t stage_id = error_record_header.stage_and_instruction_id >> shader::kStageId_Shift;
+    const uint32_t stage_info_0 = error_record_header.stage_info_0;
+    const uint32_t stage_info_1 = error_record_header.stage_info_1;
+    const uint32_t stage_info_2 = error_record_header.stage_info_2;
 
     switch (stage_id) {
         case shader::kExecutionModel_Vertex: {
@@ -2262,7 +2261,8 @@ static void GenerateStageMessage(std::ostringstream& ss, const uint32_t* error_r
 }
 
 // Where we build up the error message with all the useful debug information about where the error occurred
-std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer commandBuffer, const uint32_t* error_record,
+std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer commandBuffer,
+                                                            const shader::GpuAvRecordHeader& error_record_header,
                                                             const InstrumentedShader* instrumented_shader,
                                                             VkPipelineBindPoint pipeline_bind_point,
                                                             uint32_t action_command_index) const {
@@ -2272,7 +2272,7 @@ std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer comm
         return ss.str();
     }
 
-    GenerateStageMessage(ss, error_record, instrumented_shader->original_spirv);
+    GenerateStageMessage(ss, error_record_header, instrumented_shader->original_spirv);
 
     ss << std::hex << std::showbase;
     if (instrumented_shader->shader_module == VK_NULL_HANDLE && instrumented_shader->shader_object == VK_NULL_HANDLE) {
@@ -2308,7 +2308,7 @@ std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer comm
         }
         ss << std::hex << std::noshowbase;
 
-        const uint32_t unique_shader_id = error_record[shader::kHeader_ShaderIdErrorOffset] & shader::kShaderIdMask;
+        const uint32_t unique_shader_id = error_record_header.shader_error_encoding & shader::kShaderIdMask;
         if (instrumented_shader->shader_module == VK_NULL_HANDLE) {
             ss << "Shader Object " << LookupDebugUtilsNameNoLock(debug_report, HandleToUint64(instrumented_shader->shader_object))
                << "(0x" << HandleToUint64(instrumented_shader->shader_object) << ") (internal ID " << std::dec << unique_shader_id
@@ -2327,8 +2327,7 @@ std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer comm
     }
     ss << std::dec << std::noshowbase;
 
-    const uint32_t instruction_position_offset =
-        error_record[shader::kHeader_StageInstructionIdOffset] & shader::kInstructionId_Mask;
+    const uint32_t instruction_position_offset = error_record_header.stage_and_instruction_id & shader::kInstructionId_Mask;
     ::spirv::FindShaderSource(ss, instrumented_shader->original_spirv, instruction_position_offset,
                               gpuav_settings.debug_printf_only);
 

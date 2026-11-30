@@ -82,9 +82,9 @@ void Validator::ReportDeviceLostErrors() const {
     }
 }
 
-std::vector<uint32_t> Validator::FindShaderAbortErrorRecords(uint32_t cmd_buffer_id, const Location& loc) const {
+std::vector<shader::ErrorRecord> Validator::FindShaderAbortErrorRecords(uint32_t cmd_buffer_id, const Location& loc) const {
     assert(device_state->dispatch_device_->is_device_lost);
-    std::vector<uint32_t> error_records;
+    std::vector<shader::ErrorRecord> error_records;
 
     VkDeviceFaultShaderAbortMessageInfoKHR abort_message_info = vku::InitStructHelper();
     VkDeviceFaultDebugInfoKHR debug_info = vku::InitStructHelper(&abort_message_info);
@@ -127,10 +127,11 @@ std::vector<uint32_t> Validator::FindShaderAbortErrorRecords(uint32_t cmd_buffer
         }
         memcpy(payload, message.pPayload, sizeof(payload));
 
-        const uint32_t* record = &payload[shader::kAbortMessage_ErrorRecordOffset];
+        shader::ErrorRecord record;
+        memcpy(&record, &payload[shader::kAbortMessage_ErrorRecordOffset], sizeof(record));
         if (payload[shader::kAbortMessage_MagicOffset] == shader::kAbortMessageMagic &&
-            payload[shader::kAbortMessage_CmdBufferIdOffset] == cmd_buffer_id && record[shader::kHeader_ShaderIdErrorOffset] != 0) {
-            error_records.insert(error_records.end(), record, record + shader::kErrorRecordDwordSize);
+            payload[shader::kAbortMessage_CmdBufferIdOffset] == cmd_buffer_id && record.header.shader_error_encoding != 0) {
+            error_records.emplace_back(record);
         }
     }
     return error_records;

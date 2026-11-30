@@ -38,6 +38,9 @@ namespace gpuav {
 class CommandBufferSubState;
 class DescriptorSetSubState;
 class QueueSubState;
+namespace shader {
+struct ErrorRecord;
+}  // namespace shader
 }  // namespace gpuav
 
 namespace gpuav {
@@ -104,7 +107,7 @@ class Validator : public GpuShaderInstrumentor {
     void ReportDeviceLostErrors() const;
     // The messages are queried every time instead of being saved, the device keeps them (reading does not drain them) and this is
     // only called after the device is lost
-    std::vector<uint32_t> FindShaderAbortErrorRecords(uint32_t cmd_buffer_id, const Location& loc) const;
+    std::vector<shader::ErrorRecord> FindShaderAbortErrorRecords(uint32_t cmd_buffer_id, const Location& loc) const;
 
     void PreCallRecordDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAllocator, const RecordObject& record_obj) final;
     void PreCallRecordCreateBuffer(VkDevice device, const VkBufferCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator,

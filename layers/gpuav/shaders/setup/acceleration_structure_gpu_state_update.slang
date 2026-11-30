@@ -17,7 +17,7 @@
 #include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
 
 [vk::push_constant]
-ConstantBuffer<gpuav::shader::AccelerationStructureGpuStateUpdateShaderPushData> pc;
+ConstantBuffer<AccelerationStructureGpuStateUpdateShaderPushData> pc;
 
 [shader("compute")]
 [numthreads(1, 1, 1)]
@@ -25,6 +25,6 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
     if (pc.src_gpu_state_ptr != nullptr) {
         *pc.dst_gpu_state_ptr = *pc.src_gpu_state_ptr;
     } else {
-        *pc.dst_gpu_state_ptr = pc.state;
+        pc.dst_gpu_state_ptr->encoded = pc.encoded;
     }
 }
