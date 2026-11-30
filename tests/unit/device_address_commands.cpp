@@ -4299,6 +4299,32 @@ TEST_F(NegativeDeviceAddressCommands, StorageBufferMissingAddressFlags) {
     m_command_buffer.End();
 }
 
+TEST_F(NegativeDeviceAddressCommands, FillMemoryStorageBufferAliasedMemory) {
+    RETURN_IF_SKIP(InitBasicDeviceAddressCommands());
+
+    vkt::Buffer dst;
+    dst.InitNoMemory(*m_device,
+                     vkt::Buffer::CreateInfo(256, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT));
+    vkt::Buffer storage;
+    storage.InitNoMemory(
+        *m_device, vkt::Buffer::CreateInfo(256, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT));
+
+    VkMemoryRequirements reqs = dst.MemoryRequirements();
+    reqs.memoryTypeBits &= storage.MemoryRequirements().memoryTypeBits;
+    VkMemoryAllocateFlagsInfo alloc_flags = vku::InitStructHelper();
+    alloc_flags.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    vkt::DeviceMemory memory(*m_device, vkt::DeviceMemory::GetResourceAllocInfo(*m_device, reqs, 0, &alloc_flags));
+    dst.BindMemory(memory, 0);
+    storage.BindMemory(memory, 0);
+
+    VkDeviceAddressRangeKHR range = dst.AddressRange();
+    m_command_buffer.Begin();
+    m_errorMonitor->SetDesiredError("VUID-vkCmdFillMemoryKHR-pDstRange-13122");
+    vk::CmdFillMemoryKHR(m_command_buffer, &range, 0, 0);
+    m_errorMonitor->VerifyFound();
+    m_command_buffer.End();
+}
+
 TEST_F(NegativeDeviceAddressCommands, StorageBufferInvalidAddressFlags) {
     RETURN_IF_SKIP(InitBasicDeviceAddressCommands());
 
