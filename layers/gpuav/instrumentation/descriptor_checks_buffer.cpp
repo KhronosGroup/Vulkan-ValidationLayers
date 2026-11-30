@@ -83,7 +83,10 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
             const auto& ds_slot = last_bound.ds_slots[ds_i];
 
             bool skip_set = false;
-            const vvl::DescriptorSetLayout* dsl_state = pipeline_layout.set_layouts.list[ds_i].get();
+            // Compatible sets bound with an earlier, larger layout can be past the last layout's set count
+            const vvl::DescriptorSetLayout* dsl_state =
+                ds_i < pipeline_layout.set_layouts.list.size() ? pipeline_layout.set_layouts.list[ds_i].get() : nullptr;
+
             if (!dsl_state || dsl_state->Destroyed()) {
                 // PositiveDescriptorBuffer.DestroyDescriptor
                 // TODO - Handle this as the information should be saved somewhere (GPU Dump has same issue)

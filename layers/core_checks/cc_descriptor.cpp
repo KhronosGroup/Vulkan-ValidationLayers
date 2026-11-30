@@ -2529,13 +2529,18 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
         const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-pBufferIndices-08065"
                                 : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-pBufferIndices-08065";
         const LogObjectList objlist(cb_state.Handle(), pipeline_layout->Handle());
-        skip |=
-            LogError(vuid, objlist, loc,
-                     "There have been no calls to vkCmdBindDescriptorBuffersEXT and no descriptor buffers are bound. Any "
-                     "future call to vkCmdBindDescriptorBuffersEXT would invalidate these offsets anyway.%s",
-                     cb_state.descriptor_buffer.ever_bound
-                         ? "\nThere was a legacy vkCmdBindDescriptorSets command recorded which invalidates all descriptor buffers."
-                         : "");
+        if (cb_state.descriptor_buffer.invalidated_by != vvl::Func::Empty) {
+            skip |= LogError(
+                vuid, objlist, loc,
+                "no descriptor buffers are bound. The ones bound with vkCmdBindDescriptorBuffersEXT were invalidated by "
+                "a later %s\nHint: descriptor sets/push descriptors without "
+                "VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT, or a descriptor heap command, invalidate them.",
+                vvl::String(cb_state.descriptor_buffer.invalidated_by));
+        } else {
+            skip |= LogError(vuid, objlist, loc,
+                             "There have been no calls to vkCmdBindDescriptorBuffersEXT and no descriptor buffers are bound. Any "
+                             "future call to vkCmdBindDescriptorBuffersEXT would invalidate these offsets anyway.");
+        }
         // everything else won't make sense
         return skip;
     }

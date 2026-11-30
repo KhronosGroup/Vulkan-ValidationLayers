@@ -135,10 +135,8 @@ void FirstInstance(Validator& gpuav, CommandBufferSubState& cb_state, const Loca
         return;
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     const char* vuid = vuid_selector(gpuav, last_bound);
@@ -359,10 +357,8 @@ void CountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, const Locati
         return;
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     auto draw_buffer_state = gpuav.Get<vvl::Buffer>(api_buffer);
@@ -508,10 +504,8 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
         return;
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     auto draw_buffer_state = gpuav.Get<vvl::Buffer>(api_buffer);
@@ -776,10 +770,8 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
         }
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     if (!cb_state.base.IsPrimary()) {

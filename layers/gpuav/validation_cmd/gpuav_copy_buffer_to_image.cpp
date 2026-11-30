@@ -74,10 +74,8 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
     }
 
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (LastBound& last_bound : cb_state.base.lastBound) {
-        if (last_bound.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     // No need to perform validation if VK_EXT_depth_range_unrestricted is enabled
