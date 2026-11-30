@@ -1546,10 +1546,10 @@ bool CoreChecks::ValidateActionState(const LastBound& last_bound_state, const Lo
 
     if (pipeline) {
         skip |= ValidateActionStateDescriptorsPipeline(last_bound_state, bind_point, *pipeline, loc);
-    } else if (last_bound_state.cb_state.descriptor_buffer.binding_info.empty()) {
+    } else if (last_bound_state.GetActionDescriptorMode() != vvl::DescriptorModeBuffer) {
         // TODO - VkPipeline have VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT (descriptor_buffer_mode) to know if using descriptor
-        // buffers, but VK_EXT_shader_object has no flag. For now, if the command buffer ever calls vkCmdBindDescriptorBuffersEXT,
-        // we just assume things are bound until we add some form of GPU side tracking for descriptor buffers
+        // buffers, but VK_EXT_shader_object has no flag. For now, if the bound sets came from a descriptor buffer layout, we
+        // just assume things are bound until we add some form of GPU side tracking for descriptor buffers
         skip |= ValidateActionStateDescriptorsShaderObject(last_bound_state, bind_point, loc);
     }
 
@@ -1712,6 +1712,8 @@ bool CoreChecks::ValidateActionStateDescriptorsPipeline(const LastBound& last_bo
                 skip |= ValidateActionStateDescriptorHeapSamplers(cb_state, stage_state, bind_point, loc);
             }
         }
+        // Heap pipelines do not use any descriptor set slots, so whatever was bound there is irrelevant
+        return skip;
     }
 
     bool has_bound_descriptor_buffer = false;
@@ -1760,7 +1762,7 @@ bool CoreChecks::ValidateActionStateDescriptorsPipeline(const LastBound& last_bo
     }
 
     // Check if the current pipeline is compatible for the maximum used set with the bound sets.
-    if (pipeline.descriptor_buffer_mode || pipeline.descriptor_heap_mode) {
+    if (pipeline.descriptor_buffer_mode) {
         return skip;
     }
 
@@ -1829,12 +1831,12 @@ bool CoreChecks::ValidateActionStateDescriptorsPipeline(const LastBound& last_bo
                         "https://docs.vulkan.org/spec/latest/chapters/descriptorsets.html#descriptorsets-compatibility",
                         FormatHandle(pipeline).c_str(), set_index, FormatHandle(ds_slot.disturbed_pipeline_layout).c_str());
                 } else {
-                    skip |=
-                        LogError(CreateActionVuid(loc.function, vvl::ActionVUID::COMPATIBLE_PIPELINE_08600),
-                                 cb_state.GetObjectList(bind_point), loc,
-                                 "%s uses set %" PRIu32
-                                 " but that set is not bound. (Need to use a command like vkCmdBindDescriptorSets to bind the set)",
-                                 FormatHandle(pipeline).c_str(), set_index);
+                    skip |= LogError(
+                        CreateActionVuid(loc.function, vvl::ActionVUID::COMPATIBLE_PIPELINE_08600),
+                        cb_state.GetObjectList(bind_point), loc,
+                        "%s uses set %" PRIu32
+                        " but that set is not bound. (Need to use a command like vkCmdBindDescriptorSets to bind the set)%s",
+                        FormatHandle(pipeline).c_str(), set_index, last_bound_state.DescribeInvalidDescriptorMode().c_str());
                 }
             } else if (pipeline_layout->set_layouts.list[set_index] &&
                        !VerifyDescriptorSetIsCompatibile(*ds_slot.ds_state, *pipeline_layout->set_layouts.list[set_index],
@@ -2103,8 +2105,9 @@ bool CoreChecks::ValidateActionStateDescriptorsShaderObject(const LastBound& las
                     } else {
                         const LogObjectList objlist(cb_state.Handle(), shader_object.Handle());
                         skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::COMPATIBLE_PIPELINE_08600), objlist, loc,
-                                         "%s uses set %" PRIu32 " but that set is not bound.",
-                                         FormatHandle(shader_object.Handle()).c_str(), set_index);
+                                         "%s uses set %" PRIu32 " but that set is not bound.%s",
+                                         FormatHandle(shader_object.Handle()).c_str(), set_index,
+                                         last_bound_state.DescribeInvalidDescriptorMode().c_str());
                     }
                 } else if (shader_object.set_layouts.list[set_index] &&
                            !VerifyDescriptorSetIsCompatibile(*ds_slot.ds_state, *shader_object.set_layouts.list[set_index],

@@ -778,10 +778,8 @@ void Validator::PostCallRecordCmdBuildAccelerationStructuresKHR(
     const VkAccelerationStructureBuildRangeInfoKHR* const* ppBuildRangeInfos, const RecordObject& record_obj) {
     auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
 
-    for (const auto& lb : cb_state->lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state->GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     auto& cb_sub_state = SubState(*cb_state);

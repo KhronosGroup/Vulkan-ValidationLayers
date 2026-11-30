@@ -679,15 +679,15 @@ bool CoreChecks::ValidateDrawShaderObjectFlags(const LastBound& last_bound_state
                 const LogObjectList objlist(last_bound_state.cb_state.Handle(),
                                             last_bound_state.desc_set_pipeline_layout->VkHandle(),
                                             shader_with_independent_sets->VkHandle());
-                skip |= LogError(
-                    CreateActionVuid(loc.function, vvl::ActionVUID::INDEPENDENT_SETS_13364), objlist, loc,
-                    "Shader object bound at stage %s has both VK_SHADER_CREATE_INDEPENDENT_SETS_BIT_KHR and "
-                    "VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT but the VkPipelineLayout (bound with %s) was created without "
-                    "VK_PIPELINE_LAYOUT_CREATE_NO_TASK_SHADER_BIT_KHR.\nVkShaderEXT create flags: %s\nVkPipelineLayout "
-                    "create flags: %s",
-                    string_VkShaderStageFlagBits(shader->GetStage()), vvl::String(last_bound_state.GetDescriptorModeFunc()),
-                    string_VkShaderCreateFlagsEXT(shader->safe_create_info_ext.flags).c_str(),
-                    string_VkPipelineLayoutCreateFlags(last_bound_state.desc_set_pipeline_layout->create_flags).c_str());
+                skip |=
+                    LogError(CreateActionVuid(loc.function, vvl::ActionVUID::INDEPENDENT_SETS_13364), objlist, loc,
+                             "Shader object bound at stage %s has both VK_SHADER_CREATE_INDEPENDENT_SETS_BIT_KHR and "
+                             "VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT but the VkPipelineLayout (bound with %s) was created without "
+                             "VK_PIPELINE_LAYOUT_CREATE_NO_TASK_SHADER_BIT_KHR.\nVkShaderEXT create flags: %s\nVkPipelineLayout "
+                             "create flags: %s",
+                             string_VkShaderStageFlagBits(shader->GetStage()), vvl::String(last_bound_state.desc_set_bound_command),
+                             string_VkShaderCreateFlagsEXT(shader->safe_create_info_ext.flags).c_str(),
+                             string_VkPipelineLayoutCreateFlags(last_bound_state.desc_set_pipeline_layout->create_flags).c_str());
             }
 
             if (last_bound_state.IsValidShaderObjectBound(ShaderObjectStage::TASK)) {
@@ -722,7 +722,7 @@ bool CoreChecks::ValidateDrawShaderObjectFlags(const LastBound& last_bound_state
                              "VkPipelineLayout (bound with %s) "
                              "was created without the VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT flag\nCreate flags: %s.",
                              string_VkShaderStageFlagBits(shader_with_independent_sets->GetStage()),
-                             vvl::String(last_bound_state.GetDescriptorModeFunc()),
+                             vvl::String(last_bound_state.desc_set_bound_command),
                              string_VkPipelineLayoutCreateFlags(last_bound_state.desc_set_pipeline_layout->create_flags).c_str());
         }
 
@@ -762,7 +762,7 @@ bool CoreChecks::ValidateDrawShaderObjectFlags(const LastBound& last_bound_state
             std::ostringstream ss;
             ss << "Shader object bound at stage " << string_VkShaderStageFlagBits(shader_with_independent_sets->GetStage())
                << " has flag VK_SHADER_CREATE_INDEPENDENT_SETS_BIT_KHR but the VkPipelineLayout (bound with ";
-            ss << vvl::String(last_bound_state.GetDescriptorModeFunc())
+            ss << vvl::String(last_bound_state.desc_set_bound_command)
                << ") is mixing mesh and non-mesh pre-rasterization shader stages\n";
             ss << FormatHandle(pre_raster_dsl->Handle()) << " at set " << binding_with_pre_rast_stage->first << ", binding "
                << binding_with_pre_rast_stage->second << " has stageFlags "
@@ -794,11 +794,10 @@ bool CoreChecks::ValidateDrawShaderObjectFlags(const LastBound& last_bound_state
                 skip |= LogError(
                     CreateActionVuid(loc.function, vvl::ActionVUID::INDEPENDENT_SETS_12491), objlist, loc,
                     "Shader object bound at stage %s has flag VK_SHADER_CREATE_INDEPENDENT_SETS_BIT_KHR but the "
-                    "VkPipelineLayout (bound with %s) "
+                    "VkPipelineLayout (last used with vkCmdPushConstants) "
                     "was created without the VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT flag\nWhile there may be no "
                     "descriptors, this Shader Object was created with push constant ranges\nCreate flags: %s.",
                     string_VkShaderStageFlagBits(shader_with_independent_sets->GetStage()),
-                    vvl::String(last_bound_state.GetDescriptorModeFunc()),
                     string_VkPipelineLayoutCreateFlags(last_bound_state.push_constant_pipeline_layout->create_flags).c_str());
             }
         }

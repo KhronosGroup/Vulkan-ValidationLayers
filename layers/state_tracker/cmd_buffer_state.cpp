@@ -270,38 +270,41 @@ std::string CommandBuffer::DescriptorHeap::Describe(bool is_sampler) const {
 //   - Set graphics to use classic descriptor
 //   - Set compute to use Descriptor buffer
 //   - Override both using Heaps
-// To "properly" do this, we would need to really divide LastBound state into 3 structs for each
-// For the practical future, we will try and get away just assuming these crazy cases are not happening
 void CommandBuffer::SetDescriptorMode(vvl::DescriptorMode new_mode, vvl::Func function) {
     last_used_descriptor_mode = new_mode;
 
-    // 99% of time, all LastBound will be the same mode
-    bool reset_heap = false;
-    bool reset_buffer = false;
-
-    for (uint32_t i = 0; i < vvl::BindPointCount; i++) {
-        const vvl::DescriptorMode old_mode = lastBound[i].GetDescriptorMode();
-        if (old_mode == new_mode) {
-            continue;  // common case, nothing to do/change
-        }
-
-        if (old_mode == vvl::DescriptorMode::DescriptorModeHeap && !reset_heap) {
-            // mappings in device state object to this command buffer state
-            dev_data.RemoveCommandBufferHeapReservedAddressMap(this);
-
-            descriptor_heap.Reset();
-            reset_heap = true;
-        } else if (old_mode == vvl::DescriptorMode::DescriptorModeBuffer && !reset_buffer) {
-            descriptor_buffer.Reset();
-            reset_buffer = true;
-        }
-
-        lastBound[i].SetDescriptorMode(new_mode, function);
-    }
-
+    // Heap state commands invalidate all descriptor set and descriptor buffer state, on every bind point
+    // Non-buffer descriptor bindings unbind the descriptor buffers in UpdateLastBoundDescriptorSets
+    // anything else (vkCmdPushConstants) keeps them.
     if (new_mode == vvl::DescriptorMode::DescriptorModeHeap) {
+        for (LastBound& last_bound : lastBound) {
+            last_bound.ds_slots.clear();
+        }
+        UnbindDescriptorBuffers(function);
         push_constant_ranges_layout.reset();
     }
+
+    if (descriptor_mode == new_mode) {
+        return;  // common case, nothing to do/change
+    }
+
+    // Every non-heap descriptor command invalidates all heap state
+    if (descriptor_mode == vvl::DescriptorMode::DescriptorModeHeap) {
+        dev_data.RemoveCommandBufferHeapReservedAddressMap(this);
+        descriptor_heap.Reset();
+    }
+
+    previous_descriptor_mode = descriptor_mode;
+    previous_descriptor_mode_func = descriptor_mode_func;
+    descriptor_mode = new_mode;
+    descriptor_mode_func = function;
+}
+
+void CommandBuffer::UnbindDescriptorBuffers(vvl::Func function) {
+    if (!descriptor_buffer.binding_info.empty()) {
+        descriptor_buffer.invalidated_by = function;
+    }
+    descriptor_buffer.binding_info.clear();
 }
 
 // Some functions like vkCmdPushConstant are valid in Classic/Buffer, but invalid in Heap
@@ -309,12 +312,8 @@ void CommandBuffer::SetDescriptorMode(vvl::DescriptorMode new_mode, vvl::Func fu
 void CommandBuffer::InvalidateDescriptorMode(vvl::DescriptorMode invalidate_mode, vvl::DescriptorMode new_mode,
                                              vvl::Func function) {
     last_used_descriptor_mode = new_mode;
-    for (uint32_t i = 0; i < vvl::BindPointCount; i++) {
-        const vvl::DescriptorMode current_mode = lastBound[i].GetDescriptorMode();
-        if (current_mode == invalidate_mode) {
-            SetDescriptorMode(new_mode, function);
-            break;
-        }
+    if (descriptor_mode == invalidate_mode) {
+        SetDescriptorMode(new_mode, function);
     }
 }
 
@@ -379,9 +378,10 @@ void CommandBuffer::ResetCBState() {
     linked_command_buffers.clear();
     bound_tile_memory = nullptr;
 
-    // Both SetDescriptorMode and lastBound.Reset() will reset the descriptor mode, but SetDescriptorMode will also clear up the
-    // descriptor heaps/buffers state if used, so it needs to be called first
+    // Clears up the descriptor heap state if used (descriptor_buffer is reset below)
     SetDescriptorMode(vvl::DescriptorModeUnknown, vvl::Func::Empty);
+    previous_descriptor_mode = vvl::DescriptorModeUnknown;
+    previous_descriptor_mode_func = vvl::Func::Empty;
     for (auto& item : lastBound) {
         item.Reset();
     }
@@ -1816,26 +1816,13 @@ static bool PushDescriptorCleanup(LastBound& last_bound, uint32_t set_idx) {
     return false;
 }
 
-// Update pipeline_layout bind points applying the "Pipeline Layout Compatibility" rules.
-// One of pDescriptorSets or push_descriptor_set should be nullptr, indicating whether this
-// is called for CmdBindDescriptorSets or CmdPushDescriptorSet.
-void CommandBuffer::UpdateLastBoundDescriptorSets(VkPipelineBindPoint pipeline_bind_point,
-                                                  std::shared_ptr<const vvl::PipelineLayout> pipeline_layout, uint32_t first_set,
-                                                  uint32_t set_count, const VkDescriptorSet* pDescriptorSets,
-                                                  std::shared_ptr<vvl::DescriptorSet>& push_descriptor_set,
-                                                  uint32_t dynamic_offset_count, const uint32_t* p_dynamic_offsets,
-                                                  const Location& loc) {
-    ASSERT_AND_RETURN((pDescriptorSets == nullptr) ^ (push_descriptor_set == nullptr));
-
+// Apply the "Pipeline Layout Compatibility" rules to the sets outside of [first_set, first_set + set_count)
+static void DisturbDescriptorSlots(LastBound& last_bound, const vvl::PipelineLayout& pipeline_layout, uint32_t first_set,
+                                   uint32_t set_count) {
     uint32_t required_size = first_set + set_count;
     const uint32_t last_binding_index = required_size - 1;
-    ASSERT_AND_RETURN(last_binding_index < pipeline_layout->set_compat_ids.size());
+    auto& pipe_compat_ids = pipeline_layout.set_compat_ids;
 
-    auto& last_bound = lastBound[ConvertToVvlBindPoint(pipeline_bind_point)];
-    last_bound.desc_set_pipeline_layout = pipeline_layout;
-    last_bound.desc_set_bound_command = loc.function;
-    last_bound.SetDescriptorMode(DescriptorModeClassic, loc.function);
-    auto& pipe_compat_ids = pipeline_layout->set_compat_ids;
     // Resize binding arrays
     if (last_binding_index >= last_bound.ds_slots.size()) {
         last_bound.ds_slots.resize(required_size);
@@ -1871,10 +1858,36 @@ void CommandBuffer::UpdateLastBoundDescriptorSets(VkPipelineBindPoint pipeline_b
             ds_slot.Reset();
             ds_slot.compat_id_for_set = pipe_compat_ids[set_idx];
             if (was_bound) {
-                ds_slot.disturbed_pipeline_layout = pipeline_layout->VkHandle();
+                ds_slot.disturbed_pipeline_layout = pipeline_layout.VkHandle();
             }
         }
     }
+}
+
+// Update pipeline_layout bind points applying the "Pipeline Layout Compatibility" rules.
+// One of pDescriptorSets or push_descriptor_set should be nullptr, indicating whether this
+// is called for CmdBindDescriptorSets or CmdPushDescriptorSet.
+void CommandBuffer::UpdateLastBoundDescriptorSets(VkPipelineBindPoint pipeline_bind_point,
+                                                  std::shared_ptr<const vvl::PipelineLayout> pipeline_layout, uint32_t first_set,
+                                                  uint32_t set_count, const VkDescriptorSet* pDescriptorSets,
+                                                  std::shared_ptr<vvl::DescriptorSet>& push_descriptor_set,
+                                                  uint32_t dynamic_offset_count, const uint32_t* p_dynamic_offsets,
+                                                  const Location& loc) {
+    ASSERT_AND_RETURN((pDescriptorSets == nullptr) ^ (push_descriptor_set == nullptr));
+    ASSERT_AND_RETURN(first_set + set_count <= pipeline_layout->set_compat_ids.size());
+
+    auto& last_bound = lastBound[ConvertToVvlBindPoint(pipeline_bind_point)];
+    last_bound.desc_set_pipeline_layout = pipeline_layout;
+    last_bound.desc_set_bound_command = loc.function;
+
+    // A non-buffer descriptor binding also invalidates the descriptor buffers
+    // (https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/7504)
+    if (!pipeline_layout->has_descriptor_buffer) {
+        UnbindDescriptorBuffers(loc.function);
+    }
+    DisturbDescriptorSlots(last_bound, *pipeline_layout, first_set, set_count);
+
+    auto& pipe_compat_ids = pipeline_layout->set_compat_ids;
 
     // Now update the bound sets with the input sets
     const uint32_t* input_dynamic_offsets = p_dynamic_offsets;  // "read" pointer for dynamic offset data
@@ -1915,43 +1928,13 @@ void CommandBuffer::UpdateLastBoundDescriptorSets(VkPipelineBindPoint pipeline_b
 void CommandBuffer::UpdateLastBoundDescriptorBuffers(LastBound& last_bound,
                                                      std::shared_ptr<const vvl::PipelineLayout> pipeline_layout, uint32_t first_set,
                                                      uint32_t set_count, const uint32_t* buffer_indices,
-                                                     const VkDeviceSize* buffer_offsets) {
-    uint32_t required_size = first_set + set_count;
-    const uint32_t last_binding_index = required_size - 1;
-    assert(last_binding_index < pipeline_layout->set_compat_ids.size());
+                                                     const VkDeviceSize* buffer_offsets, vvl::Func function) {
+    ASSERT_AND_RETURN(first_set + set_count <= pipeline_layout->set_compat_ids.size());
 
     last_bound.desc_set_pipeline_layout = pipeline_layout;
+    last_bound.desc_set_bound_command = function;
+    DisturbDescriptorSlots(last_bound, *pipeline_layout, first_set, set_count);
     auto& pipe_compat_ids = pipeline_layout->set_compat_ids;
-    // Resize binding arrays
-    if (last_binding_index >= last_bound.ds_slots.size()) {
-        last_bound.ds_slots.resize(required_size);
-    }
-    const uint32_t current_size = static_cast<uint32_t>(last_bound.ds_slots.size());
-
-    // Clean up the "disturbed" before and after the range to be set
-    if (required_size < current_size) {
-        if (last_bound.ds_slots[last_binding_index].compat_id_for_set != pipe_compat_ids[last_binding_index]) {
-            // We're disturbing those after last, we'll shrink below, but first need to check for and cleanup the push_descriptor
-            for (auto set_idx = required_size; set_idx < current_size; ++set_idx) {
-                if (PushDescriptorCleanup(last_bound, set_idx)) {
-                    break;
-                }
-            }
-        } else {
-            // We're not disturbing past last, so leave the upper binding data alone.
-            required_size = current_size;
-        }
-    }
-
-    // We resize if we need more set entries or if those past "last" are disturbed
-    if (required_size != current_size) {
-        last_bound.ds_slots.resize(required_size);
-    }
-
-    // For any previously bound push descriptor sets, need to set them to "invalid" if they were disturbed by this update
-    for (uint32_t set_idx = 0; set_idx < first_set; ++set_idx) {
-        PushDescriptorCleanup(last_bound, set_idx);
-    }
 
     // Now update the bound sets with the input sets
     for (uint32_t input_idx = 0; input_idx < set_count; input_idx++) {
@@ -1969,18 +1952,17 @@ void CommandBuffer::UpdateLastBoundDescriptorBuffers(LastBound& last_bound,
 // called
 void CommandBuffer::UpdateLastBoundDescriptorBuffersEmbedded(LastBound& last_bound,
                                                              std::shared_ptr<const vvl::PipelineLayout> pipeline_layout,
-                                                             uint32_t set) {
-    auto& pipe_compat_ids = pipeline_layout->set_compat_ids;
-
-    if (set >= last_bound.ds_slots.size()) {
-        last_bound.ds_slots.resize(set + 1);
-    }
+                                                             uint32_t set, vvl::Func function) {
+    ASSERT_AND_RETURN(set < pipeline_layout->set_compat_ids.size());
+    last_bound.desc_set_pipeline_layout = pipeline_layout;
+    last_bound.desc_set_bound_command = function;
+    DisturbDescriptorSlots(last_bound, *pipeline_layout, set, 1);
 
     auto& ds_slot = last_bound.ds_slots[set];
     ds_slot.Reset();
 
     ds_slot.descriptor_buffer_binding = {set, 0, 0};
-    ds_slot.compat_id_for_set = pipe_compat_ids[set];
+    ds_slot.compat_id_for_set = pipeline_layout->set_compat_ids[set];
 }
 
 // Set image layout for given subresource range
@@ -2538,8 +2520,6 @@ bool CommandBuffer::VerifyPushData(uint32_t offset_byte, uint32_t size_byte) con
 
 void CommandBuffer::RecordBindDescriptorBuffer(vvl::DeviceState& device_state, uint32_t buffer_count,
                                                const VkDescriptorBufferBindingInfoEXT* binding_infos, const Location& loc) {
-    descriptor_buffer.ever_bound = true;
-
     descriptor_buffer.binding_info.resize(buffer_count);
     for (uint32_t i = 0; i < buffer_count; i++) {
         const VkDescriptorBufferBindingInfoEXT& binding_info = binding_infos[i];

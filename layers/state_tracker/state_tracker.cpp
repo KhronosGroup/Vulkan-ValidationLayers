@@ -3200,9 +3200,6 @@ void DeviceState::PostCallRecordCmdBindDescriptorSets(VkCommandBuffer commandBuf
     }
     cb_state->RecordCommand(record_obj.location);
 
-    // legacy descriptor binding invalidates any previous call to vkCmdBindDescriptorBuffersEXT
-    cb_state->descriptor_buffer.binding_info.clear();
-
     std::shared_ptr<DescriptorSet> no_push_desc;
 
     cb_state->UpdateLastBoundDescriptorSets(pipelineBindPoint, pipeline_layout, firstSet, setCount, pDescriptorSets, no_push_desc,
@@ -3219,9 +3216,6 @@ void DeviceState::PostCallRecordCmdBindDescriptorSets2(VkCommandBuffer commandBu
     ASSERT_AND_RETURN(cb_state && pipeline_layout);
 
     cb_state->RecordCommand(record_obj.location);
-
-    // legacy descriptor binding invalidates any previous call to vkCmdBindDescriptorBuffersEXT
-    cb_state->descriptor_buffer.binding_info.clear();
 
     std::shared_ptr<DescriptorSet> no_push_desc;
 
@@ -3334,7 +3328,7 @@ void DeviceState::PostCallRecordCmdBindDescriptorBufferEmbeddedSamplersEXT(VkCom
     ASSERT_AND_RETURN(pipeline_layout);
 
     LastBound& last_bound = cb_state->lastBound[ConvertToVvlBindPoint(pipelineBindPoint)];
-    cb_state->UpdateLastBoundDescriptorBuffersEmbedded(last_bound, pipeline_layout, set);
+    cb_state->UpdateLastBoundDescriptorBuffersEmbedded(last_bound, pipeline_layout, set, record_obj.location.function);
     cb_state->SetDescriptorMode(DescriptorModeBuffer, record_obj.location.function);
 }
 
@@ -3348,18 +3342,18 @@ void DeviceState::PostCallRecordCmdBindDescriptorBufferEmbeddedSamplers2EXT(
 
     if (IsStageInPipelineBindPoint(pBindDescriptorBufferEmbeddedSamplersInfo->stageFlags, VK_PIPELINE_BIND_POINT_GRAPHICS)) {
         LastBound& last_bound = cb_state->lastBound[BindPointGraphics];
-        cb_state->UpdateLastBoundDescriptorBuffersEmbedded(last_bound, pipeline_layout,
-                                                           pBindDescriptorBufferEmbeddedSamplersInfo->set);
+        cb_state->UpdateLastBoundDescriptorBuffersEmbedded(
+            last_bound, pipeline_layout, pBindDescriptorBufferEmbeddedSamplersInfo->set, record_obj.location.function);
     }
     if (IsStageInPipelineBindPoint(pBindDescriptorBufferEmbeddedSamplersInfo->stageFlags, VK_PIPELINE_BIND_POINT_COMPUTE)) {
         LastBound& last_bound = cb_state->lastBound[BindPointCompute];
-        cb_state->UpdateLastBoundDescriptorBuffersEmbedded(last_bound, pipeline_layout,
-                                                           pBindDescriptorBufferEmbeddedSamplersInfo->set);
+        cb_state->UpdateLastBoundDescriptorBuffersEmbedded(
+            last_bound, pipeline_layout, pBindDescriptorBufferEmbeddedSamplersInfo->set, record_obj.location.function);
     }
     if (IsStageInPipelineBindPoint(pBindDescriptorBufferEmbeddedSamplersInfo->stageFlags, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR)) {
         LastBound& last_bound = cb_state->lastBound[BindPointRayTracing];
-        cb_state->UpdateLastBoundDescriptorBuffersEmbedded(last_bound, pipeline_layout,
-                                                           pBindDescriptorBufferEmbeddedSamplersInfo->set);
+        cb_state->UpdateLastBoundDescriptorBuffersEmbedded(
+            last_bound, pipeline_layout, pBindDescriptorBufferEmbeddedSamplersInfo->set, record_obj.location.function);
     }
 
     cb_state->SetDescriptorMode(DescriptorModeBuffer, record_obj.location.function);
@@ -3375,7 +3369,8 @@ void DeviceState::PostCallRecordCmdSetDescriptorBufferOffsetsEXT(VkCommandBuffer
     ASSERT_AND_RETURN(pipeline_layout);
 
     LastBound& last_bound = cb_state->lastBound[ConvertToVvlBindPoint(pipelineBindPoint)];
-    cb_state->UpdateLastBoundDescriptorBuffers(last_bound, pipeline_layout, firstSet, setCount, pBufferIndices, pOffsets);
+    cb_state->UpdateLastBoundDescriptorBuffers(last_bound, pipeline_layout, firstSet, setCount, pBufferIndices, pOffsets,
+                                               record_obj.location.function);
 
     cb_state->SetDescriptorMode(DescriptorModeBuffer, record_obj.location.function);
 }
@@ -3389,21 +3384,24 @@ void DeviceState::PostCallRecordCmdSetDescriptorBufferOffsets2EXT(
 
     if (IsStageInPipelineBindPoint(pSetDescriptorBufferOffsetsInfo->stageFlags, VK_PIPELINE_BIND_POINT_GRAPHICS)) {
         LastBound& last_bound = cb_state->lastBound[BindPointGraphics];
-        cb_state->UpdateLastBoundDescriptorBuffers(
-            last_bound, pipeline_layout, pSetDescriptorBufferOffsetsInfo->firstSet, pSetDescriptorBufferOffsetsInfo->setCount,
-            pSetDescriptorBufferOffsetsInfo->pBufferIndices, pSetDescriptorBufferOffsetsInfo->pOffsets);
+        cb_state->UpdateLastBoundDescriptorBuffers(last_bound, pipeline_layout, pSetDescriptorBufferOffsetsInfo->firstSet,
+                                                   pSetDescriptorBufferOffsetsInfo->setCount,
+                                                   pSetDescriptorBufferOffsetsInfo->pBufferIndices,
+                                                   pSetDescriptorBufferOffsetsInfo->pOffsets, record_obj.location.function);
     }
     if (IsStageInPipelineBindPoint(pSetDescriptorBufferOffsetsInfo->stageFlags, VK_PIPELINE_BIND_POINT_COMPUTE)) {
         LastBound& last_bound = cb_state->lastBound[BindPointCompute];
-        cb_state->UpdateLastBoundDescriptorBuffers(
-            last_bound, pipeline_layout, pSetDescriptorBufferOffsetsInfo->firstSet, pSetDescriptorBufferOffsetsInfo->setCount,
-            pSetDescriptorBufferOffsetsInfo->pBufferIndices, pSetDescriptorBufferOffsetsInfo->pOffsets);
+        cb_state->UpdateLastBoundDescriptorBuffers(last_bound, pipeline_layout, pSetDescriptorBufferOffsetsInfo->firstSet,
+                                                   pSetDescriptorBufferOffsetsInfo->setCount,
+                                                   pSetDescriptorBufferOffsetsInfo->pBufferIndices,
+                                                   pSetDescriptorBufferOffsetsInfo->pOffsets, record_obj.location.function);
     }
     if (IsStageInPipelineBindPoint(pSetDescriptorBufferOffsetsInfo->stageFlags, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR)) {
         LastBound& last_bound = cb_state->lastBound[BindPointRayTracing];
-        cb_state->UpdateLastBoundDescriptorBuffers(
-            last_bound, pipeline_layout, pSetDescriptorBufferOffsetsInfo->firstSet, pSetDescriptorBufferOffsetsInfo->setCount,
-            pSetDescriptorBufferOffsetsInfo->pBufferIndices, pSetDescriptorBufferOffsetsInfo->pOffsets);
+        cb_state->UpdateLastBoundDescriptorBuffers(last_bound, pipeline_layout, pSetDescriptorBufferOffsetsInfo->firstSet,
+                                                   pSetDescriptorBufferOffsetsInfo->setCount,
+                                                   pSetDescriptorBufferOffsetsInfo->pBufferIndices,
+                                                   pSetDescriptorBufferOffsetsInfo->pOffsets, record_obj.location.function);
     }
 
     cb_state->SetDescriptorMode(DescriptorModeBuffer, record_obj.location.function);

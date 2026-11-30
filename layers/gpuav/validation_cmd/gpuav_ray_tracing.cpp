@@ -63,10 +63,8 @@ void TraceRaysIndirect(Validator& gpuav, const Location& loc, CommandBufferSubSt
         return;
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     valpipe::RestorablePipelineState restorable_state(cb_state, VK_PIPELINE_BIND_POINT_COMPUTE);
@@ -381,10 +379,8 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
         return;
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     struct TlasBuild {
@@ -1016,10 +1012,8 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
         return;
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     valpipe::RestorablePipelineState restorable_state(cb_state, VK_PIPELINE_BIND_POINT_COMPUTE);

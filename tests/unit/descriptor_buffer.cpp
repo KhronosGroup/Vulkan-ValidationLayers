@@ -1127,6 +1127,66 @@ TEST_F(NegativeDescriptorBuffer, LegacyDescriptorInvalidate) {
     }
 }
 
+TEST_F(NegativeDescriptorBuffer, LegacyPushDescriptorInvalidate) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13790");
+    AddRequiredExtensions(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
+    RETURN_IF_SKIP(InitBasicDescriptorBuffer());
+
+    VkDescriptorSetLayoutBinding binding = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr};
+    vkt::DescriptorSetLayout db_ds_layout(*m_device, binding, VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT);
+    vkt::PipelineLayout db_pipeline_layout(*m_device, {&db_ds_layout});
+    vkt::DescriptorSetLayout push_ds_layout(*m_device, binding, VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT);
+    vkt::PipelineLayout push_pipeline_layout(*m_device, {&push_ds_layout});
+
+    vkt::Buffer descriptor_buffer(*m_device, 4096, VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT, vkt::device_address);
+    vkt::Buffer buffer(*m_device, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+
+    VkDescriptorBufferBindingInfoEXT binding_info = vku::InitStructHelper();
+    binding_info.address = descriptor_buffer.Address();
+    binding_info.usage = VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT;
+
+    VkDescriptorBufferInfo buffer_info = {buffer, 0, VK_WHOLE_SIZE};
+    VkWriteDescriptorSet descriptor_write = vku::InitStructHelper();
+    descriptor_write.dstBinding = 0;
+    descriptor_write.descriptorCount = 1;
+    descriptor_write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    descriptor_write.pBufferInfo = &buffer_info;
+
+    VkDescriptorUpdateTemplateEntry update_template_entry = {
+        0, 0, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 0, sizeof(VkDescriptorBufferInfo)};
+    VkDescriptorUpdateTemplateCreateInfo update_template_ci = vku::InitStructHelper();
+    update_template_ci.descriptorUpdateEntryCount = 1;
+    update_template_ci.pDescriptorUpdateEntries = &update_template_entry;
+    update_template_ci.templateType = VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_PUSH_DESCRIPTORS;
+    update_template_ci.descriptorSetLayout = push_ds_layout;
+    update_template_ci.pipelineBindPoint = VK_PIPELINE_BIND_POINT_COMPUTE;
+    update_template_ci.pipelineLayout = push_pipeline_layout;
+    vkt::DescriptorUpdateTemplate update_template(*m_device, update_template_ci);
+
+    const uint32_t buffer_index = 0;
+    const VkDeviceSize offset = 0;
+
+    for (int i = 0; i < 3; i++) {
+        m_command_buffer.Begin();
+        vk::CmdBindDescriptorBuffersEXT(m_command_buffer, 1, &binding_info);
+        if (i == 0) {
+            vk::CmdSetDescriptorBufferOffsetsEXT(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, db_pipeline_layout, 0, 1,
+                                                 &buffer_index, &offset);
+        }
+        if (i == 2) {
+            vk::CmdPushDescriptorSetWithTemplateKHR(m_command_buffer, update_template, push_pipeline_layout, 0, &buffer_info);
+        } else {
+            vk::CmdPushDescriptorSetKHR(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, push_pipeline_layout, 0, 1,
+                                        &descriptor_write);
+        }
+        m_errorMonitor->SetDesiredError("VUID-vkCmdSetDescriptorBufferOffsetsEXT-pBufferIndices-08065");
+        vk::CmdSetDescriptorBufferOffsetsEXT(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, db_pipeline_layout, 0, 1,
+                                             &buffer_index, &offset);
+        m_errorMonitor->VerifyFound();
+        m_command_buffer.End();
+    }
+}
+
 TEST_F(NegativeDescriptorBuffer, InconsistentBuffer) {
     TEST_DESCRIPTION("Dispatch pipeline with descriptor set bound while descriptor buffer expected");
     RETURN_IF_SKIP(InitBasicDescriptorBuffer());

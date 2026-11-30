@@ -61,10 +61,8 @@ void DispatchIndirect(Validator& gpuav, const Location& loc, CommandBufferSubSta
     }
 
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (const auto& lb : cb_state.base.lastBound) {
-        if (lb.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     ValidationCommandsGpuavState& val_cmd_gpuav_state =

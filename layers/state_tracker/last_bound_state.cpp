@@ -97,7 +97,6 @@ void LastBound::Reset() {
     }
     push_descriptor_set.reset();
     ds_slots.clear();
-    descriptor_mode = vvl::DescriptorModeUnknown;
 }
 
 bool LastBound::IsDepthTestEnable() const {
@@ -1113,15 +1112,24 @@ vvl::DescriptorMode LastBound::GetActionDescriptorMode() const {
         }
     }
 
-    if (descriptor_mode != vvl::DescriptorModeUnknown) {
-        return descriptor_mode;  // Most common case
+    if (cb_state.descriptor_mode != vvl::DescriptorModeUnknown) {
+        return cb_state.descriptor_mode;  // Most common case
     }
 
     // Not sure how to find it if in this situation, so resort to a safe choice
     return vvl::DescriptorModeClassic;
 }
 
+vvl::DescriptorMode LastBound::GetDescriptorMode() const { return cb_state.descriptor_mode; }
+
+vvl::Func LastBound::GetDescriptorModeFunc() const { return cb_state.descriptor_mode_func; }
+
 std::string LastBound::DescribeInvalidDescriptorMode() const {
+    const vvl::DescriptorMode descriptor_mode = cb_state.descriptor_mode;
+    const vvl::Func set_descriptor_mode = cb_state.descriptor_mode_func;
+    const vvl::DescriptorMode previous_descriptor_mode = cb_state.previous_descriptor_mode;
+    const vvl::Func previous_set_descriptor_mode = cb_state.previous_descriptor_mode_func;
+
     std::stringstream ss;
 
     // If it is unknown, the user has just never set any descriptors

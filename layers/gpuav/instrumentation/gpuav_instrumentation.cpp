@@ -666,6 +666,10 @@ void PostCallSetupShaderInstrumentationResourcesClassic(Validator& gpuav, Comman
 
             for (uint32_t set_i = 0; set_i < disturbed_bindings_count; ++set_i) {
                 const uint32_t last_bound_set_i = set_i + first_disturbed_set;
+                // ds_slots only goes up to the last set bound, which can be less than the layout's set count
+                if (last_bound_set_i >= last_bound.ds_slots.size()) {
+                    break;
+                }
                 const auto& last_bound_set_state = last_bound.ds_slots[last_bound_set_i].ds_state;
                 // last_bound.ds_slot is a LUT, and descriptor sets before the last one could be unbound.
                 if (!last_bound_set_state) {

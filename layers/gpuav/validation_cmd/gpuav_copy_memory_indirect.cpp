@@ -73,10 +73,8 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
     }
 
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
-    for (LastBound& last_bound : cb_state.base.lastBound) {
-        if (last_bound.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
-            return;
-        }
+    if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {
+        return;
     }
 
     if (api_copy_info.count == 0) {

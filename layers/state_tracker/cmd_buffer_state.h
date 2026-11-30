@@ -559,11 +559,12 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
 
         // This information is always tracked
         std::vector<BindingInfo> binding_info;
-        bool ever_bound{false};
+        // Command that unbound binding_info, for error messages (only read while binding_info is empty)
+        vvl::Func invalidated_by{vvl::Func::Empty};
 
         void Reset() {
             binding_info.clear();
-            ever_bound = false;
+            invalidated_by = vvl::Func::Empty;
         }
     } descriptor_buffer;
 
@@ -600,10 +601,22 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
         std::string Describe(bool is_sampler) const;
     } descriptor_heap;
 
+    // All the helpers around vvl::DescriptorMode
+    //
+    // These are here to help the insane/cursed/valid cases where you mix and match descriptors.
+    // This is done at the command buffer level as all Last Bounds share the same info.
+    // (For apps) ... please just use only Classic or Heaps... please
     void SetDescriptorMode(vvl::DescriptorMode new_mode, vvl::Func function);
+    void UnbindDescriptorBuffers(vvl::Func function);
     void InvalidateDescriptorMode(vvl::DescriptorMode invalidate_mode, vvl::DescriptorMode new_mode, vvl::Func function);
     vvl::DescriptorMode GetLastUsedDescriptorMode() const { return last_used_descriptor_mode; }
     vvl::DescriptorMode last_used_descriptor_mode = vvl::DescriptorMode::DescriptorModeUnknown;
+    vvl::DescriptorMode GetDescriptorMode() const { return descriptor_mode; }
+    vvl::DescriptorMode descriptor_mode = vvl::DescriptorMode::DescriptorModeUnknown;
+    vvl::Func descriptor_mode_func = vvl::Func::Empty;
+    // The mode descriptor_mode replaced, for error messages
+    vvl::DescriptorMode previous_descriptor_mode = vvl::DescriptorMode::DescriptorModeUnknown;
+    vvl::Func previous_descriptor_mode_func = vvl::Func::Empty;
 
     mutable std::shared_mutex lock;
     ReadLockGuard ReadLock() const { return ReadLockGuard(lock); }
@@ -698,9 +711,9 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
 
     void UpdateLastBoundDescriptorBuffers(LastBound& last_bound, std::shared_ptr<const vvl::PipelineLayout> pipeline_layout,
                                           uint32_t first_set, uint32_t set_count, const uint32_t* buffer_indices,
-                                          const VkDeviceSize* buffer_offsets);
+                                          const VkDeviceSize* buffer_offsets, vvl::Func function);
     void UpdateLastBoundDescriptorBuffersEmbedded(LastBound& last_bound, std::shared_ptr<const vvl::PipelineLayout> pipeline_layout,
-                                                  uint32_t set);
+                                                  uint32_t set, vvl::Func function);
 
     void PushDescriptorSetState(VkPipelineBindPoint pipelineBindPoint, std::shared_ptr<const vvl::PipelineLayout> pipeline_layout,
                                 uint32_t set, uint32_t descriptorWriteCount, const VkWriteDescriptorSet *pDescriptorWrites,

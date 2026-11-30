@@ -182,21 +182,8 @@ struct LastBound {
     vvl::DescriptorMode GetActionDescriptorMode() const;
     // Will be Unknown if shader is not using any descriptor
     // GetActionDescriptorMode() will check the bound pipeline/shaders if Unknown
-    vvl::DescriptorMode GetDescriptorMode() const { return descriptor_mode; };
-    void SetDescriptorMode(vvl::DescriptorMode new_mode, vvl::Func function) {
-        previous_descriptor_mode = descriptor_mode;
-        previous_set_descriptor_mode = set_descriptor_mode;
-        descriptor_mode = new_mode;
-        set_descriptor_mode = function;
-    };
-    vvl::Func GetDescriptorModeFunc() const { return set_descriptor_mode; }
+    // The mode is tracked per command buffer
+    vvl::DescriptorMode GetDescriptorMode() const;
+    vvl::Func GetDescriptorModeFunc() const;
     std::string DescribeInvalidDescriptorMode() const;
-
-  private:
-    // While Descriptor Buffer are bound to all bindpoint, Classic is only tied to a single bind point.
-    vvl::DescriptorMode descriptor_mode = vvl::DescriptorModeUnknown;
-    vvl::Func set_descriptor_mode = vvl::Func::Empty;
-    // Helper to know how things were invalidated if mixing and matching
-    vvl::DescriptorMode previous_descriptor_mode = vvl::DescriptorModeUnknown;
-    vvl::Func previous_set_descriptor_mode = vvl::Func::Empty;
 };
