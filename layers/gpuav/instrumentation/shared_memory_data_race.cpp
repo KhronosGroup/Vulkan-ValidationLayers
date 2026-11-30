@@ -31,20 +31,20 @@ void RegisterSharedMemoryDataRaceValidation(Validator& gpuav, CommandBufferSubSt
     cb.on_instrumentation_error_logger_register_functions.emplace_back(
         [](Validator& gpuav, CommandBufferSubState& cb, const LastBound& last_bound) {
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-                [](Validator& gpuav, const Location& loc, const uint32_t* error_record,
+                [](Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record,
                    const InstrumentedShader* instrumented_shader, InstrumentationError& out_error) {
                     using namespace shader;
                     bool error_found = false;
-                    if (GetErrorGroup(error_record) != kErrorGroup_SharedMemoryDataRace) {
+                    if (shader::GetErrorGroup(error_record) != kErrorGroup_SharedMemoryDataRace) {
                         return error_found;
                     }
                     error_found = true;
 
-                    const uint32_t thread_id = error_record[kInst_LogError_ParameterOffset_0];
+                    const uint32_t thread_id = error_record->payload[0];
 
                     // Packed shadow word of the "other" access in the race.
                     // See shared_memory_data_race.comp for the bit layout.
-                    const uint32_t raced_against = error_record[kInst_LogError_ParameterOffset_1];
+                    const uint32_t raced_against = error_record->payload[1];
                     // matches constants from shared_memory_data_race.comp
                     constexpr uint32_t inst_offset_shift = shader::kSharedMemoryDataRace_InstOffsetShift;
                     constexpr uint32_t thread_id_bits = shader::kSharedMemoryDataRace_ThreadIdMask;
@@ -52,9 +52,9 @@ void RegisterSharedMemoryDataRaceValidation(Validator& gpuav, CommandBufferSubSt
 
                     const uint32_t collide_id = raced_against & thread_id_bits;
                     const uint32_t collide_inst_offset = (raced_against >> inst_offset_shift) & inst_offset_bits;
-                    uint32_t variable_id = error_record[kInst_LogError_ParameterOffset_2];
+                    uint32_t variable_id = error_record->payload[2];
 
-                    const uint32_t error_sub_code = GetSubError(error_record);
+                    const uint32_t error_sub_code = shader::GetSubError(error_record);
                     std::ostringstream strm;
                     strm << "A data race was detected on the shared memory variable \"";
                     if (instrumented_shader) {
@@ -98,7 +98,7 @@ void RegisterSharedMemoryDataRaceValidation(Validator& gpuav, CommandBufferSubSt
 
                     // Print the source location of the offending access.
                     if (instrumented_shader) {
-                        const uint32_t self_inst_offset = error_record[kHeader_StageInstructionIdOffset] & kInstructionId_Mask;
+                        const uint32_t self_inst_offset = error_record->header.stage_and_instruction_id & kInstructionId_Mask;
 
                         // Two cases we don't have the offset
                         //  - zero

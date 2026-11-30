@@ -21,26 +21,10 @@
 
 #include "gpuav/shaders/validation_cmd/common.h"
 #include "gpuav/shaders/validation_cmd/push_data.h"
-
-// GPU equivalent (subset) of VkBufferImageCopy
-struct BufferImageCopy {
-    uint src_buffer_byte_offset;
-    uint layer_count;
-    uint row_extent;
-    uint slice_extent;
-    uint layer_extent;
-    uvec4 region_extent;
-};
+#include "gpuav/shaders/validation_cmd/copy_buffer_to_image.h"
 
 layout(set = kValPipeDescSet, binding = kPreCopyBufferToImageBinding_SrcBuffer, scalar) buffer SrcBuffer {
     uint8_t src_buffer[];
-};
-
-layout(set = kValPipeDescSet, binding = kPreCopyBufferToImageBinding_CopySrcRegions, scalar) buffer CopySrcRegions {
-    uint block_size;
-    uint copy_regions_count;
-    uint pad_[2];
-    BufferImageCopy copy_regions[];
 };
 
 uint GetTexelByteOffset(uint tid, uint region_i, uint layer_i) {

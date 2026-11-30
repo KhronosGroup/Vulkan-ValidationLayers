@@ -18,11 +18,13 @@
 
 #include "containers/custom_containers.h"
 #include "gpuav/resources/gpuav_vulkan_objects.h"
-#include "generated/vk_object_types.h"
 
 namespace gpuav {
 class Validator;
 class CommandBufferSubState;
+namespace shader {
+struct InitializedStatus;
+}  // namespace shader
 
 using DescriptorId = uint32_t;
 class DescriptorIdPool {
@@ -33,7 +35,7 @@ class DescriptorIdPool {
     DescriptorId NextId();
     void DeleteId(DescriptorId id);
 
-    VkDeviceAddress GetDeviceAddress() const { return buffer_.Address(); }
+    vko::GpuPointer<shader::InitializedStatus> GetInitializedStatus() const { return {buffer_.Address()}; }
 
   private:
     mutable std::mutex lock_;

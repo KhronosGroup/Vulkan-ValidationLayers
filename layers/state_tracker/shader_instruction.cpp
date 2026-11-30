@@ -536,6 +536,8 @@ void Instruction::ReplaceLinkedId(vvl::unordered_map<uint32_t, uint32_t>& id_swa
             break;
         case spv::OpTypeStruct:
         case spv::OpTypeFunction:
+        case spv::OpTypeArray:
+        case spv::OpTypeRuntimeArray:
             swap_to_end(2);
             break;
         case spv::OpExtInst:

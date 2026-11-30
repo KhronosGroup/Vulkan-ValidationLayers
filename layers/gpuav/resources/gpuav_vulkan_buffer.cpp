@@ -29,8 +29,6 @@
 namespace gpuav {
 namespace vko {
 
-void* Buffer::GetMappedPtr() const { return mapped_ptr; }
-
 void Buffer::FlushAllocation(VkDeviceSize offset, VkDeviceSize size) const {
     VkResult result = vmaFlushAllocation(gpuav.vma_allocator_, allocation, offset, size);
     if (result != VK_SUCCESS) {
@@ -120,13 +118,9 @@ void Buffer::Clear() const {
     memset((uint8_t*)mapped_ptr, 0, static_cast<size_t>(size));
 }
 
-void BufferRange::Clear() const {
-    // Caller is in charge of calling Flush/Invalidate as needed
-    assert(mapped_ptr);
-    memset((uint8_t*)mapped_ptr, 0, static_cast<size_t>(byte_size));
-}
-
-void CmdSynchronizedCopyBufferRange(VkCommandBuffer cb, const vko::BufferRange& dst, const vko::BufferRange& src) {
+namespace internal {
+void CmdSynchronizedCopyBufferRange(VkCommandBuffer cb, const vko::BufferRange<vko::Array<uint8_t>>& dst,
+                                    const vko::BufferRange<vko::Array<uint8_t>>& src) {
     assert(dst.byte_size == src.byte_size);
     VkMemoryBarrier barrier_write_after_read = vku::InitStructHelper();
     barrier_write_after_read.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -146,6 +140,85 @@ void CmdSynchronizedCopyBufferRange(VkCommandBuffer cb, const vko::BufferRange& 
     DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1,
                                &barrier_read_before_write, 0, nullptr, 0, nullptr);
 }
+
+bool StagingBufferCanDeviceEverStage(Validator& gpuav) {
+    return gpuav.phys_dev_props.deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+}
+
+void StagingBufferCreate(GpuResourcesManager& gpu_resources_manager, VkCommandBuffer cb, VkDeviceSize size,
+                         BufferRange<Array<uint8_t>>& host_buffer_range, BufferRange<Array<uint8_t>>& device_buffer_range,
+                         VkMemoryPropertyFlags& device_buffer_mem_prop_flags) {
+    VVL_ZoneScoped;
+    // Never use staging buffer on integrated GPUs
+    if (gpu_resources_manager.gpuav_.phys_dev_props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+        device_buffer_range = gpu_resources_manager.GetHostCachedBufferRange<Array<uint8_t>>(size);
+        host_buffer_range = device_buffer_range;
+    }
+    // On other types of GPUs, let VMA decide whether to stage or not
+    else {
+        device_buffer_range = gpu_resources_manager.GetStagingBufferRange<Array<uint8_t>>(size);
+    }
+    vmaGetAllocationMemoryProperties(gpu_resources_manager.gpuav_.vma_allocator_, device_buffer_range.vma_alloc,
+                                     &device_buffer_mem_prop_flags);
+
+    if (device_buffer_mem_prop_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
+        host_buffer_range = device_buffer_range;
+    } else {
+        VkMemoryBarrier barrier_access_before_write = vku::InitStructHelper();
+        barrier_access_before_write.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier_access_before_write.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
+                                   &barrier_access_before_write, 0, nullptr, 0, nullptr);
+
+        DispatchCmdFillBuffer(cb, device_buffer_range.buffer, device_buffer_range.byte_offset, device_buffer_range.byte_size, 0);
+
+        VkMemoryBarrier barrier_access_after_write = vku::InitStructHelper();
+        barrier_access_after_write.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier_access_after_write.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1,
+                                   &barrier_access_after_write, 0, nullptr, 0, nullptr);
+
+        // #ARNO_TODO reconsider using host cached memory
+        host_buffer_range = gpu_resources_manager.GetHostCachedBufferRange<Array<uint8_t>>(size);
+    }
+
+    std::memset(host_buffer_range.mapped_ptr, 0, (size_t)host_buffer_range.byte_size);
+    gpu_resources_manager.FlushAllocation(host_buffer_range);
+}
+
+void StagingBufferCmdCopyDeviceToHost(VkCommandBuffer cb, const BufferRange<Array<uint8_t>>& host_buffer_range,
+                                      const BufferRange<Array<uint8_t>>& device_buffer_range,
+                                      VkMemoryPropertyFlags device_buffer_mem_prop_flags) {
+    if (device_buffer_mem_prop_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
+        // nothing to do
+        return;
+    }
+
+    // Dispatch a copy command, copying staging buffer device local memory to host visible.
+    // - Read after write: make the device buffer's write visible to the transfer read.
+    // - Write after write: the host buffer range is taken from a cache and may have been written by a previous
+    // vkCmdCopyBuffer (from an earlier submission reusing the same range).
+    VkMemoryBarrier barrier = vku::InitStructHelper();
+    barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &barrier, 0, nullptr,
+                               0, nullptr);
+
+    VkBufferCopy copy = {};
+    copy.srcOffset = device_buffer_range.byte_offset;
+    copy.dstOffset = host_buffer_range.byte_offset;
+    copy.size = device_buffer_range.byte_size;
+    DispatchCmdCopyBuffer(cb, device_buffer_range.buffer, host_buffer_range.buffer, 1, &copy);
+
+    // No additional barrier, host_visible_range will be read on the host
+    // => will wait for cb's fence before reading.
+}
+
+void StagingBufferInvalidateHostRange(GpuResourcesManager& gpu_resources_manager,
+                                      const BufferRange<Array<uint8_t>>& host_buffer_range) {
+    gpu_resources_manager.InvalidateAllocation(host_buffer_range);
+}
+}  // namespace internal
 
 }  // namespace vko
 }  // namespace gpuav

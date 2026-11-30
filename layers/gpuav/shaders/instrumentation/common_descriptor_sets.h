@@ -23,17 +23,9 @@
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "gpuav/shaders/gpuav_shaders_constants.h"
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstErrorBuffer, scalar) buffer OutputBuffer {
-    uint flags;
-    uint error_buffer_u32_count;
-    uint written_count;
-    // Used for shader abort
-    uint cmd_buffer_id;
-    // Use SpecConstantInstErrorBufferLengthId instead of data.length()
-    // This allows us to use VK_DESCRIPTOR_MAPPING_SOURCE_INDIRECT_ADDRESS_EXT for heaps
-    uint data[];
-}
-inst_errors_buffer;
+#define GPUAV_ERROR_BUFFER_DESC_SET kInstDefaultDescriptorSet
+#define GPUAV_ERROR_BUFFER_DESC_BINDING kBindingInstErrorBuffer
+#include "gpuav/shaders/gpuav_error_buffer.h"
 
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstActionIndex, scalar) buffer ActionIndexBuffer { uint data; }
 inst_action_index_buffer;

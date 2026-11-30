@@ -37,7 +37,7 @@ struct DrawCountsCbState {
         uint64_t command_number;
         VkBuffer api_buffer;
         VkDeviceSize api_offset;
-        vko::BufferRange readback;
+        vko::BufferRange<uint32_t> readback;
     };
     std::vector<DrawCount> draw_counts;
     size_t next_copy = 0;
@@ -70,7 +70,7 @@ static void ReadDrawCounts(const CommandBufferSubState& cb_state, const vvl::Sub
     }
 
     for (const auto& draw : state->draw_counts) {
-        draw_counts.emplace(draw.command_number, *static_cast<const uint32_t*>(draw.readback.mapped_ptr));
+        draw_counts.emplace(draw.command_number, *draw.readback.mapped_ptr);
     }
 }
 
@@ -98,7 +98,7 @@ void DrawCountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, VkBuffer
         return;
     }
 
-    const vko::BufferRange count_range = cb_state.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(uint32_t));
+    const vko::BufferRange<uint32_t> count_range = cb_state.gpu_resources_manager.GetHostCoherentBufferRange<uint32_t>();
     if (!count_range.Valid()) {
         return;
     }

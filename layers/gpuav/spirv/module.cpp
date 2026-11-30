@@ -631,6 +631,9 @@ void Module::LinkFunctions(const LinkInfo& info) {
     // Track all decorations and add after when have full id_swap_map
     InstructionList decorations;
 
+    // Structs in the linked module that have an explicit layout
+    vvl::unordered_set<uint32_t> explicit_layout_structs;
+
     // find all constant and types, add any the module doesn't have
     uint32_t offset = 5;  // skip header
     while (offset < info.module.word_count) {
@@ -675,15 +678,14 @@ void Module::LinkFunctions(const LinkInfo& info) {
                     type_id = type_manager_.GetTypeFloat(bit_width).Id();
                     break;
                 }
-                case SpvType::kArray: {
-                    const Type* element_type = type_manager_.FindTypeById(id_swap_map[new_inst->Word(2)]);
-                    const Constant* element_length = type_manager_.FindConstantById(id_swap_map[new_inst->Word(3)]);
-                    type_id = type_manager_.GetTypeArray(*element_type, *element_length, false).Id();
-                    break;
-                }
+                case SpvType::kArray:
                 case SpvType::kRuntimeArray: {
-                    const Type* element_type = type_manager_.FindTypeById(id_swap_map[new_inst->Word(2)]);
-                    type_id = type_manager_.GetTypeRuntimeArray(*element_type, false).Id();
+                    // Arrays are never passed between the shader and the linked functions, so like structs, always add them.
+                    // Reusing an existing array would mix our ArrayStride with the one (or lack of one) the shader has.
+                    type_id = TakeNextId();
+                    new_inst->ReplaceResultId(type_id);
+                    new_inst->ReplaceLinkedId(id_swap_map);
+                    type_manager_.AddType(std::move(new_inst), spv_type);
                     break;
                 }
                 case SpvType::kVector: {
@@ -731,7 +733,13 @@ void Module::LinkFunctions(const LinkInfo& info) {
                     // Only try to look for definition duplication if asked explicitly.
                     // Chances of adding a struct already defined in original SPIR-V are low, and struct definitions exploration can
                     // be expensive
-                    type_id = type_manager_.FindLinkingStructType(*new_inst, id_swap_map);
+                    //
+                    // Exception: because things like |GpuAvRecordHeader| and |ErrorPayload| look the same we can hit cases where we
+                    // will try and link in a Private struct with Offset causeing invalid SPIR-V The simplest solution is just track
+                    // explicit layout structs we know we created
+                    if (explicit_layout_structs.find(old_result_id) == explicit_layout_structs.end()) {
+                        type_id = type_manager_.FindLinkingStructType(*new_inst, id_swap_map);
+                    }
                     if (type_id == 0) {
                         type_id = TakeNextId();
                         new_inst->ReplaceResultId(type_id);
@@ -774,7 +782,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
                 if (value == shader::kLinkShaderId) {
                     new_op_constant[3] = interface_.unique_shader_id;
                 } else if (value == shader::kInstErrorBufferLengthId) {
-                    new_op_constant[3] = settings_.error_buffer_data_length;
+                    new_op_constant[3] = settings_.error_records_count;
                 } else if (value == shader::kDescriptorHashingCapacity) {
                     new_op_constant[3] = settings_.descriptor_hashing_total_descriptors;
                 }
@@ -880,6 +888,11 @@ void Module::LinkFunctions(const LinkInfo& info) {
         } else if (opcode == spv::OpDecorate || opcode == spv::OpMemberDecorate) {
             // We want to drop any SpecId we added
             if (opcode != spv::OpDecorate || new_inst->Word(2) != spv::DecorationSpecId) {
+                if (opcode == spv::OpMemberDecorate) {
+                    // We have the luxury of knowing our internal structs only get an explicit layout from
+                    // |OpMemberDecorate Offset| so no need to check which decoration it is.
+                    explicit_layout_structs.insert(new_inst->Word(1));
+                }
                 decorations.emplace_back(std::move(new_inst));
             }
         } else if (opcode == spv::OpCapability) {
@@ -999,7 +1012,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
         }
     }
 
-    // if 2 OpTypeRuntimeArray are combined, we can't have ArrayStride twice
+    // if 2 pointer types are combined, we can't have ArrayStride twice
     vvl::unordered_set<uint32_t> array_strides;
     for (const auto& annotation : annotations_) {
         if (annotation->Opcode() == spv::OpDecorate && annotation->Word(2) == spv::DecorationArrayStride) {

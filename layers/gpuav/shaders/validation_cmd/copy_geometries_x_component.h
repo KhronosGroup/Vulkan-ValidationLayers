@@ -24,7 +24,7 @@ namespace shader {
 
 #define COPY_GEOMETRIES_X_COMPONENT_SHADER_WG_SIZE_X 64
 struct CopyGeometriesXComponentShaderPushData {
-    float* geometries_x_component_copy;
+    GPU_POINTER(float, geometries_x_component_copy);
     // Elements are stride sized, only the bytes can be typed
     uint64_t build_cmd_vertex;
     uint32_t count;
