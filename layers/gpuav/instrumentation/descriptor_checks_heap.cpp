@@ -27,6 +27,7 @@
 #include "gpuav/shaders/gpuav_error_codes.h"
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "gpuav/shaders/gpuav_shaders_constants.h"
+#include "gpuav/shaders/instrumentation/descriptor_heap.h"
 #include "gpuav/spirv/instrumentation_status.h"
 #include "state_tracker/cmd_buffer_state.h"
 #include "error_message/spirv_logging.h"
@@ -38,16 +39,17 @@ namespace gpuav {
 
 // Way to hold the last snapshot
 struct DescriptorChecksHeapCbState {
-    vko::BufferRange last_bound_heap_info_resource;
-    vko::BufferRange last_bound_heap_info_sampler;
+    vko::BufferRange<shader::BoundHeapInfo> last_bound_heap_info_resource;
+    vko::BufferRange<shader::BoundHeapInfo> last_bound_heap_info_sampler;
 };
 
 // We hope people don't ever use Descriptor Buffer and Heap together or we will have double allocation for no reason
 struct DescriptorChecksHeapHashTable {
-    DescriptorChecksHeapHashTable(CommandBufferSubState& cb, VkDeviceSize size) {
-        buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange(size);
+    DescriptorChecksHeapHashTable(CommandBufferSubState& cb, VkDeviceSize slot_count) {
+        gpu_slots = cb.gpu_resources_manager.GetDeviceLocalBufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>>(
+            slot_count);
     }
-    vko::BufferRange buffer_range{};
+    vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>> gpu_slots{};
 };
 
 void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubState& cb) {
@@ -76,10 +78,9 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
 
             if (update_sampler) {
                 dc_cb_state.last_bound_heap_info_sampler =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundHeapInfo));
+                    cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::BoundHeapInfo>();
                 dc_cb_state.last_bound_heap_info_sampler.Clear();
-                auto desc_heap_info =
-                    static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_sampler.offset_mapped_ptr);
+                shader::BoundHeapInfo* desc_heap_info = dc_cb_state.last_bound_heap_info_sampler.mapped_ptr;
 
                 desc_heap_info->heap_size = (uint32_t)cb_heap.sampler_range.size();
                 desc_heap_info->reserved_begin_offset = (uint32_t)(cb_heap.sampler_reserved.begin - cb_heap.sampler_range.begin);
@@ -88,10 +89,9 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
             }
             if (update_resource) {
                 dc_cb_state.last_bound_heap_info_resource =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundHeapInfo));
+                    cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::BoundHeapInfo>();
                 dc_cb_state.last_bound_heap_info_resource.Clear();
-                auto desc_heap_info =
-                    static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_resource.offset_mapped_ptr);
+                shader::BoundHeapInfo* desc_heap_info = dc_cb_state.last_bound_heap_info_resource.mapped_ptr;
 
                 desc_heap_info->heap_size = (uint32_t)cb_heap.resource_range.size();
                 desc_heap_info->reserved_begin_offset = (uint32_t)(cb_heap.resource_reserved.begin - cb_heap.resource_range.begin);
@@ -130,13 +130,13 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         }
 
         CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-            [&cb, heap_binding_index, push_data_index](Validator& gpuav, const Location& loc, const uint32_t* error_record,
-                                                       const InstrumentedShader* instrumented_shader,
-                                                       InstrumentationError& out_error) {
+            [&cb, heap_binding_index, push_data_index](
+                Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record,
+                const InstrumentedShader* instrumented_shader, InstrumentationError& out_error) {
                 using namespace shader;
 
                 bool error_found = false;
-                if (GetErrorGroup(error_record) != kErrorGroup_InstDescriptorHeap) {
+                if (shader::GetErrorGroup(error_record) != kErrorGroup_InstDescriptorHeap) {
                     return error_found;
                 }
 
@@ -150,9 +150,9 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                     heap_cb_state = &desc_heap_bindings.bound_heap_snapshots[heap_binding_index].heap_cb_state;
                 }
 
-                const uint32_t offset = error_record[kInst_LogError_ParameterOffset_1];
+                const uint32_t offset = error_record->payload[1];
 
-                const uint32_t desc_encoding = error_record[kInst_LogError_ParameterOffset_2];
+                const uint32_t desc_encoding = error_record->payload[2];
                 const vvlDescriptorType desc_type = static_cast<vvlDescriptorType>(
                     (desc_encoding & kInst_DescriptorHeap_DescriptorTypeMask) >> kInst_DescriptorHeap_DescriptorTypeShift);
                 const uint32_t desc_size =
@@ -242,10 +242,10 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                     }
                 }
 
-                const uint32_t error_sub_code = GetSubError(error_record);
+                const uint32_t error_sub_code = shader::GetSubError(error_record);
                 switch (error_sub_code) {
                     case kErrorSubCode_DescriptorHeap_HeapOOB: {
-                        const uint32_t descriptor_index = error_record[kInst_LogError_ParameterOffset_0];
+                        const uint32_t descriptor_index = error_record->payload[0];
                         if (!is_source_heap_data) {
                             ss << "descriptor index " << std::dec << descriptor_index << " ";
                         }
@@ -258,7 +258,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                     case kErrorSubCode_DescriptorHeap_ReservedRange: {
                         assert(heap_cb_state);
                         if (!is_source_heap_data) {
-                            const uint32_t descriptor_index = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t descriptor_index = error_record->payload[0];
                             ss << "descriptor index " << std::dec << descriptor_index << " ";
                         }
                         ss << "is accessing the " << (is_sampler ? "sampler" : "resource") << " heap at offset 0x" << std::hex
@@ -277,7 +277,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
 
                     case kErrorSubCode_DescriptorHeap_DescriptorAlignment:
                     case kErrorSubCode_DescriptorHeap_DescriptorAlignmentUntyped: {
-                        const uint32_t descriptor_index = error_record[kInst_LogError_ParameterOffset_0];
+                        const uint32_t descriptor_index = error_record->payload[0];
                         ss << "descriptor index " << std::dec << descriptor_index << " is accessing the "
                            << (is_sampler ? "sampler" : "resource") << " heap at offset 0x" << std::hex << offset << " (address 0x"
                            << std::hex << heap_address << ") which is not aligned to ";
@@ -306,7 +306,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                     case kErrorSubCode_DescriptorHeap_IndirectIndexPushAlignment:
                     case kErrorSubCode_DescriptorHeap_IndirectAddressPushAlignment: {
                         if (error_sub_code == kErrorSubCode_DescriptorHeap_IndirectIndexPushAlignment) {
-                            const uint32_t descriptor_index = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t descriptor_index = error_record->payload[0];
                             ss << "descriptor index " << std::dec << descriptor_index << " ";
                         }
                         ss << "has a " << (use_sampler_push_offset ? "samplerPushOffset" : "pushOffset") << " of ";
@@ -345,8 +345,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
 
                     case kErrorSubCode_DescriptorHeap_AddressBufferAlignment: {
                         const bool is_uniform = desc_type == vvlDescriptorType::UniformBuffer;
-                        const uint64_t final_address =
-                            *reinterpret_cast<const uint64_t*>(error_record + kInst_LogError_ParameterOffset_0);
+                        const uint64_t final_address = GetUint64(&error_record->payload[0]);
                         const bool push_address =
                             (mapping_info && mapping_info->source == VK_DESCRIPTOR_MAPPING_SOURCE_PUSH_ADDRESS_EXT);
 
@@ -405,13 +404,13 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                         }
 
                         if (error_sub_code == kErrorSubCode_DescriptorHeap_DescriptorHashing_None) {
-                            const uint32_t descriptor_index = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t descriptor_index = error_record->payload[0];
                             ss << "descriptor index " << std::dec << descriptor_index << " is accessing the "
                                << (is_sampler ? "sampler" : "resource") << " heap at offset 0x" << std::hex << offset
                                << " (address 0x" << heap_address << ") but there is no valid descriptor at that location.\n";
                         } else {
                             // We trade the descriptor_index for getting the slot_index to find what descriptor this was
-                            const uint32_t slot_index = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t slot_index = error_record->payload[0];
                             const auto& entry = gpuav.device_state->descriptor_hashing->table.slots[slot_index].entry;
                             ss << "is accessing the " << (is_sampler ? "sampler" : "resource") << " heap at offset 0x" << std::hex
                                << offset << " (address 0x" << heap_address
@@ -523,8 +522,8 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                     } else if (mapping_info->source == VK_DESCRIPTOR_MAPPING_SOURCE_RESOURCE_HEAP_DATA_EXT) {
                         const VkDescriptorMappingSourceHeapDataEXT& map_data = mapping_info->sourceData.heapData;
                         ss << "\n  - heapOffset = 0x" << std::hex << map_data.heapOffset;
-                        ss << "\n  - pushOffset = " << std::dec << map_data.pushOffset << " (which loaded the value 0x"
-                           << std::hex << error_record[kInst_LogError_ParameterOffset_0] << ")";
+                        ss << "\n  - pushOffset = " << std::dec << map_data.pushOffset << " (which loaded the value 0x" << std::hex
+                           << error_record->payload[0] << ")";
                     } else if (mapping_info->source == VK_DESCRIPTOR_MAPPING_SOURCE_PUSH_DATA_EXT) {
                         ss << "\n  - pushDataOffset = " << std::dec << mapping_info->sourceData.pushDataOffset;
                     } else if (mapping_info->source == VK_DESCRIPTOR_MAPPING_SOURCE_PUSH_ADDRESS_EXT) {
@@ -580,18 +579,19 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
     cb.on_instrumentation_common_desc_update_functions.emplace_back([&gpuav](CommandBufferSubState& cb, const LastBound& last_bound,
                                                                              const Location&,
                                                                              CommonDescriptorUpdate& out_update) mutable {
-        // struct DescriptorHeapEncoding
-        const uint32_t bound_heap_info_size = sizeof(VkDeviceAddress) * 3;
-        uint32_t buffer_size = bound_heap_info_size + (uint32_t)gpuav.phys_dev_ext_props.descriptor_heap_props.maxPushDataSize;
-        vko::BufferRange output_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(buffer_size);
-
-        VkDeviceAddress* bound_heap_info = (VkDeviceAddress*)output_range.offset_mapped_ptr;
+        // Round up in case maxPushDataSize is not a multiple of 4
+        const VkDeviceSize push_data_dword_count =
+            (gpuav.phys_dev_ext_props.descriptor_heap_props.maxPushDataSize + sizeof(uint32_t) - 1) / sizeof(uint32_t);
+        vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorHeapEncoding>> output_range =
+            cb.gpu_resources_manager.GetHostCoherentBufferRange<vko::ShaderRuntimeArray<shader::DescriptorHeapEncoding>>(
+                push_data_dword_count);
+        shader::DescriptorHeapEncoding* heap_encoding = output_range.mapped_ptr;
 
         // If these are zero that is valid, core validation gives error if heap is not set when needed
         DescriptorChecksHeapCbState* dc_cb_state = cb.shared_resources_cache.TryGet<DescriptorChecksHeapCbState>();
         if (dc_cb_state) {
-            bound_heap_info[0] = dc_cb_state->last_bound_heap_info_resource.offset_address;
-            bound_heap_info[1] = dc_cb_state->last_bound_heap_info_sampler.offset_address;
+            heap_encoding->bound_resource_heap = dc_cb_state->last_bound_heap_info_resource.DeviceAddress();
+            heap_encoding->bound_sampler_heap = dc_cb_state->last_bound_heap_info_sampler.DeviceAddress();
             if (gpuav.global_settings.descriptor_hashing) {
                 // TODO -
                 //  See if this could be maintained at the gpuav level
@@ -600,13 +600,12 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                 ReadLockGuard guard(gpuav.device_state->descriptor_hashing->map_lock);
                 DescriptorChecksHeapHashTable& hash_table_state =
                     cb.shared_resources_cache.GetOrCreate<DescriptorChecksHeapHashTable>(
-                        cb, gpuav.device_state->descriptor_hashing->table.Size());
-                bound_heap_info[2] = hash_table_state.buffer_range.offset_address;
+                        cb, gpuav.device_state->descriptor_hashing->table.capacity);
+                heap_encoding->hash_table = hash_table_state.gpu_slots.DeviceAddress();
             }
         }
 
-        uint8_t* gpu_push_data_ptr = ((uint8_t*)output_range.offset_mapped_ptr) + bound_heap_info_size;
-        memcpy(gpu_push_data_ptr, cb.push_data_value.data(), cb.push_data_value.size());
+        memcpy(heap_encoding->push_data(), cb.push_data_value.data(), cb.push_data_value.size());
 
         // If using the same vkCmdPushData, can use last snapshot
         if (cb.push_data_updated) {
@@ -624,9 +623,9 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         }
 
         out_update.buffer = output_range.buffer;
-        out_update.offset = output_range.offset;
-        out_update.range = output_range.size;
-        out_update.address = output_range.offset_address;
+        out_update.offset = output_range.byte_offset;
+        out_update.range = output_range.byte_size;
+        out_update.address = output_range.device_address;
         out_update.binding = shader::kBindingInstDescriptorHeap;
     });
 
@@ -654,11 +653,13 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         ReadLockGuard guard(descriptor_hashing.map_lock);
         const VkDeviceSize table_size = descriptor_hashing.table.Size();
 
-        vko::BufferRange staging_buffer = queue_submission.resources_manager->GetHostCachedBufferRange(table_size);
-        memcpy(staging_buffer.offset_mapped_ptr, descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
+        vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>> staging_buffer =
+            queue_submission.resources_manager->GetHostCachedBufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>>(
+                descriptor_hashing.table.capacity);
+        memcpy(staging_buffer.mapped_ptr->slots(), descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
         queue_submission.resources_manager->FlushAllocation(staging_buffer);
 
-        vko::CmdSynchronizedCopyBufferRange(per_submission_cb, hash_table_state->buffer_range, staging_buffer);
+        vko::CmdSynchronizedCopyBufferRange(per_submission_cb, hash_table_state->gpu_slots, staging_buffer);
     });
 }
 

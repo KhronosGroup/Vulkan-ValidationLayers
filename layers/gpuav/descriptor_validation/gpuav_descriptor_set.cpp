@@ -26,6 +26,7 @@
 #include "gpuav/resources/gpuav_state_trackers.h"
 #include "gpuav/resources/gpuav_shader_resources.h"
 #include "gpuav/shaders/gpuav_shaders_constants.h"
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
 #include "gpuav/shaders/setup/descriptor_encoding_update.h"
 #include "state_tracker/bind_point.h"
 #include "state_tracker/descriptor_sets.h"
@@ -62,7 +63,8 @@ void DescriptorSetSubState::BuildBindingLayouts() {
 
 void DescriptorSetSubState::CreateDescriptorEncodingBuffer() {
     VkBufferCreateInfo buffer_info = vku::InitStruct<VkBufferCreateInfo>();
-    buffer_info.size = base.GetNonInlineDescriptorCount() * sizeof(shader::DescriptorEncoding);
+    buffer_info.size = shader::DescriptorEncodings::GetStructSize() +
+                       base.GetNonInlineDescriptorCount() * shader::DescriptorEncodings::RuntimeArrayTypeByteSize();
     buffer_info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 
     // The descriptor state buffer can be very large (4mb+ in some games). Allocating it as HOST_CACHED
@@ -126,7 +128,9 @@ static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::AccelerationS
     const uint32_t id = GetId(ac.GetAccelerationStructureStateKHR());
     shader::DescriptorEncoding encoding(DescriptorClass::AccelerationStructure, id);
     if (auto as_state = ac.GetAccelerationStructureStateKHR()) {
-        encoding.dwords_1_2 = SubState(*as_state).gpu_state.offset_address;
+        const VkDeviceAddress gpu_state_address = SubState(*as_state).gpu_state.device_address;
+        // Shader builds the pointer from uvec2(low, high)
+        encoding.dwords_1_2 = {static_cast<uint32_t>(gpu_state_address), static_cast<uint32_t>(gpu_state_address >> 32)};
     }
     return encoding;
 }
@@ -181,7 +185,7 @@ template <typename Binding>
 void GetBindingEncodings(const Binding& binding, shader::DescriptorEncoding* descriptor_encodings, uint32_t& index) {
     for (uint32_t di = 0; di < binding.count; di++) {
         if (!binding.updated[di]) {
-            descriptor_encodings[index++] = shader::DescriptorEncoding();
+            descriptor_encodings[index++] = shader::DescriptorEncoding{};
         } else {
             descriptor_encodings[index++] = GetDescriptorEncoding(binding.descriptors[di]);
         }
@@ -233,20 +237,20 @@ static void GetBindingEncodingsHelper(const vvl::DescriptorBinding* binding, sha
     }
 }
 
-static std::tuple<uint32_t, uint32_t, vko::BufferRange> GetWriteDescriptorSetEncodings(
-    gpuav::CommandBufferSubState& cb_sub_state, const vvl::DescriptorSet& set, const VkWriteDescriptorSet& write_desc,
-    const std::vector<spirv::BindingLayout>& binding_layouts) {
+static std::tuple<uint32_t, uint32_t, vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorEncodings>>>
+GetWriteDescriptorSetEncodings(gpuav::CommandBufferSubState& cb_sub_state, const vvl::DescriptorSet& set,
+                               const VkWriteDescriptorSet& write_desc, const std::vector<spirv::BindingLayout>& binding_layouts) {
     const auto* binding = set.GetBinding(write_desc.dstBinding);
     if (!binding) {
-        return {0, 0, vko::BufferRange{}};
+        return {0, 0, vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorEncodings>>{}};
     }
 
-    vko::BufferRange desc_set_encodings =
-        cb_sub_state.gpu_resources_manager.GetHostCoherentBufferRange(binding->count * sizeof(shader::DescriptorEncoding));
+    vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorEncodings>> desc_set_encodings =
+        cb_sub_state.gpu_resources_manager.GetHostCoherentBufferRange<vko::ShaderRuntimeArray<shader::DescriptorEncodings>>(
+            binding->count);
 
-    auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)desc_set_encodings.offset_mapped_ptr;
     uint32_t index = 0;
-    GetBindingEncodingsHelper(binding, desc_set_encodings_ptr, index);
+    GetBindingEncodingsHelper(binding, desc_set_encodings.mapped_ptr->encodings(), index);
 
     return {binding_layouts[write_desc.dstBinding].start, binding->count, desc_set_encodings};
 }
@@ -298,8 +302,9 @@ void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb,
             CreateDescriptorEncodingBuffer();
         }
         assert(descriptor_encodings_.Address());
-        shader_resources.push_constants.cb_desc_encodings_ptr = descriptor_encodings_.Address();
-        shader_resources.push_constants.staged_desc_encodings_ptr = desc_set_encodings.offset_address;
+        shader_resources.push_constants.cb_desc_encodings_ptr =
+            vko::DeviceAddress<shader::DescriptorEncodings>{descriptor_encodings_.Address()};
+        shader_resources.push_constants.staged_desc_encodings_ptr = desc_set_encodings.DeviceAddress();
         shader_resources.push_constants.start_binding = start_binding;
 
         ASSERT_AND_RETURN(
@@ -327,13 +332,13 @@ void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb,
     }
 }
 
-VkDeviceAddress DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& gpuav) {
+vko::DeviceAddress<shader::DescriptorEncodings> DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& gpuav) {
     std::lock_guard guard(state_lock_);
     const uint32_t current_version = current_version_.load();
 
     if (base.GetNonInlineDescriptorCount() == 0) {
         // no descriptors
-        return 0;
+        return {0};
     }
 
     // Create buffer just in time
@@ -341,10 +346,10 @@ VkDeviceAddress DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& 
         CreateDescriptorEncodingBuffer();
     } else if (last_used_version_ == current_version) {
         // nothing has changed
-        return descriptor_encodings_.Address();
+        return {descriptor_encodings_.Address()};
     }
 
-    auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)descriptor_encodings_.GetMappedPtr();
+    shader::DescriptorEncoding* desc_set_encodings_ptr = descriptor_encodings_.Ptr<shader::DescriptorEncodings>()->encodings();
 
     uint32_t index = 0;
     for (const auto& binding : base) {
@@ -356,7 +361,7 @@ VkDeviceAddress DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& 
 
     last_used_version_ = current_version;
 
-    return descriptor_encodings_.Address();
+    return {descriptor_encodings_.Address()};
 }
 
 void DescriptorSetSubState::NotifyUpdate() { current_version_++; }

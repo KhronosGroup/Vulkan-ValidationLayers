@@ -29,6 +29,7 @@
 #include "state_tracker/pipeline_state.h"
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "gpuav/shaders/validation_cmd/push_data.h"
+#include "gpuav/shaders/validation_cmd/setup.h"
 #include "generated/gpuav_offline_spirv.h"
 #include "utils/vk_api_utils.h"
 #include "utils/assert_utils.h"
@@ -234,14 +235,14 @@ void FirstInstance(Validator& gpuav, CommandBufferSubState& cb_state, const Loca
         bool skip = false;
         using namespace shader;
 
-        if (GetErrorGroup(context.error_record) != kErrorGroup_GpuPreDraw) {
+        if (shader::GetErrorGroup(context.error_record) != kErrorGroup_GpuPreDraw) {
             return skip;
         }
 
         assert(GetSubError(context.error_record) == kErrorSubCode_PreDraw_FirstInstance);
 
-        const uint32_t index = context.error_record[kValCmd_ErrorPayloadDword_0];
-        const uint32_t invalid_first_instance = context.error_record[kValCmd_ErrorPayloadDword_1];
+        const uint32_t index = context.error_record->payload[0];
+        const uint32_t invalid_first_instance = context.error_record->payload[1];
 
         skip |= gpuav.LogGpuError(context.gpu_error, vuid, context.objlist, context.loc_with_debug_region,
                                   "The firstInstance member of the %s structure at "
@@ -426,10 +427,10 @@ void CountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, const Locati
         bool skip = false;
         using namespace shader;
 
-        const uint32_t error_sub_code = GetSubError(context.error_record);
+        const uint32_t error_sub_code = shader::GetSubError(context.error_record);
         switch (error_sub_code) {
             case kErrorSubCode_PreDraw_DrawBufferSize: {
-                const uint32_t count = context.error_record[kValCmd_ErrorPayloadDword_0];
+                const uint32_t count = context.error_record->payload[0];
 
                 const VkDeviceSize draw_size = (api_stride * (count - 1) + api_offset + api_struct_size_byte);
 
@@ -446,7 +447,7 @@ void CountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, const Locati
                 break;
             }
             case kErrorSubCode_PreDraw_DrawCountLimit: {
-                const uint32_t count = context.error_record[kValCmd_ErrorPayloadDword_0];
+                const uint32_t count = context.error_record->payload[0];
                 skip |=
                     gpuav.LogGpuError(context.gpu_error, vuid, context.objlist, context.loc_with_debug_region,
                                       "Indirect draw count of %" PRIu32 " would exceed maxDrawIndirectCount limit of %" PRIu32 ".",
@@ -604,16 +605,16 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
         bool skip = false;
         using namespace shader;
 
-        const uint32_t draw_i = context.error_record[kValCmd_ErrorPayloadDword_1];
+        const uint32_t draw_i = context.error_record->payload[1];
         const char* group_count_name = is_task_shader ? "maxTaskWorkGroupCount" : "maxMeshWorkGroupCount";
         const char* group_count_total_name = is_task_shader ? "maxTaskWorkGroupTotalCount" : "maxMeshWorkGroupTotalCount";
 
-        const uint32_t error_sub_code = GetSubError(context.error_record);
+        const uint32_t error_sub_code = shader::GetSubError(context.error_record);
         switch (error_sub_code) {
             case kErrorSubCode_PreDraw_GroupCountX: {
                 const char* vuid = is_task_shader ? "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07322"
                                                   : "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07326";
-                const uint32_t group_count_x = context.error_record[kValCmd_ErrorPayloadDword_0];
+                const uint32_t group_count_x = context.error_record->payload[0];
                 const uint32_t limit = is_task_shader ? gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxTaskWorkGroupCount[0]
                                                       : gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxMeshWorkGroupCount[0];
                 skip |= gpuav.LogGpuError(context.gpu_error, vuid, context.objlist, context.loc_with_debug_region,
@@ -627,7 +628,7 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
             case kErrorSubCode_PreDraw_GroupCountY: {
                 const char* vuid = is_task_shader ? "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07323"
                                                   : "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07327";
-                const uint32_t group_count_y = context.error_record[kValCmd_ErrorPayloadDword_0];
+                const uint32_t group_count_y = context.error_record->payload[0];
                 const uint32_t limit = is_task_shader ? gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxTaskWorkGroupCount[1]
                                                       : gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxMeshWorkGroupCount[1];
                 skip |= gpuav.LogGpuError(context.gpu_error, vuid, context.objlist, context.loc_with_debug_region,
@@ -641,7 +642,7 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
             case kErrorSubCode_PreDraw_GroupCountZ: {
                 const char* vuid = is_task_shader ? "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07324"
                                                   : "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07328";
-                const uint32_t group_count_z = context.error_record[kValCmd_ErrorPayloadDword_0];
+                const uint32_t group_count_z = context.error_record->payload[0];
                 const uint32_t limit = is_task_shader ? gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxTaskWorkGroupCount[2]
                                                       : gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxMeshWorkGroupCount[2];
                 skip |= gpuav.LogGpuError(context.gpu_error, vuid, context.objlist, context.loc_with_debug_region,
@@ -655,7 +656,7 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
             case kErrorSubCode_PreDraw_GroupCountTotal: {
                 const char* vuid = is_task_shader ? "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07325"
                                                   : "VUID-VkDrawMeshTasksIndirectCommandEXT-TaskEXT-07329";
-                const uint32_t group_count_total = context.error_record[kValCmd_ErrorPayloadDword_0];
+                const uint32_t group_count_total = context.error_record->payload[0];
                 const uint32_t limit = is_task_shader ? gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxTaskWorkGroupTotalCount
                                                       : gpuav.phys_dev_ext_props.mesh_shader_props_ext.maxMeshWorkGroupTotalCount;
                 skip |= gpuav.LogGpuError(context.gpu_error, vuid, context.objlist, context.loc_with_debug_region,
@@ -816,8 +817,8 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
         const uint32_t index_byte_size = IndexTypeByteSize(index_buffer_binding.index_type);
         const uint32_t max_indices_in_buffer = static_cast<uint32_t>(index_buffer_binding.size / index_byte_size);
 
-        vko::BufferRange validation_dispatch_params_buffer_range =
-            cb_state.gpu_resources_manager.GetDeviceLocalIndirectBufferRange(3 * sizeof(uint32_t));
+        vko::BufferRange<shader::DispatchIndirect> validation_dispatch_params_buffer_range =
+            cb_state.gpu_resources_manager.GetDeviceLocalIndirectBufferRange<shader::DispatchIndirect>();
 
         shader::DrawIndexedIndirectIndexBufferPushData push_constants{};
         if (api_count_buffer != VK_NULL_HANDLE) {
@@ -898,7 +899,7 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
 
             // One draw will check all VkDrawIndexedIndirectCommand
             DispatchCmdDispatchIndirect(cb_state.VkHandle(), validation_dispatch_params_buffer_range.buffer,
-                                        validation_dispatch_params_buffer_range.offset);
+                                        validation_dispatch_params_buffer_range.byte_offset);
         }
     };
 
@@ -911,12 +912,12 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
         bool skip = false;
         using namespace shader;
 
-        const uint32_t error_sub_code = GetSubError(context.error_record);
+        const uint32_t error_sub_code = shader::GetSubError(context.error_record);
         switch (error_sub_code) {
             case kErrorSubCode_OobIndexBuffer: {
-                const uint32_t draw_i = context.error_record[kValCmd_ErrorPayloadDword_0];
-                const uint32_t first_index = context.error_record[kValCmd_ErrorPayloadDword_1];
-                const uint32_t index_count = context.error_record[kValCmd_ErrorPayloadDword_2];
+                const uint32_t draw_i = context.error_record->payload[0];
+                const uint32_t first_index = context.error_record->payload[1];
+                const uint32_t index_count = context.error_record->payload[2];
                 const uint32_t highest_accessed_index = first_index + index_count;
 
                 std::ostringstream error_ss;

@@ -28,6 +28,7 @@
 #include "gpuav/shaders/gpuav_error_codes.h"
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "gpuav/shaders/gpuav_shaders_constants.h"
+#include "gpuav/shaders/instrumentation/descriptor_buffer.h"
 #include "state_tracker/cmd_buffer_state.h"
 #include "state_tracker/descriptor_hashing.h"
 #include "utils/descriptor_utils.h"
@@ -37,10 +38,11 @@ namespace gpuav {
 
 // We hope people don't ever use Descriptor Buffer and Heap together or we will have double allocation for no reason
 struct DescriptorChecksBufferHashTable {
-    DescriptorChecksBufferHashTable(CommandBufferSubState& cb, VkDeviceSize size) {
-        buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange(size);
+    DescriptorChecksBufferHashTable(CommandBufferSubState& cb, VkDeviceSize slot_count) {
+        gpu_slots = cb.gpu_resources_manager.GetDeviceLocalBufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>>(
+            slot_count);
     }
-    vko::BufferRange buffer_range{};
+    vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>> gpu_slots{};
 };
 
 void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSubState& cb) {
@@ -67,17 +69,15 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         assert(last_bound.desc_set_pipeline_layout);
         const vvl::PipelineLayout& pipeline_layout = *last_bound.desc_set_pipeline_layout;
 
-        const uint32_t buffer_size = sizeof(VkDeviceAddress) * 2;
-        vko::BufferRange output_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(buffer_size);
+        vko::BufferRange<shader::DescriptorBufferEncoding> output_range =
+            cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorBufferEncoding>();
+        shader::DescriptorBufferEncoding* buffer_encoding = output_range.mapped_ptr;
 
-        // DescriptorBufferEncoding
-        VkDeviceAddress* buffer_encoding = (VkDeviceAddress*)output_range.offset_mapped_ptr;
-
-        // DescriptorBufferSets
-        const size_t buffer_sets_size = sizeof(VkDeviceAddress) * last_bound.ds_slots.size();
-        vko::BufferRange buffer_sets_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(buffer_sets_size);
-        buffer_encoding[0] = buffer_sets_range.offset_address;
-        auto buffer_sets_ptr = (VkDeviceAddress*)buffer_sets_range.offset_mapped_ptr;
+        vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorBufferSets>> buffer_sets_range =
+            cb.gpu_resources_manager.GetHostCoherentBufferRange<vko::ShaderRuntimeArray<shader::DescriptorBufferSets>>(
+                last_bound.ds_slots.size());
+        buffer_encoding->descriptors = buffer_sets_range.DeviceAddress();
+        vko::DeviceAddress<shader::DescriptorBufferSetEncoding>* buffer_sets_ptr = buffer_sets_range.mapped_ptr->sets();
 
         for (uint32_t ds_i = 0; ds_i < last_bound.ds_slots.size(); ds_i++) {
             const auto& ds_slot = last_bound.ds_slots[ds_i];
@@ -107,9 +107,9 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
                 }
             }
 
-            const size_t set_encoding_size = sizeof(shader::DescriptorBufferSetEncoding);
-            vko::BufferRange set_encoding_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(set_encoding_size);
-            auto set_encoding_ptr = (shader::DescriptorBufferSetEncoding*)set_encoding_range.offset_mapped_ptr;
+            vko::BufferRange<shader::DescriptorBufferSetEncoding> set_encoding_range =
+                cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorBufferSetEncoding>();
+            shader::DescriptorBufferSetEncoding* set_encoding_ptr = set_encoding_range.mapped_ptr;
 
             if (skip_set) {
                 // Need way to skip in shader which won't know this information
@@ -135,17 +135,19 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
                 }
 
                 const size_t binding_encoding_size = sizeof(shader::DescriptorBufferBindingEncoding) * binding_encoding.size();
-                vko::BufferRange binding_encoding_range =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange(binding_encoding_size);
-                memcpy(binding_encoding_range.offset_mapped_ptr, binding_encoding.data(), binding_encoding_size);
+                vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorBufferBindingEncodings>> binding_encoding_range =
+                    cb.gpu_resources_manager
+                        .GetHostCoherentBufferRange<vko::ShaderRuntimeArray<shader::DescriptorBufferBindingEncodings>>(
+                            binding_encoding.size());
+                memcpy(binding_encoding_range.mapped_ptr->data(), binding_encoding.data(), binding_encoding_size);
 
                 set_encoding_ptr->buffer_address = buffer_address;
-                set_encoding_ptr->bindings = binding_encoding_range.offset_address;
+                set_encoding_ptr->bindings = binding_encoding_range.DeviceAddress();
                 set_encoding_ptr->binding_count = (uint32_t)binding_encoding.size();
                 set_encoding_ptr->skip = 0;
             }
 
-            buffer_sets_ptr[ds_i] = set_encoding_range.offset_address;
+            buffer_sets_ptr[ds_i] = set_encoding_range.DeviceAddress();
         }
 
         {
@@ -153,14 +155,14 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
             ReadLockGuard guard(gpuav.device_state->descriptor_hashing->map_lock);
             DescriptorChecksBufferHashTable& hash_table_state =
                 cb.shared_resources_cache.GetOrCreate<DescriptorChecksBufferHashTable>(
-                    cb, gpuav.device_state->descriptor_hashing->table.Size());
-            buffer_encoding[1] = hash_table_state.buffer_range.offset_address;
+                    cb, gpuav.device_state->descriptor_hashing->table.capacity);
+            buffer_encoding->hash_table = hash_table_state.gpu_slots.DeviceAddress();
         }
 
         out_update.buffer = output_range.buffer;
-        out_update.offset = output_range.offset;
-        out_update.range = output_range.size;
-        out_update.address = output_range.offset_address;
+        out_update.offset = output_range.byte_offset;
+        out_update.range = output_range.byte_size;
+        out_update.address = output_range.device_address;
         out_update.binding = shader::kBindingInstDescriptorBuffer;
     });
 
@@ -181,22 +183,24 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         ReadLockGuard guard(descriptor_hashing.map_lock);
         const VkDeviceSize table_size = descriptor_hashing.table.Size();
 
-        vko::BufferRange staging_buffer = queue_submission.resources_manager->GetHostCachedBufferRange(table_size);
-        memcpy(staging_buffer.offset_mapped_ptr, descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
+        vko::BufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>> staging_buffer =
+            queue_submission.resources_manager->GetHostCachedBufferRange<vko::ShaderRuntimeArray<shader::DescriptorHashTableSlots>>(
+                descriptor_hashing.table.capacity);
+        memcpy(staging_buffer.mapped_ptr->slots(), descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
         queue_submission.resources_manager->FlushAllocation(staging_buffer);
 
-        vko::CmdSynchronizedCopyBufferRange(per_submission_cb, hash_table_state->buffer_range, staging_buffer);
+        vko::CmdSynchronizedCopyBufferRange(per_submission_cb, hash_table_state->gpu_slots, staging_buffer);
     });
 
     cb.on_instrumentation_error_logger_register_functions.emplace_back(
         [](Validator& gpuav, CommandBufferSubState& cb, const LastBound& last_bound) {
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-                [](Validator& gpuav, const Location& loc, const uint32_t* error_record,
+                [](Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record,
                    const InstrumentedShader* instrumented_shader, InstrumentationError& out_error) {
                     using namespace shader;
 
                     bool error_found = false;
-                    if (GetErrorGroup(error_record) != kErrorGroup_InstDescriptorBuffer) {
+                    if (shader::GetErrorGroup(error_record) != kErrorGroup_InstDescriptorBuffer) {
                         return error_found;
                     }
                     ReadLockGuard guard(gpuav.device_state->descriptor_hashing->map_lock);
@@ -208,15 +212,15 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
 
                     std::ostringstream ss;
 
-                    const uint32_t encoded_set_index = error_record[kInst_LogError_ParameterOffset_1];
+                    const uint32_t encoded_set_index = error_record->payload[1];
                     const uint32_t descriptor_set = encoded_set_index >> kInst_DescriptorIndexing_SetShift;
                     const uint32_t descriptor_index = encoded_set_index & kInst_DescriptorIndexing_IndexMask;
-                    const uint32_t descriptor_binding = error_record[kInst_LogError_ParameterOffset_2];
+                    const uint32_t descriptor_binding = error_record->payload[2];
                     // TODO - Get the OpVariable out as well
                     ss << "[Set " << std::dec << descriptor_set << ", Binding " << descriptor_binding << ", Index "
                        << descriptor_index << "] ";
 
-                    const uint32_t error_sub_code = GetSubError(error_record);
+                    const uint32_t error_sub_code = shader::GetSubError(error_record);
                     // TODO - Print the actual address and how it got to it (similar to GPU Dump)
                     switch (error_sub_code) {
                         case kErrorSubCode_DescriptorBuffer_DescriptorHashing_None: {
@@ -225,7 +229,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
                             error_found = true;
                         } break;
                         case kErrorSubCode_DescriptorBuffer_DescriptorHashing_Wrong: {
-                            const uint32_t slot_index = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t slot_index = error_record->payload[0];
                             const auto& entry = gpuav.device_state->descriptor_hashing->table.slots[slot_index].entry;
                             ss << "is accessing the  descriptor buffer but there is a descriptor there of the wrong type: \n";
                             entry.Describe(*gpuav.device_state, ss);

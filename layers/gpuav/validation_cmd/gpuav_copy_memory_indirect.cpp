@@ -26,6 +26,7 @@
 #include "gpuav/resources/gpuav_state_trackers.h"
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "gpuav/shaders/validation_cmd/push_data.h"
+#include "gpuav/shaders/validation_cmd/copy_memory_indirect.h"
 #include "generated/gpuav_offline_spirv.h"
 #include "state_tracker/last_bound_state.h"
 #include "utils/assert_utils.h"
@@ -99,31 +100,18 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
     {
         CopyMemoryIndirectValidationShader shader_resources;
 
-        // Needs to be kept in sync with copy_memory_indirect.comp
-        struct CopyMemoryIndirectApiData {
-            uint64_t range_address;
-            uint32_t range_size;
-            uint32_t range_stride;
-            uint32_t copy_count;
-            // Tried to make boolean, found GLSL alignment was off from C++
-            // So keeping these as dwords
-            uint32_t is_image_copy;
-            uint32_t safe_mode;
-        };
+        vko::BufferRange<shader::CopyMemoryIndirectApiData> api_input_buffer_info =
+            cb_state.gpu_resources_manager.GetHostCoherentBufferRange<shader::CopyMemoryIndirectApiData>();
 
-        const VkDeviceSize buffer_size = sizeof(CopyMemoryIndirectApiData);
-        vko::BufferRange api_input_buffer_range = cb_state.gpu_resources_manager.GetHostCoherentBufferRange(buffer_size);
-
-        auto gpu_region_ptr = (CopyMemoryIndirectApiData*)api_input_buffer_range.offset_mapped_ptr;
-        gpu_region_ptr->range_address = api_copy_info.address_range.address;
+        api_input_buffer_info.mapped_ptr->range_address = api_copy_info.address_range.address;
         // While these are VkDeviceSize, there is no known way these can be over 4GB
-        gpu_region_ptr->range_size = (uint32_t)api_copy_info.address_range.size;
-        gpu_region_ptr->range_stride = (uint32_t)api_copy_info.address_range.stride;
-        gpu_region_ptr->copy_count = api_copy_info.count;
-        gpu_region_ptr->is_image_copy = loc.function == vvl::Func::vkCmdCopyMemoryToImageIndirectKHR;
-        gpu_region_ptr->safe_mode = gpuav.gpuav_settings.safe_mode;
+        api_input_buffer_info.mapped_ptr->range_size = (uint32_t)api_copy_info.address_range.size;
+        api_input_buffer_info.mapped_ptr->range_stride = (uint32_t)api_copy_info.address_range.stride;
+        api_input_buffer_info.mapped_ptr->copy_count = api_copy_info.count;
+        api_input_buffer_info.mapped_ptr->is_image_copy = loc.function == vvl::Func::vkCmdCopyMemoryToImageIndirectKHR;
+        api_input_buffer_info.mapped_ptr->safe_mode = gpuav.gpuav_settings.safe_mode;
 
-        shader_resources.api_input_buffer_binding.info = api_input_buffer_range.GetDescriptorBufferInfo();
+        shader_resources.api_input_buffer_binding.info = api_input_buffer_info.GetDescriptorBufferInfo();
 
         ASSERT_AND_RETURN(validation_pipeline.BindShaderResources(
             gpuav, cb_state, shader_resources, valpipe::ErrorLogging{cb_state.compute_index, cb_state.GetErrorLoggerIndex()}));
@@ -159,13 +147,13 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
         bool skip = false;
         using namespace shader;
 
-        if (GetErrorGroup(context.error_record) != kErrorGroup_GpuCopyMemoryIndirect) {
+        if (shader::GetErrorGroup(context.error_record) != kErrorGroup_GpuCopyMemoryIndirect) {
             return skip;
         }
 
-        const uint32_t error_sub_code = GetSubError(context.error_record);
-        const uint64_t payload_start = GetUint64(&context.error_record[kValCmd_ErrorPayloadDword_0]);
-        const uint32_t copy_index = context.error_record[kValCmd_ErrorPayloadDword_2];
+        const uint32_t error_sub_code = shader::GetSubError(context.error_record);
+        const uint64_t payload_start = GetUint64(&context.error_record->payload[0]);
+        const uint32_t copy_index = context.error_record->payload[2];
         const VkDeviceSize offset = api_copy_info.address_range.stride * copy_index;
         switch (error_sub_code) {
             case kErrorSubCode_PreCopyMemoryIndirect_SrcAddressInvalid: {
@@ -267,8 +255,8 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
                 break;
             }
             case kErrorSubCode_PreCopyMemoryToImageIndirect_BufferRowLength: {
-                const uint32_t buffer_row_length = context.error_record[kValCmd_ErrorPayloadDword_0];
-                const uint32_t image_extent_width = context.error_record[kValCmd_ErrorPayloadDword_1];
+                const uint32_t buffer_row_length = context.error_record->payload[0];
+                const uint32_t image_extent_width = context.error_record->payload[1];
                 skip |= gpuav.LogGpuError(context.gpu_error, "VUID-VkCopyMemoryToImageIndirectCommandKHR-bufferRowLength-10964",
                                           context.objlist, context.loc_with_debug_region,
                                           "VkCopyMemoryToImageIndirectInfoKHR::copyAddressRange.address (0x%" PRIx64
@@ -282,8 +270,8 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
                 break;
             }
             case kErrorSubCode_PreCopyMemoryToImageIndirect_BufferImageHeight: {
-                const uint32_t buffer_image_height = context.error_record[kValCmd_ErrorPayloadDword_0];
-                const uint32_t image_extent_height = context.error_record[kValCmd_ErrorPayloadDword_1];
+                const uint32_t buffer_image_height = context.error_record->payload[0];
+                const uint32_t image_extent_height = context.error_record->payload[1];
                 skip |= gpuav.LogGpuError(context.gpu_error, "VUID-VkCopyMemoryToImageIndirectCommandKHR-bufferImageHeight-10965",
                                           context.objlist, context.loc_with_debug_region,
                                           "VkCopyMemoryToImageIndirectInfoKHR::copyAddressRange.address (0x%" PRIx64

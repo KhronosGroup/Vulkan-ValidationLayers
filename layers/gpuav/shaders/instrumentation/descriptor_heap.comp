@@ -18,40 +18,18 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/descriptor_heap.h"
 
 // We need to return the offset into the heap but zero is valid offset
 // We could use UINT32_MAX but 1 is a simpler value and it is never valid
 // to have an offset of 1
 const uint INVALID_RESULT = 1;
 
-layout(buffer_reference, scalar) buffer BoundHeapInfo {
-    uint heap_size;
-    uint reserved_begin_offset;
-    uint reserved_end_offset;
-    uint padding;
-    uint64_t heap_begin_addr;
-};
-
 // indirect buffer used in some mappings
 layout(buffer_reference, scalar) buffer IndirectBuffer {
     uint data[];
-};
-
-// see descriptor_hashing.h
-struct DescriptorHashTableSlot {
-    uint64_t key;
-// struct Entry {
-    uint types;
-    uint padding;
-    uint64_t unused_entry_0;
-    uint64_t unused_entry_1;
-// }
-};
-
-layout(buffer_reference, scalar) buffer HashTable {
-    DescriptorHashTableSlot slots[];
 };
 
 // This is "the" actual heap we need to look at when to see if the memory inside
@@ -61,20 +39,13 @@ layout(buffer_reference, scalar) buffer AppHeap {
     uint data[];
 };
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorHeap, scalar) buffer DescriptorHeapEncoding {
-    BoundHeapInfo bound_resource_heap;
-    BoundHeapInfo bound_sampler_heap;
-    HashTable hash_table;
-    uint push_data[];
-} gpuav;
-
 // VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT [MAPPING_CONSTANT_OFFSET]
 uint inst_heap_mapping_constant_offset(const uint inst_offset, const uint heap_offset, const uint heap_array_stride, const uint desc_index, const uint desc_encoding, const bool is_sampler) {
     uint error = 0;
 
     // TODO - add descriptorSize as well
     uint offset = heap_offset + (desc_index * heap_array_stride);
-    BoundHeapInfo bound_heap_info = is_sampler ? gpuav.bound_sampler_heap : gpuav.bound_resource_heap;
+    BoundHeapInfo bound_heap_info = is_sampler ? bound_sampler_heap : bound_resource_heap;
     if (offset >= bound_heap_info.heap_size) {
         error = kErrorSubCode_DescriptorHeap_HeapOOB;
     } else if (offset >= bound_heap_info.reserved_begin_offset &&
@@ -104,7 +75,7 @@ uint inst_heap_mapping_constant_offset(const uint inst_offset, const uint heap_o
 uint inst_heap_mapping_push_index(const uint inst_offset, const uint heap_offset, const uint push_offset, const uint heap_index_stride, const uint heap_array_stride, const uint desc_index, const uint desc_encoding, const bool is_sampler, const bool combined_index) {
     uint error = 0;
 
-    uint push_index = gpuav.push_data[push_offset];
+    uint push_index = push_data[push_offset];
     if (combined_index) {
         if (is_sampler) {
             push_index = (push_index >> 20) & 0xFFF;
@@ -114,7 +85,7 @@ uint inst_heap_mapping_push_index(const uint inst_offset, const uint heap_offset
     }
     uint offset = heap_offset + (push_index * heap_index_stride) + (desc_index * heap_array_stride);
 
-    BoundHeapInfo bound_heap_info = is_sampler ? gpuav.bound_sampler_heap : gpuav.bound_resource_heap;
+    BoundHeapInfo bound_heap_info = is_sampler ? bound_sampler_heap : bound_resource_heap;
     if (offset >= bound_heap_info.heap_size) {
         error = kErrorSubCode_DescriptorHeap_HeapOOB;
     } else if (offset >= bound_heap_info.reserved_begin_offset &&
@@ -147,7 +118,7 @@ uint inst_heap_mapping_indirect_index(const uint inst_offset, const uint heap_of
     uint offset = 0;
 
     // will generate [OpCompositeConstruct, OpBitcast, OpConvertUToPtr] which should be fine as a compromise keeping the push_data in a uint array
-    uint64_t indirect_address = packUint2x32(uvec2(gpuav.push_data[push_offset], gpuav.push_data[push_offset + 1]));
+    uint64_t indirect_address = packUint2x32(uvec2(push_data[push_offset], push_data[push_offset + 1]));
     if ((indirect_address & 3) != 0) {
         error = kErrorSubCode_DescriptorHeap_IndirectIndexPushAlignment;
     } else if (indirect_address == 0) {
@@ -166,7 +137,7 @@ uint inst_heap_mapping_indirect_index(const uint inst_offset, const uint heap_of
         }
         offset = heap_offset + (indirect_index * heap_index_stride) + (desc_index * heap_array_stride);
 
-        BoundHeapInfo bound_heap_info = is_sampler ? gpuav.bound_sampler_heap : gpuav.bound_resource_heap;
+        BoundHeapInfo bound_heap_info = is_sampler ? bound_sampler_heap : bound_resource_heap;
         if (offset >= bound_heap_info.heap_size) {
             error = kErrorSubCode_DescriptorHeap_HeapOOB;
             param_0 = offset;
@@ -203,7 +174,7 @@ uint inst_heap_mapping_indirect_index_array(const uint inst_offset, const uint h
     uint offset = 0;
 
     // will generate [OpCompositeConstruct, OpBitcast, OpConvertUToPtr] which should be fine as a compromise keeping the push_data in a uint array
-    uint64_t indirect_address = packUint2x32(uvec2(gpuav.push_data[push_offset], gpuav.push_data[push_offset + 1]));
+    uint64_t indirect_address = packUint2x32(uvec2(push_data[push_offset], push_data[push_offset + 1]));
     IndirectBuffer indirect_buffer = IndirectBuffer(indirect_address);
     if ((indirect_address & 3) != 0) {
         error = kErrorSubCode_DescriptorHeap_IndirectIndexPushAlignment;
@@ -222,7 +193,7 @@ uint inst_heap_mapping_indirect_index_array(const uint inst_offset, const uint h
         }
         offset = heap_offset + (indirect_index * heap_index_stride);
 
-        BoundHeapInfo bound_heap_info = is_sampler ? gpuav.bound_sampler_heap : gpuav.bound_resource_heap;
+        BoundHeapInfo bound_heap_info = is_sampler ? bound_sampler_heap : bound_resource_heap;
         if (offset >= bound_heap_info.heap_size) {
             error = kErrorSubCode_DescriptorHeap_HeapOOB;
             param_0 = offset;
@@ -256,10 +227,10 @@ uint inst_heap_mapping_indirect_index_array(const uint inst_offset, const uint h
 bool inst_heap_mapping_resource_heap_data(const uint inst_offset, const uint heap_offset, const uint push_offset, const uint buffer_alignment, const uint desc_encoding) {
     uint error = 0;
 
-    uint push_index = gpuav.push_data[push_offset];
+    uint push_index = push_data[push_offset];
     uint offset = heap_offset + push_index;
 
-    BoundHeapInfo bound_heap_info = gpuav.bound_resource_heap;
+    BoundHeapInfo bound_heap_info = bound_resource_heap;
     if (offset >= bound_heap_info.heap_size) {
         error = kErrorSubCode_DescriptorHeap_HeapOOB;
     } else if (offset >= bound_heap_info.reserved_begin_offset &&
@@ -295,7 +266,7 @@ bool inst_heap_mapping_push_address(const uint inst_offset, const uint push_offs
     uint param_0 = 0;
     uint param_1 = 0;
 
-    uint64_t indirect_address = packUint2x32(uvec2(gpuav.push_data[push_offset], gpuav.push_data[push_offset + 1]));
+    uint64_t indirect_address = packUint2x32(uvec2(push_data[push_offset], push_data[push_offset + 1]));
     if ((indirect_address & (buffer_alignment - 1)) != 0) {
         error = kErrorSubCode_DescriptorHeap_AddressBufferAlignment;
         param_0 = uint(indirect_address);
@@ -324,7 +295,7 @@ bool inst_heap_mapping_indirect_address(const uint inst_offset, const uint push_
     uint param_0 = 0;
     uint param_1 = 0;
 
-    uint64_t indirect_address = packUint2x32(uvec2(gpuav.push_data[push_offset], gpuav.push_data[push_offset + 1]));
+    uint64_t indirect_address = packUint2x32(uvec2(push_data[push_offset], push_data[push_offset + 1]));
     if ((indirect_address & 7) != 0) {
         error = kErrorSubCode_DescriptorHeap_IndirectAddressPushAlignment;
     } else if (indirect_address == 0) {
@@ -361,7 +332,7 @@ uint inst_heap_untyped(const uint inst_offset, const uint heap_offset, const uin
     uint error = 0;
 
     uint offset = heap_offset + (desc_index * address_stride);
-    BoundHeapInfo bound_heap_info = is_sampler ? gpuav.bound_sampler_heap : gpuav.bound_resource_heap;
+    BoundHeapInfo bound_heap_info = is_sampler ? bound_sampler_heap : bound_resource_heap;
     if (offset >= bound_heap_info.heap_size) {
         error = kErrorSubCode_DescriptorHeap_HeapOOB;
     } else if (offset >= bound_heap_info.reserved_begin_offset &&
@@ -393,7 +364,7 @@ bool inst_heap_descriptor_hashing(const uint inst_offset, const uint heap_offset
         return false;
     }
 
-    BoundHeapInfo bound_heap_info = is_sampler ? gpuav.bound_sampler_heap : gpuav.bound_resource_heap;
+    BoundHeapInfo bound_heap_info = is_sampler ? bound_sampler_heap : bound_resource_heap;
     AppHeap app_heap = AppHeap(bound_heap_info.heap_begin_addr);
 
     // GPU version of DescriptorHashing::Hash
@@ -427,9 +398,9 @@ bool inst_heap_descriptor_hashing(const uint inst_offset, const uint heap_offset
     uint error = kErrorSubCode_DescriptorHeap_DescriptorHashing_None;
     uint param_0 = desc_index;
 
-    while (gpuav.hash_table.slots[slot_index].key != 0UL) {
-        if (gpuav.hash_table.slots[slot_index].key == key) {
-            uint slot_type = gpuav.hash_table.slots[slot_index].types;
+    while (hash_table.slots[slot_index].key != 0UL) {
+        if (hash_table.slots[slot_index].key == key) {
+            uint slot_type = hash_table.slots[slot_index].types;
             if ((slot_type & (1 << desc_type)) == 0) {
                 error = kErrorSubCode_DescriptorHeap_DescriptorHashing_Wrong;
                 param_0 = slot_index;

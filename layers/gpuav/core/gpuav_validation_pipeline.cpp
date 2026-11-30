@@ -321,7 +321,7 @@ void BindDescHeapShaderResourcesHelper(Validator& gpuav, CommandBufferSubState& 
 
     if (error_logging.has_value()) {
         static_assert(shader::kBindingDiagCount == 4);
-        push_data_ptr[shader::kBindingDiagErrorBuffer] = cb_state.error_output_buffer_range_.offset_address;
+        push_data_ptr[shader::kBindingDiagErrorBuffer] = cb_state.error_output_buffer_range_.device_address;
         push_data_ptr[shader::kBindingDiagActionIndex] =
             gpuav.global_indices_buffer_.Address() + error_logging->cmd_i * gpuav.indices_buffer_alignment_;
         push_data_ptr[shader::kBindingDiagCmdResourceIndex] =

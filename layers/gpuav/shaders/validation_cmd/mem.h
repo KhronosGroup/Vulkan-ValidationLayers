@@ -17,14 +17,15 @@
 
 #pragma once
 
-#include "build_acceleration_structures.h"
+#include "gpuav/shaders/validation_cmd/build_acceleration_structures.h"
 
 namespace gpuav {
 namespace shader {
 
 #define MEM_SHADER_WG_SIZE_X 64
 struct MemcmpShaderPushData {
-    AccelerationStructureGeometriesGPU** last_build_as_geometries_gpu;
+    GPU_POINTER(GPU_POINTER_TYPE(AccelerationStructureGeometriesGPU), last_build_as_geometries_gpu_ptr);
+    // #ARNO_TODO still a lot of those uint64_t that stores GPU addresses. Do something about that too?
     uint64_t update_time_indices;
     uint32_t uvec4_count;
     uint32_t u32_count;
@@ -34,7 +35,7 @@ struct MemcmpShaderPushData {
 };
 
 struct MemcpyShaderPushData {
-    uint64_t index_buffer_copy;
+    GPU_POINTER(uint8_t, index_buffer_copy);
     uint64_t update_time_indices;
     uint32_t uvec4_count;
     uint32_t u32_count;
