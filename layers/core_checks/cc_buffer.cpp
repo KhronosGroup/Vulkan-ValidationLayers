@@ -467,8 +467,35 @@ bool CoreChecks::ValidateDeviceAddressCommands(const LogObjectList& objlist, VkD
     // Most times we are checking "if at least 1 buffer" matches the requirements for a given VkDeviceAddress.
     // These "seem" to be different where if "any are invalid" then everything is bad
     const auto buffers = GetBuffersByAddress(address);
-    for (const vvl::Buffer* buffer : buffers) {
-        ASSERT_AND_CONTINUE(buffer);
+
+    // The "is the memory pointing to a buffer with the correct usage" checks apply to every buffer bound to memory overlapping the
+    // range, not only buffers whose address was queried We assume likely only 2 or 3 buffers at most will be aliased, use 4 for
+    // power-of-two value
+    small_vector<const vvl::Buffer*, 4> usage_buffers;
+    if (!buffers.empty()) {
+        const vvl::Buffer& first = *buffers[0];
+        if (const auto* binding = first.Binding()) {
+            const VkDeviceSize offset = address - first.deviceAddress;
+            const VkDeviceSize range_size = (size == 0) ? 1 : size;
+            const vvl::range<VkDeviceSize> range(offset, offset + range_size);
+            for (const auto& [handle, node] : binding->memory_state->ObjectBindings()) {
+                if (handle.type != kVulkanObjectTypeBuffer) {
+                    continue;
+                }
+                if (const auto other = Get<vvl::Buffer>(handle.Cast<VkBuffer>())) {
+                    if (first.GetResourceMemoryOverlap(range, other.get(), {0, other->GetSize()}).first != VK_NULL_HANDLE) {
+                        usage_buffers.emplace_back(other.get());
+                    }
+                }
+            }
+        } else {
+            for (const vvl::Buffer* buffer : buffers) {
+                usage_buffers.emplace_back(buffer);
+            }
+        }
+    }
+
+    for (const vvl::Buffer* buffer : usage_buffers) {
         if ((buffer->usage & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) != 0) {
             if ((flags & (VK_ADDRESS_COMMAND_STORAGE_BUFFER_USAGE_BIT_KHR |
                           VK_ADDRESS_COMMAND_UNKNOWN_STORAGE_BUFFER_USAGE_BIT_KHR)) == 0) {
@@ -514,7 +541,10 @@ bool CoreChecks::ValidateDeviceAddressCommands(const LogObjectList& objlist, VkD
                                  address, FormatHandle(buffer->Handle()).c_str(), string_VkAddressCommandFlagsKHR(flags).c_str());
             }
         }
+    }
 
+    for (const vvl::Buffer* buffer : buffers) {
+        ASSERT_AND_CONTINUE(buffer);
         if (!phys_dev_props_core11.protectedNoFault) {
             if ((buffer->GetFlags() & VK_BUFFER_CREATE_PROTECTED_BIT) != 0) {
                 if ((flags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) == 0) {
