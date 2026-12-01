@@ -973,14 +973,6 @@ Recorded action command describe compute, graphics, or transfer actions to be ex
   <tr>
    <td>graphics
    </td>
-   <td><code>vkCmdDrawIndexedIndirectCountAMD</code>
-   </td>
-   <td>
-   </td>
-  </tr>
-  <tr>
-   <td>graphics
-   </td>
    <td><code>vkCmdDrawIndexedIndirectCountKHR</code>
    </td>
    <td>
@@ -990,14 +982,6 @@ Recorded action command describe compute, graphics, or transfer actions to be ex
    <td>graphics
    </td>
    <td><code>vkCmdDrawIndirect</code>
-   </td>
-   <td>
-   </td>
-  </tr>
-  <tr>
-   <td>graphics
-   </td>
-   <td><code>vkCmdDrawIndirectCountAMD</code>
    </td>
    <td>
    </td>
