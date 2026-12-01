@@ -708,9 +708,6 @@ std::vector<StageInterfaceVariable> EntryPoint::GetStageInterfaceVariables(const
 
         if (storage_class == spv::StorageClassInput || storage_class == spv::StorageClassOutput) {
             variables.emplace_back(module_state, insn, entrypoint.stage, parsed);
-        } else if (storage_class == spv::StorageClassTaskPayloadWorkgroupEXT) {
-            // Payload are not quite "stage interface" as they have enough different rules how they work
-            entrypoint.task_payload_variable = std::make_shared<TaskPayloadVariable>(module_state, insn, entrypoint.stage, parsed);
         }
     }
     return variables;
@@ -1832,6 +1829,20 @@ uint32_t Module::CalculateWorkgroupSharedMemory(const EntryPoint& entrypoint) co
         }
     }
     return total_size;
+}
+
+// For both Task and Mesh entry point, there can be one TaskPayloadWorkgroupEXT variable listed in the interface
+// We do here to handle spec constant
+uint32_t Module::CalculateTaskPayloadSize(const EntryPoint& entrypoint) const {
+    const Instruction& entry_point = entrypoint.entrypoint_insn;
+    // We could save the variable when looping this prior, but this list should be short this check is only done once per shader
+    for (uint32_t word = entry_point.GetEntryPointInterfaceStart(); word < entry_point.Length(); word++) {
+        const Instruction* insn = FindDef(entry_point.Word(word));
+        if (insn && insn->Opcode() == spv::OpVariable && insn->StorageClass() == spv::StorageClassTaskPayloadWorkgroupEXT) {
+            return GetTypeBytesSize(GetVariablePointerType(*insn));
+        }
+    }
+    return 0;
 }
 
 // See https://gitlab.khronos.org/vulkan/vulkan/-/issues/4858
@@ -2990,17 +3001,6 @@ PushConstantVariable::PushConstantVariable(const Module& module_state, const Ins
     auto struct_size = type_struct_info->GetSize(module_state);
     offset = struct_size.offset;
     size = struct_size.size;
-}
-
-TaskPayloadVariable::TaskPayloadVariable(const Module& module_state, const Instruction& insn, VkShaderStageFlagBits stage,
-                                         const ParsedInfo& parsed)
-    : VariableBase(module_state, insn, stage, parsed), size(0) {
-    if (module_state.static_data_.has_specialization_constants) {
-        size = kSpecConstant;
-    } else {
-        const Instruction* type = module_state.GetVariablePointerType(insn);
-        size = module_state.GetTypeBytesSize(type);
-    }
 }
 
 TypeStructInfo::TypeStructInfo(const Module& module_state, const Instruction& struct_insn)

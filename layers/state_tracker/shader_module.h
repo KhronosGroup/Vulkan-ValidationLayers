@@ -578,12 +578,6 @@ struct PushConstantVariable : public VariableBase {
                          const ParsedInfo &parsed);
 };
 
-struct TaskPayloadVariable : public VariableBase {
-    uint32_t size;
-
-    TaskPayloadVariable(const Module &module_state, const Instruction &insn, VkShaderStageFlagBits stage, const ParsedInfo &parsed);
-};
-
 // Represents a single Entrypoint into a Shader Module
 struct EntryPoint {
     // "A module must not have two OpEntryPoint instructions with the same Execution Model and the same Name string."
@@ -616,8 +610,6 @@ struct EntryPoint {
     // only one Push Constant block is allowed per entry point
     // (This assumption is broken with VK_NV_push_constant_bank, but not fully supported)
     std::shared_ptr<const PushConstantVariable> push_constant_variable;
-    // For both Task and Mesh entry point, there can be one TaskPayloadWorkgroupEXT variable
-    std::shared_ptr<const TaskPayloadVariable> task_payload_variable;
     const std::vector<ResourceInterfaceVariable> resource_interface_variables;
     const std::vector<StageInterfaceVariable> stage_interface_variables;
 
@@ -865,6 +857,7 @@ struct Module {
     LocalSize FindLocalSize(const EntryPoint &entrypoint) const;
 
     uint32_t CalculateWorkgroupSharedMemory(const EntryPoint& entrypoint) const;
+    uint32_t CalculateTaskPayloadSize(const EntryPoint& entrypoint) const;
 
     uint32_t ResolveDescriptorConstant(const CachedDescriptorSize& descriptor_sizes, const spirv::Instruction& inst) const;
     uint32_t ResolveConstantFoldHeaps(const CachedDescriptorSize& descriptor_sizes,
