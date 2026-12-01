@@ -8835,18 +8835,6 @@ void Device::PostCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer c
     // Host access to commandBuffer must be externally synchronized
 }
 
-void Device::PreCallRecordSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,
-                                                const VkLatencySleepModeInfoNV* pSleepModeInfo, const RecordObject& record_obj) {
-    StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(swapchain, record_obj.location);
-}
-
-void Device::PostCallRecordSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,
-                                                 const VkLatencySleepModeInfoNV* pSleepModeInfo, const RecordObject& record_obj) {
-    FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(swapchain, record_obj.location);
-}
-
 void Device::PreCallRecordLatencySleepNV(VkDevice device, VkSwapchainKHR swapchain, const VkLatencySleepInfoNV* pSleepInfo,
                                          const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
