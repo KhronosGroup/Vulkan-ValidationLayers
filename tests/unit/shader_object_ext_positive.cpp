@@ -2148,3 +2148,50 @@ TEST_F(PositiveShaderObjectEXT, IndependentSetsDifferentSetLayoutCount) {
     m_command_buffer.EndRendering();
     m_command_buffer.End();
 }
+
+TEST_F(PositiveShaderObjectEXT, TaskPayloadWithDescriptorSizeSpecConstant) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13800");
+    SetTargetApiVersion(VK_API_VERSION_1_4);
+    AddRequiredExtensions(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::taskShader);
+    AddRequiredFeature(vkt::Feature::meshShader);
+    AddRequiredFeature(vkt::Feature::descriptorHeap);
+    RETURN_IF_SKIP(InitBasicShaderObject());
+
+    const char* source = R"(
+OpCapability DescriptorHeapEXT
+OpCapability MeshShadingEXT
+OpExtension "SPV_EXT_descriptor_heap"
+OpExtension "SPV_EXT_mesh_shader"
+OpMemoryModel Logical GLSL450
+OpEntryPoint TaskEXT %main "main" %payload
+OpExecutionMode %main LocalSize 1 1 1
+%void = OpTypeVoid
+%fn = OpTypeFunction %void
+%uint = OpTypeInt 32 0
+%one = OpConstant %uint 1
+%payload_ptr = OpTypePointer TaskPayloadWorkgroupEXT %uint
+%payload = OpVariable %payload_ptr TaskPayloadWorkgroupEXT
+%buffer = OpTypeBufferEXT StorageBuffer
+%size = OpConstantSizeOfEXT %uint %buffer
+%spec = OpSpecConstantOp %uint IAdd %one %size
+%main = OpFunction %void None %fn
+%entry = OpLabel
+OpEmitMeshTasksEXT %one %one %one %payload
+OpFunctionEnd
+)";
+    std::vector<uint32_t> spv;
+    ASMtoSPV(SPV_ENV_VULKAN_1_4, 0, source, spv);
+    ASSERT_FALSE(spv.empty());
+
+    VkShaderCreateInfoEXT create_info = vku::InitStructHelper();
+    create_info.flags = VK_SHADER_CREATE_DESCRIPTOR_HEAP_BIT_EXT;
+    create_info.stage = VK_SHADER_STAGE_TASK_BIT_EXT;
+    create_info.nextStage = VK_SHADER_STAGE_MESH_BIT_EXT;
+    create_info.codeType = VK_SHADER_CODE_TYPE_SPIRV_EXT;
+    create_info.codeSize = spv.size() * sizeof(spv[0]);
+    create_info.pCode = spv.data();
+    create_info.pName = "main";
+    const vkt::ShaderEXT shader(*m_device, create_info);
+}

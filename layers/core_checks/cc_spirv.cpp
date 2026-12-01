@@ -1915,7 +1915,7 @@ bool CoreChecks::ValidateTaskShaderLimits(const spirv::Module& module_state, con
                      phys_dev_ext_props.mesh_shader_props_ext.maxTaskSharedMemorySize);
     }
 
-    const uint32_t total_task_payload_memory = entrypoint.task_payload_variable ? entrypoint.task_payload_variable->size : 0;
+    const uint32_t total_task_payload_memory = module_state.CalculateTaskPayloadSize(entrypoint);
     if (total_task_payload_memory + total_workgroup_shared_memory >
         phys_dev_ext_props.mesh_shader_props_ext.maxTaskPayloadAndSharedMemorySize) {
         skip |= LogError("VUID-RuntimeSpirv-maxTaskPayloadAndSharedMemorySize-08760", module_state.handle(), loc,
@@ -1948,7 +1948,7 @@ bool CoreChecks::ValidateMeshShaderLimits(const spirv::Module& module_state, con
                      phys_dev_ext_props.mesh_shader_props_ext.maxMeshSharedMemorySize);
     }
 
-    const uint32_t total_task_payload_memory = entrypoint.task_payload_variable ? entrypoint.task_payload_variable->size : 0;
+    const uint32_t total_task_payload_memory = module_state.CalculateTaskPayloadSize(entrypoint);
     if (total_task_payload_memory + total_workgroup_shared_memory >
         phys_dev_ext_props.mesh_shader_props_ext.maxMeshPayloadAndSharedMemorySize) {
         // If task payload memory size is 0 and only shared memory is already over the limit then the more appropriate VUID 08754
