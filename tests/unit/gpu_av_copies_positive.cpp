@@ -144,6 +144,144 @@ TEST_F(PositiveGpuAVCopies, CopyBufferToImageD32U8Packed) {
     vk::DeviceWaitIdle(*m_device);
 }
 
+TEST_F(PositiveGpuAVCopies, CopyBufferToImageD32PartialExtent) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13799");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * 64 * 64,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < 64 * 64; ++i) {
+        ptr[i] = (i < 16 * 16) ? 0.0f : -2.0f;
+    }
+
+    vkt::Image copy_dst_image(*m_device, 64, 64, VK_FORMAT_D32_SFLOAT,
+                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    copy_dst_image.SetLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VkBufferImageCopy region = {};
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    region.imageExtent = {16, 16, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVCopies, CopyBufferToImageD32ImageOffset) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13799");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * 64 * 64,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < 64 * 64; ++i) {
+        ptr[i] = (i < 16 * 16) ? 0.0f : -2.0f;
+    }
+
+    vkt::Image copy_dst_image(*m_device, 64, 64, VK_FORMAT_D32_SFLOAT,
+                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    copy_dst_image.SetLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VkBufferImageCopy region = {};
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    region.imageOffset = {32, 32, 0};
+    region.imageExtent = {16, 16, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVCopies, CopyBufferToImageD32PaddedRow) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13799");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    constexpr uint32_t row_length = 128;
+    constexpr uint32_t buffer_offset_texels = 16;
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * row_length * 17,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < row_length * 17; ++i) {
+        ptr[i] = -2.0f;
+    }
+    for (uint32_t y = 0; y < 16; ++y) {
+        for (uint32_t x = 0; x < 16; ++x) {
+            ptr[buffer_offset_texels + y * row_length + x] = 0.5f;
+        }
+    }
+
+    vkt::Image copy_dst_image(*m_device, 64, 64, VK_FORMAT_D32_SFLOAT,
+                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    copy_dst_image.SetLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VkBufferImageCopy region = {};
+    region.bufferOffset = buffer_offset_texels * sizeof(float);
+    region.bufferRowLength = row_length;
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    region.imageExtent = {16, 16, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVCopies, CopyBufferToImageD32ArrayLayers) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13799");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    constexpr uint32_t row_length = 16;
+    constexpr uint32_t image_height = 10;
+    constexpr uint32_t layer_count = 2;
+    constexpr uint32_t layer_stride = row_length * image_height;
+    // Larger than the region needs, so wrong reads land on -2.0 instead of out of bounds
+    constexpr uint32_t buffer_texels = 64 * 64 * 2;
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * buffer_texels,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < buffer_texels; ++i) {
+        ptr[i] = -2.0f;
+    }
+    for (uint32_t layer = 0; layer < layer_count; ++layer) {
+        for (uint32_t y = 0; y < 8; ++y) {
+            for (uint32_t x = 0; x < 8; ++x) {
+                ptr[layer * layer_stride + y * row_length + x] = 0.5f;
+            }
+        }
+    }
+
+    auto image_ci = vkt::Image::ImageCreateInfo2D(64, 64, 1, 4, VK_FORMAT_D32_SFLOAT,
+                                                  VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    vkt::Image copy_dst_image(*m_device, image_ci, vkt::set_layout);
+
+    VkBufferImageCopy region = {};
+    region.bufferRowLength = row_length;
+    region.bufferImageHeight = image_height;
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, layer_count};
+    region.imageOffset = {4, 4, 0};
+    region.imageExtent = {8, 8, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
 TEST_F(PositiveGpuAVCopies, CopyBufferToImageTwoSubmit) {
     TEST_DESCRIPTION("Make sure resources are managed correctly afer a CopyBufferToImage call.");
     RETURN_IF_SKIP(InitGpuAvFramework());

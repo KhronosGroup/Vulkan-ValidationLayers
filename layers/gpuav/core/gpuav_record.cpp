@@ -1023,6 +1023,7 @@ void Validator::PreCallRecordCmdCopyMemoryToImageKHR(VkCommandBuffer commandBuff
 
         VkBufferImageCopy2 region = vku::InitStructHelper();
         region.bufferOffset = pCopyMemoryInfo->pRegions[i].addressRange.address - buffer_states[0]->deviceAddress;
+        region.bufferRowLength = pCopyMemoryInfo->pRegions[i].addressRowLength;
         region.bufferImageHeight = pCopyMemoryInfo->pRegions[i].addressImageHeight;
         region.imageSubresource = pCopyMemoryInfo->pRegions[i].imageSubresource;
         region.imageOffset = pCopyMemoryInfo->pRegions[i].imageOffset;

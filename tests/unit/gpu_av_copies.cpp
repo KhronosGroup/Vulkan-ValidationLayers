@@ -64,7 +64,6 @@ TEST_F(NegativeGpuAVCopies, BufferToImageD32) {
     m_command_buffer.End();
     // VUID-vkCmdCopyBufferToImage-pRegions-07931
     m_errorMonitor->SetDesiredError("has a float value at offset 16376 that is not in the range [0, 1]");
-    m_errorMonitor->SetDesiredError("has a float value at offset 16376 that is not in the range [0, 1]");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -152,6 +151,50 @@ TEST_F(NegativeGpuAVCopies, MemoryToImageD32) {
     m_errorMonitor->VerifyFound();
 }
 
+TEST_F(NegativeGpuAVCopies, MemoryToImageD32PaddedRow) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_DEVICE_ADDRESS_COMMANDS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::deviceAddressCommands);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    constexpr uint32_t row_length = 96;
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * row_length * 16,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, vkt::device_address);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < row_length * 16; ++i) {
+        ptr[i] = 0.5f;
+    }
+    ptr[row_length + 3] = 42.0f;  // x = 3, y = 1
+
+    vkt::Image copy_dst_image(*m_device, 64, 64, VK_FORMAT_D32_SFLOAT,
+                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+
+    m_command_buffer.Begin();
+    copy_dst_image.SetLayout(m_command_buffer, VK_IMAGE_LAYOUT_GENERAL);
+
+    VkDeviceMemoryImageCopyKHR region = vku::InitStructHelper();
+    region.addressRange = copy_src_buffer.AddressRange();
+    region.addressFlags = VK_ADDRESS_COMMAND_UNKNOWN_STORAGE_BUFFER_USAGE_BIT_KHR;
+    region.addressRowLength = row_length;
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    region.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    region.imageExtent = {16, 16, 1};
+
+    VkCopyDeviceMemoryImageInfoKHR copy_memory_info = vku::InitStructHelper();
+    copy_memory_info.image = copy_dst_image;
+    copy_memory_info.regionCount = 1u;
+    copy_memory_info.pRegions = &region;
+    vk::CmdCopyMemoryToImageKHR(m_command_buffer, &copy_memory_info);
+
+    m_command_buffer.End();
+    // VUID-vkCmdCopyMemoryToImageKHR-None-13022
+    m_errorMonitor->SetDesiredError("has a float value at offset 396 that is not in the range [0, 1]");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeGpuAVCopies, BufferToImageD32Vk13) {
     TEST_DESCRIPTION(
         "Copy depth buffer to image with some of its depth value being outside of the [0, 1] legal range. Depth image has format "
@@ -207,7 +250,6 @@ TEST_F(NegativeGpuAVCopies, BufferToImageD32Vk13) {
     m_command_buffer.End();
     // VUID-VkCopyBufferToImageInfo2-pRegions-07931
     m_errorMonitor->SetDesiredError("has a float value at offset 16376 that is not in the range [0, 1]");
-    m_errorMonitor->SetDesiredError("has a float value at offset 16376 that is not in the range [0, 1]");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -228,7 +270,7 @@ TEST_F(NegativeGpuAVCopies, BufferToImageD32U8) {
     std::memset(ptr, 0, static_cast<size_t>(copy_src_buffer.CreateInfo().size));
     for (size_t i = 0; i < 64 * 64; ++i) {
         auto ptr_float = reinterpret_cast<float*>(ptr + sizeof(float) * i);
-        if (i == 64 * 64 - 1) {
+        if (i == 31 * 31 - 1) {
             *ptr_float = 42.0f;
         } else {
             *ptr_float = 0.1f;
@@ -254,7 +296,7 @@ TEST_F(NegativeGpuAVCopies, BufferToImageD32U8) {
 
     m_command_buffer.End();
     // VUID-vkCmdCopyBufferToImage-pRegions-07931
-    m_errorMonitor->SetDesiredError("has a float value at offset 16380 that is not in the range [0, 1]");
+    m_errorMonitor->SetDesiredError("has a float value at offset 3840 that is not in the range [0, 1]");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -274,7 +316,7 @@ TEST_F(NegativeGpuAVCopies, BufferToImageD32U8Vk13) {
     std::memset(ptr, 0, static_cast<size_t>(copy_src_buffer.CreateInfo().size));
     for (size_t i = 0; i < 64 * 64; ++i) {
         auto ptr_float = reinterpret_cast<float*>(ptr + sizeof(float) * i);
-        if (i == 64 * 64 - 1) {
+        if (i == 31 * 31 - 1) {
             *ptr_float = 42.0f;
         } else {
             *ptr_float = 0.1f;
@@ -306,7 +348,106 @@ TEST_F(NegativeGpuAVCopies, BufferToImageD32U8Vk13) {
 
     m_command_buffer.End();
     // VUID-VkCopyBufferToImageInfo2-pRegions-07931
-    m_errorMonitor->SetDesiredError("has a float value at offset 16380 that is not in the range [0, 1]");
+    m_errorMonitor->SetDesiredError("has a float value at offset 3840 that is not in the range [0, 1]");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeGpuAVCopies, BufferToImageD32ImageOffset) {
+    TEST_DESCRIPTION(" https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13799");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * 64 * 64,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < 64 * 64; ++i) {
+        ptr[i] = 0.5f;
+    }
+    ptr[17] = 42.0f;  // x = 1, y = 1 of the 16x16 region
+
+    vkt::Image copy_dst_image(*m_device, 64, 64, VK_FORMAT_D32_SFLOAT,
+                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    copy_dst_image.SetLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VkBufferImageCopy region = {};
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    region.imageOffset = {32, 32, 0};
+    region.imageExtent = {16, 16, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    m_command_buffer.End();
+    // VUID-vkCmdCopyBufferToImage-pRegions-07931
+    m_errorMonitor->SetDesiredError("has a float value at offset 68 that is not in the range [0, 1]");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeGpuAVCopies, BufferToImageD32PaddedRow) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13799");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    constexpr uint32_t row_length = 96;
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * row_length * 16,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < row_length * 16; ++i) {
+        ptr[i] = 0.5f;
+    }
+    ptr[row_length + 3] = 42.0f;  // x = 3, y = 1
+
+    vkt::Image copy_dst_image(*m_device, 64, 64, VK_FORMAT_D32_SFLOAT,
+                              VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    copy_dst_image.SetLayout(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+
+    VkBufferImageCopy region = {};
+    region.bufferRowLength = row_length;
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+    region.imageExtent = {16, 16, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    m_command_buffer.End();
+    // VUID-vkCmdCopyBufferToImage-pRegions-07931
+    m_errorMonitor->SetDesiredError("has a float value at offset 396 that is not in the range [0, 1]");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeGpuAVCopies, BufferToImageD32ArrayLayers) {
+    TEST_DESCRIPTION("The region's layers are numbered from 0 in the buffer even though baseArrayLayer is not 0");
+    AddRequiredExtensions(VK_KHR_8BIT_STORAGE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::uniformAndStorageBuffer8BitAccess);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    vkt::Buffer copy_src_buffer(*m_device, sizeof(float) * 8 * 8 * 2,
+                                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kHostVisibleMemProps);
+    float* ptr = static_cast<float*>(copy_src_buffer.Memory().Map());
+    for (size_t i = 0; i < 8 * 8 * 2; ++i) {
+        ptr[i] = 0.5f;
+    }
+    ptr[9] = 42.0f;  // first layer of the region, which is image layer 1
+
+    auto image_ci = vkt::Image::ImageCreateInfo2D(64, 64, 1, 4, VK_FORMAT_D32_SFLOAT,
+                                                  VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    vkt::Image copy_dst_image(*m_device, image_ci, vkt::set_layout);
+
+    VkBufferImageCopy region = {};
+    region.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 2};
+    region.imageExtent = {8, 8, 1};
+
+    m_command_buffer.Begin();
+    vk::CmdCopyBufferToImage(m_command_buffer, copy_src_buffer, copy_dst_image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
+    m_command_buffer.End();
+    // VUID-vkCmdCopyBufferToImage-pRegions-07931
+    m_errorMonitor->SetDesiredError("has a float value at offset 36 that is not in the range [0, 1]");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
