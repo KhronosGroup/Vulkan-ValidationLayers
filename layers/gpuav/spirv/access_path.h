@@ -35,8 +35,12 @@ struct Function;
 // Background info: https://github.com/KhronosGroup/SPIRV-Guide/blob/main/chapters/access_chains.md
 //
 // Note - currently this is very heavily leaned towards use of descriptors, but will work for any variable type
+//
+// Note - any member holding a SPIR-V ID must also be updated in ReplaceId()
 struct AccessPath {
     AccessPath(const Module& module, TypeManager& type_manager_, const Function& function, const Instruction& inst);
+
+    void ReplaceId(uint32_t old_id, uint32_t new_id);
 
     bool is_valid = false;
     bool IsValid(spv::StorageClass storage_class) const;

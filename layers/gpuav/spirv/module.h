@@ -95,6 +95,7 @@ class Module {
 
     // We will build up all the AccessPath on the first pass and then return them each sequential pass
     const AccessPath* GetAccessPath(const Function& function, const Instruction& inst);
+    void ReplaceAccessPathIds(uint32_t old_id, uint32_t new_id);
 
     // Global settings we would know at vkCreateDevice
     const DeviceSettings& settings_;

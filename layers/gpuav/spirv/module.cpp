@@ -533,6 +533,12 @@ const AccessPath* Module::GetAccessPath(const Function& function, const Instruct
     return path_ptr;
 }
 
+void Module::ReplaceAccessPathIds(uint32_t old_id, uint32_t new_id) {
+    for (auto& [inst, path] : access_path_cache_) {
+        path->ReplaceId(old_id, new_id);
+    }
+}
+
 // Found in extreme cases production shaders have maybe 5 entrypoints
 // From 400k shaders dumped, the average was 1.01 entry points per shader
 Instruction* Module::GetTargetEntryPoint() const {

@@ -1660,3 +1660,35 @@ TEST_F(PositiveGpuAVDescriptorPostProcess, ShareBetweenCommandBuffers) {
     m_default_queue->SubmitAndWait(cb_b);
     m_default_queue->SubmitAndWait(cb_a);
 }
+
+TEST_F(PositiveGpuAVDescriptorPostProcess, SafeModeBufferDeviceAddressIndex) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13490");
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+    AddRequiredFeature(vkt::Feature::shaderInt64);
+    AddRequiredFeature(vkt::Feature::shaderStorageImageArrayDynamicIndexing);
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    const char* cs_source = R"glsl(
+        #version 450
+        #extension GL_EXT_buffer_reference : require
+        layout(buffer_reference, std430) readonly buffer IndexPtr { uint index; };
+        layout(push_constant) uniform PC { IndexPtr ptr; } pc;
+        layout(set = 0, binding = 0, rgba8) uniform writeonly image2D images[4];
+        void main() {
+            if (gl_GlobalInvocationID.x < 4) {
+                imageStore(images[pc.ptr.index], ivec2(0), vec4(1.0));
+            }
+        }
+    )glsl";
+
+    OneOffDescriptorSet descriptor_set(m_device, {{0, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 4, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}});
+    const VkPushConstantRange push_constant_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {&descriptor_set.layout_}, {push_constant_range});
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2);
+    pipe.CreateComputePipeline();
+}
