@@ -350,9 +350,21 @@ bool Image::IsCreateInfoDedicatedAllocationImageAliasingCompatible(const Image& 
     return is_compatible;
 }
 
-VkExtent3D Image::GetEffectiveSubresourceExtent(const VkImageAspectFlags aspect_mask, const uint32_t mip_level) const {
-    return GetEffectiveExtent(GetMipLevels(), GetExtent(), GetFormat(), create_flags, GetImageType(), GetArrayLayers(), aspect_mask,
-                              mip_level, false);
+VkExtent3D Image::GetMipExtent(VkImageAspectFlags aspect_mask, uint32_t mip_level) const {
+    return GetMipLevelExtent(GetMipLevels(), GetExtent(), GetFormat(), create_flags, aspect_mask, mip_level);
+}
+
+VkExtent3D Image::GetMipExtentWithArrayLayers(const VkImageAspectFlags aspect_mask, const uint32_t mip_level) const {
+    if (mip_level >= GetMipLevels()) {
+        return {};
+    }
+
+    VkExtent3D extent = GetMipExtent(aspect_mask, mip_level);
+    // For 1D and 2D images, report the array layer count as depth at every valid mip
+    if (GetImageType() != VK_IMAGE_TYPE_3D) {
+        extent.depth = GetArrayLayers();
+    }
+    return extent;
 }
 
 bool Image::IsCompatibleAliasing(const Image* other_image_state) const {
@@ -407,28 +419,23 @@ VkImageUsageFlags2KHR Image::GetInheritedUsage(const VkImageViewCreateInfo& ci) 
     return inherited_usage;
 }
 
-VkExtent3D Image::GetEffectiveSubresourceExtent(const VkImageSubresourceLayers& sub) const {
-    return GetEffectiveSubresourceExtent(sub.aspectMask, sub.mipLevel);
+VkExtent3D Image::GetMipExtentWithArrayLayers(const VkImageSubresourceLayers& sub) const {
+    return GetMipExtentWithArrayLayers(sub.aspectMask, sub.mipLevel);
 }
 
-VkExtent3D Image::GetEffectiveSubresourceExtent(const VkImageSubresource& sub) const {
-    return GetEffectiveSubresourceExtent(sub.aspectMask, sub.mipLevel);
+VkExtent3D Image::GetMipExtentWithArrayLayers(const VkImageSubresource& sub) const {
+    return GetMipExtentWithArrayLayers(sub.aspectMask, sub.mipLevel);
 }
 
-VkExtent3D Image::GetEffectiveSubresourceExtent(const VkImageSubresourceRange& range) const {
+VkExtent3D Image::GetMipExtentWithArrayLayers(const VkImageSubresourceRange& range) const {
     // https://gitlab.khronos.org/vulkan/vulkan/-/issues/4918
     // When dealing with ranges you use only the base level
-    return GetEffectiveSubresourceExtent(range.aspectMask, range.baseMipLevel);
-}
-
-VkExtent3D Image::GetEffectiveSubresourceLayerExtent(const VkImageSubresourceLayers& sub) const {
-    return GetEffectiveExtent(GetMipLevels(), GetExtent(), GetFormat(), create_flags, GetImageType(), GetArrayLayers(),
-                              sub.aspectMask, sub.mipLevel, true);
+    return GetMipExtentWithArrayLayers(range.aspectMask, range.baseMipLevel);
 }
 
 std::string Image::DescribeSubresourceLayers(const VkImageSubresourceLayers& subresource) const {
     std::ostringstream ss;
-    VkExtent3D subresource_extent = GetEffectiveSubresourceExtent(subresource);
+    VkExtent3D subresource_extent = GetMipExtentWithArrayLayers(subresource);
 
     const VkFormat format = create_info.format;
     ss << "The " << string_VkImageType(create_info.imageType) << " VkImage was created with format " << string_VkFormat(format)
@@ -660,7 +667,7 @@ VkImageSubresourceRange ImageView::NormalizeImageViewSubresourceRange(const Imag
 
     if (image_view_ci.subresourceRange.layerCount == VK_REMAINING_ARRAY_LAYERS) {
         if (IsDepthSliceView(image_state.GetImageType(), image_state.create_flags, image_view_ci.viewType)) {
-            const VkExtent3D extent = image_state.GetEffectiveSubresourceExtent(range.aspectMask, range.baseMipLevel);
+            const VkExtent3D extent = image_state.GetMipExtentWithArrayLayers(range.aspectMask, range.baseMipLevel);
             range.layerCount = extent.depth - image_view_ci.subresourceRange.baseArrayLayer;
         } else {
             range.layerCount = GetEffectiveLayerCount(range, image_state.GetArrayLayers());

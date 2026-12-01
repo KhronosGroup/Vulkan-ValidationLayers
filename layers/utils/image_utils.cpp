@@ -53,10 +53,22 @@ uint32_t GetEffectiveLayerCount(const VkImageSubresourceRange& subresource_range
     return layer_count;
 }
 
-// Returns the effective extent of an image subresource, adjusted for mip level and array depth.
-VkExtent3D GetEffectiveExtent(uint32_t mip_levels, VkExtent3D extent, VkFormat format, VkImageCreateFlags2KHR flags,
-                              VkImageType image_type, uint32_t array_layers, VkImageAspectFlags aspect_mask, uint32_t mip_level,
-                              bool layer_only) {
+uint32_t GetMipLevelSize(uint32_t base_size, uint32_t mip_level, bool corner_sampled) {
+    // A zero dimension is invalid and is reported during image creation
+    if (base_size == 0) {
+        return 0;
+    }
+    // Corner-sampled mip dimensions round up instead of down.
+    // The following is the same as using ceil(base_size / 2^mip_level)
+    if (corner_sampled) {
+        return std::max(2u, 1u + ((base_size - 1) >> mip_level));
+    }
+    // Normal case: floor(base_size / 2^mip_level)
+    return std::max(1u, base_size >> mip_level);
+}
+
+VkExtent3D GetMipLevelExtent(uint32_t mip_levels, VkExtent3D extent, VkFormat format, VkImageCreateFlags2KHR flags,
+                             VkImageAspectFlags aspect_mask, uint32_t mip_level) {
     // Return zero extent if mip level doesn't exist
     if (mip_level >= mip_levels) {
         return VkExtent3D{0, 0, 0};
@@ -69,39 +81,11 @@ VkExtent3D GetEffectiveExtent(uint32_t mip_levels, VkExtent3D extent, VkFormat f
         extent.height /= divisors.height;
     }
 
-    // Mip Maps
-    {
-        const uint32_t corner = (flags & VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV) ? 1 : 0;
-        const uint32_t min_size = 1 + corner;
-        const uint32_t round_up_nudge = corner ? static_cast<uint32_t>((1 << mip_level) - 1) : 0u;
-
-        if (extent.width != 0) {
-            extent.width = (extent.width + round_up_nudge) >> mip_level;
-            extent.width = std::max({min_size, extent.width});
-        }
-        if (extent.height != 0) {
-            extent.height = (extent.height + round_up_nudge) >> mip_level;
-            extent.height = std::max({min_size, extent.height});
-        }
-        if (extent.depth != 0) {
-            extent.depth = (extent.depth + round_up_nudge) >> mip_level;
-            extent.depth = std::max({min_size, extent.depth});
-        }
-    }
-
-    // Image arrays have an effective z extent that isn't diminished by mip level
-    // Some cases (https://gitlab.khronos.org/vulkan/vulkan/-/issues/4819) we want only 1 layer's extent
-    if (VK_IMAGE_TYPE_3D != image_type && !layer_only) {
-        extent.depth = array_layers;
-    }
-
+    const bool corner_sampled = (flags & VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV) != 0;
+    extent.width = GetMipLevelSize(extent.width, mip_level, corner_sampled);
+    extent.height = GetMipLevelSize(extent.height, mip_level, corner_sampled);
+    extent.depth = GetMipLevelSize(extent.depth, mip_level, corner_sampled);
     return extent;
-}
-
-// Currently only used by the testing framework
-VkExtent3D GetEffectiveExtent(const VkImageCreateInfo& ci, const VkImageAspectFlags aspect_mask, const uint32_t mip_level) {
-    return GetEffectiveExtent(ci.mipLevels, ci.extent, ci.format, ci.flags, ci.imageType, ci.arrayLayers, aspect_mask, mip_level,
-                              false);
 }
 
 std::optional<VkImageUsageFlags2KHR> GetImageStencilUsageFlags(const void* pNext) {

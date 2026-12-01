@@ -2960,7 +2960,7 @@ bool CoreChecks::ValidateSparseImageMemoryBind(vvl::Image const* image_state, Vk
                 bind.offset.z, granularity.depth);
         }
 
-        VkExtent3D const subresource_extent = image_state->GetEffectiveSubresourceExtent(bind.subresource);
+        VkExtent3D const subresource_extent = image_state->GetMipExtentWithArrayLayers(bind.subresource);
         if (!IsIntegerMultipleOf(bind.extent.width, granularity.width) &&
             ((bind.extent.width + bind.offset.x) != subresource_extent.width)) {
             skip |= LogError(

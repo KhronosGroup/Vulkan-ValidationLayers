@@ -111,7 +111,7 @@ ImageRangeEncoder::ImageRangeEncoder(const vvl::Image& image, const vvl::AspectP
         IndexType aspect_size = 0;
         for (uint32_t mip_index = 0; mip_index < limits_.mipLevel; ++mip_index) {
             subres_layers.mipLevel = mip_index;
-            const VkExtent3D subres_extent = image.GetEffectiveSubresourceExtent(subres_layers);
+            const VkExtent3D subres_extent = image.GetMipExtentWithArrayLayers(subres_layers);
 
             if (linear_image_) {
                 VkImageSubresource subres = {};

@@ -1230,7 +1230,8 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
                              image_view_state->DescribeImageUsage(*this).c_str());
         }
 
-        const auto view_width = std::max(1u, image_state->GetExtent().width >> subresource_range.baseMipLevel);
+        const bool corner_sampled = (image_state->create_flags & VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV) != 0;
+        const uint32_t view_width = GetMipLevelSize(image_state->GetExtent().width, subresource_range.baseMipLevel, corner_sampled);
         if (framebuffer_attachment_image_info->width != view_width) {
             skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-03211", objlist, attachment_loc,
                              "has VkImageView width (%" PRIu32 ") at mip level %" PRIu32 " (%" PRIu32
@@ -1241,8 +1242,9 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
 
         const bool is_1d = (image_view_create_info->viewType == VK_IMAGE_VIEW_TYPE_1D) ||
                            (image_view_create_info->viewType == VK_IMAGE_VIEW_TYPE_1D_ARRAY);
-        const auto view_height = (!is_1d) ? std::max(1u, image_state->GetExtent().height >> subresource_range.baseMipLevel)
-                                          : image_state->GetExtent().height;
+        const uint32_t view_height =
+            is_1d ? image_state->GetExtent().height
+                  : GetMipLevelSize(image_state->GetExtent().height, subresource_range.baseMipLevel, corner_sampled);
         if (framebuffer_attachment_image_info->height != view_height) {
             skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-03212", objlist, attachment_loc,
                              "has VkImageView height (%" PRIu32 ") at mip level %" PRIu32 " (%" PRIu32
@@ -3205,8 +3207,7 @@ bool CoreChecks::ValidateRenderingAttachmentInfo(const core::RenderingAttachment
     if (!device_group_render_pass_begin_info || device_group_render_pass_begin_info->deviceRenderAreaCount == 0) {
         const vvl::Image& image_state = *image_view_state.image_state;
 
-        const VkExtent3D effective_extent =
-            image_state.GetEffectiveSubresourceExtent(image_view_state.create_info.subresourceRange);
+        const VkExtent3D effective_extent = image_state.GetMipExtentWithArrayLayers(image_view_state.create_info.subresourceRange);
 
         // Upcasting to handle overflow
         const bool x_extent_valid =
@@ -5309,8 +5310,9 @@ bool CoreChecks::ValidateFrameBufferAttachments(const VkFramebufferCreateInfo& c
                 string_LevelCount(image_state->GetMipLevels(), view_state->create_info.subresourceRange).c_str());
         }
         const uint32_t mip_level = subresource_range.baseMipLevel;
-        uint32_t mip_width = std::max(1u, image_state->GetExtent().width >> mip_level);
-        uint32_t mip_height = std::max(1u, image_state->GetExtent().height >> mip_level);
+        const bool corner_sampled = (image_state->create_flags & VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV) != 0;
+        const uint32_t mip_width = GetMipLevelSize(image_state->GetExtent().width, mip_level, corner_sampled);
+        const uint32_t mip_height = GetMipLevelSize(image_state->GetExtent().height, mip_level, corner_sampled);
         bool used_as_input_color_resolve_depth_stencil_attachment = false;
         bool used_as_fragment_shading_rate_attachment = false;
         bool fsr_non_zero_viewmasks = false;

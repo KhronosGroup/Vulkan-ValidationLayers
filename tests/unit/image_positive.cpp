@@ -423,14 +423,14 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
     ivci.subresourceRange.layerCount = 1;
 
     auto get_effective_depth = [&]() -> uint32_t {
-        return GetEffectiveExtent(ci, ivci.subresourceRange.aspectMask, ivci.subresourceRange.baseMipLevel).depth;
+        return GetMipLevelSize(ci.extent.depth, ivci.subresourceRange.baseMipLevel, false);
     };
 
     {
         sliced_info.sliceCount = VK_REMAINING_3D_SLICES_EXT;
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
+        ASSERT_EQ(get_effective_depth(), 8u);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -439,7 +439,6 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceCount = VK_REMAINING_3D_SLICES_EXT;
         sliced_info.sliceOffset = 1;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -448,7 +447,6 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceCount = 8;
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -457,7 +455,6 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceCount = 4;
         sliced_info.sliceOffset = 4;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -466,7 +463,7 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceCount = 4;
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.baseMipLevel = 1;
-        ASSERT_TRUE(get_effective_depth() == 4);
+        ASSERT_EQ(get_effective_depth(), 4u);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -475,7 +472,7 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceCount = 2;
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.baseMipLevel = 2;
-        ASSERT_TRUE(get_effective_depth() == 2);
+        ASSERT_EQ(get_effective_depth(), 2u);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -485,7 +482,7 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
         ivci.subresourceRange.baseMipLevel = 5;
-        ASSERT_TRUE(get_effective_depth() == 1);
+        ASSERT_EQ(get_effective_depth(), 1u);
 
         vkt::ImageView image_view(*m_device, ivci);
     }
@@ -495,7 +492,6 @@ TEST_F(PositiveImage, SlicedCreateInfo) {
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.levelCount = 1;
         ivci.subresourceRange.baseMipLevel = 5;
-        ASSERT_TRUE(get_effective_depth() == 1);
 
         vkt::ImageView image_view(*m_device, ivci);
     }

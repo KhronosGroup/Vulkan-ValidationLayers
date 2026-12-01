@@ -4117,14 +4117,14 @@ TEST_F(NegativeImage, SlicedUsage) {
     ivci.subresourceRange.levelCount = 1;
 
     auto get_effective_depth = [&]() -> uint32_t {
-        return GetEffectiveExtent(ci, ivci.subresourceRange.aspectMask, ivci.subresourceRange.baseMipLevel).depth;
+        return GetMipLevelSize(ci.extent.depth, ivci.subresourceRange.baseMipLevel, false);
     };
 
     {
         sliced_info.sliceCount = VK_REMAINING_3D_SLICES_EXT;
         sliced_info.sliceOffset = 9;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
+        ASSERT_EQ(get_effective_depth(), 8u);
 
         m_errorMonitor->SetDesiredError("VUID-VkImageViewSlicedCreateInfoEXT-sliceOffset-07867");
         vkt::ImageView image_view(*m_device, ivci);
@@ -4135,7 +4135,6 @@ TEST_F(NegativeImage, SlicedUsage) {
         sliced_info.sliceCount = 0;
         sliced_info.sliceOffset = 0;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
 
         m_errorMonitor->SetDesiredError("VUID-VkImageViewSlicedCreateInfoEXT-sliceCount-07868");
         vkt::ImageView image_view(*m_device, ivci);
@@ -4146,7 +4145,6 @@ TEST_F(NegativeImage, SlicedUsage) {
         sliced_info.sliceCount = 8;
         sliced_info.sliceOffset = 1;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
 
         m_errorMonitor->SetDesiredError("VUID-VkImageViewSlicedCreateInfoEXT-sliceCount-07868");
         vkt::ImageView image_view(*m_device, ivci);
@@ -4157,7 +4155,7 @@ TEST_F(NegativeImage, SlicedUsage) {
         sliced_info.sliceCount = 4;
         sliced_info.sliceOffset = 1;
         ivci.subresourceRange.baseMipLevel = 1;
-        ASSERT_TRUE(get_effective_depth() == 4);
+        ASSERT_EQ(get_effective_depth(), 4u);
 
         m_errorMonitor->SetDesiredError("VUID-VkImageViewSlicedCreateInfoEXT-sliceCount-07868");
         vkt::ImageView image_view(*m_device, ivci);
@@ -4168,7 +4166,7 @@ TEST_F(NegativeImage, SlicedUsage) {
         sliced_info.sliceCount = 2;
         sliced_info.sliceOffset = 1;
         ivci.subresourceRange.baseMipLevel = 2;
-        ASSERT_TRUE(get_effective_depth() == 2);
+        ASSERT_EQ(get_effective_depth(), 2u);
 
         m_errorMonitor->SetDesiredError("VUID-VkImageViewSlicedCreateInfoEXT-sliceCount-07868");
         vkt::ImageView image_view(*m_device, ivci);
@@ -4179,7 +4177,6 @@ TEST_F(NegativeImage, SlicedUsage) {
         sliced_info.sliceCount = VK_REMAINING_3D_SLICES_EXT - 1;
         sliced_info.sliceOffset = 2;
         ivci.subresourceRange.baseMipLevel = 0;
-        ASSERT_TRUE(get_effective_depth() == 8);
 
         m_errorMonitor->SetDesiredError("VUID-VkImageViewSlicedCreateInfoEXT-sliceCount-07868");
         vkt::ImageView image_view(*m_device, ivci);
