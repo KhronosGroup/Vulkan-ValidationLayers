@@ -327,12 +327,19 @@ struct InterfaceSlot {
     // (decoration such as Flat can be on either and applies the same way), including those of any enclosing structs
     const uint32_t decoration_flags = 0;
 
+    const uint32_t numeric_type = 0;  // NumericType (unlike |type| it knows the signedness), to match against a VkFormat
+
     uint32_t Location() const { return slot / 4; }
     uint32_t Component() const { return slot % 4; }
     std::string Describe() const;
     // Having a single uint32_t slot allows a 64-bit Vec3 to pass in (Loc 0, Comp 5) and have it automatically mean (Loc 1, Comp 1)
-    InterfaceSlot(uint32_t location, uint32_t component, uint32_t type, uint32_t bit_width, uint32_t decoration_flags = 0)
-        : slot(GetSlotValue(location, component)), type(type), bit_width(bit_width), decoration_flags(decoration_flags) {}
+    InterfaceSlot(uint32_t location, uint32_t component, uint32_t type, uint32_t bit_width, uint32_t decoration_flags = 0,
+                  uint32_t numeric_type = 0)
+        : slot(GetSlotValue(location, component)),
+          type(type),
+          bit_width(bit_width),
+          decoration_flags(decoration_flags),
+          numeric_type(numeric_type) {}
     InterfaceSlot(uint32_t slot, uint32_t type, uint32_t bit_width) : slot(slot), type(type), bit_width(bit_width) {}
 
     bool operator<(const InterfaceSlot &rhs) const { return slot < rhs.slot; }

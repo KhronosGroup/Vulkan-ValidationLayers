@@ -2149,9 +2149,6 @@ NumericType Module::GetNumericType(const Instruction& insn) const {
             return GetNumericType(*FindDef(insn.Word(2)));
         case spv::OpTypePointer:
             return GetNumericType(*FindDef(insn.Word(3)));
-        case spv::OpTypeStruct:
-            // TODO - // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12281
-            return NumericTypeUnknown;
         default:
             return NumericTypeUnknown;
     }
@@ -2456,9 +2453,10 @@ static uint32_t AddInterfaceSlots(const Module& module_state, const Instruction&
             }
             // A 64-bit vec3/vec4 has more than 4 components, InterfaceSlot rolls those into the next Location
             const uint32_t components = module_state.GetComponentsConsumedByType(&type);
+            const uint32_t numeric_type = module_state.GetNumericType(*numerical_type);
             for (uint32_t i = 0; i < components; i++) {
                 slots.emplace_back(location, component + i, numerical_type->Opcode(), numerical_type->GetBitWidth(),
-                                   decoration_flags);
+                                   decoration_flags, numeric_type);
             }
             return module_state.GetLocationsConsumedByType(&type);
         }

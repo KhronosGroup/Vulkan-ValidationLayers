@@ -788,6 +788,7 @@ bool CoreChecks::ValidateFsOutputsAgainstRenderPass(const spirv::Module& module_
         const VkAttachmentReference2* reference = nullptr;
         const VkAttachmentDescription2* attachment = nullptr;
         const spirv::StageInterfaceVariable* output = nullptr;
+        uint32_t output_type = spirv::NumericTypeUnknown;
     };
     std::map<uint32_t, Attachment> location_map;
 
@@ -820,9 +821,11 @@ bool CoreChecks::ValidateFsOutputsAgainstRenderPass(const spirv::Module& module_
         if (variable->array_size > 1) {
             return skip;
         }
-        // It is not allowed to have Block Fragment or 64-bit vectors output in Frag shader
-        // This means all Locations in slots will be the same
-        location_map[variable->interface_slots[0].Location()].output = variable;
+        // A Block can have a different Location (and type) per member
+        for (const auto& slot : variable->interface_slots) {
+            location_map[slot.Location()].output = variable;
+            location_map[slot.Location()].output_type = slot.numeric_type;
+        }
     }
 
     const auto* ms_state = pipeline.MultisampleState();
@@ -867,12 +870,7 @@ bool CoreChecks::ValidateFsOutputsAgainstRenderPass(const spirv::Module& module_
                 }
             } else {
                 const uint32_t attachment_type = spirv::GetFormatNumericType(attachment->format);
-                const uint32_t output_type = module_state.GetNumericType(output->base_type);
-
-                if (output_type == spirv::NumericTypeUnknown && output->type_struct_info) {
-                    // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12281
-                    continue;
-                }
+                const uint32_t output_type = attachment_info.output_type;
 
                 // Type checking
                 if ((output_type & attachment_type) == 0) {
@@ -915,12 +913,11 @@ bool CoreChecks::ValidateDrawDynamicRenderingFsOutputs(const LastBound& last_bou
     if (rp_state.use_dynamic_rendering_inherited) {
         return skip;
     }
-    vvl::Pipeline* pipeline = last_bound_state.pipeline_state;
-
     struct Attachment {
         uint32_t location = 0;
         const VkRenderingAttachmentInfo* rendering_attachment_info = nullptr;
         const spirv::StageInterfaceVariable* output = nullptr;
+        uint32_t output_type = spirv::NumericTypeUnknown;
         std::optional<uint32_t> mapped_location = std::nullopt;
     };
 
@@ -960,9 +957,12 @@ bool CoreChecks::ValidateDrawDynamicRenderingFsOutputs(const LastBound& last_bou
         if (variable->array_size > 1) {
             return false;
         }
-        // It is not allowed to have Block Fragment or 64-bit vectors output in Frag shader
-        // This means all Locations in slots will be the same
-        find_attachment(variable->interface_slots[0].Location()).output = variable;
+        // A Block can have a different Location (and type) per member
+        for (const auto& slot : variable->interface_slots) {
+            Attachment& attachment = find_attachment(slot.Location());
+            attachment.output = variable;
+            attachment.output_type = slot.numeric_type;
+        }
     }
 
     for (const Attachment& attachment_info : attachments) {
@@ -1011,19 +1011,6 @@ bool CoreChecks::ValidateDrawDynamicRenderingFsOutputs(const LastBound& last_bou
         } else if (has_attachment && output) {
             const auto image_view_state = Get<vvl::ImageView>(attachment_info.rendering_attachment_info->imageView);
 
-            // TODO - This create helper to do this via LastBound (and find other places doing similar thing)
-            const spirv::Module* module_state = nullptr;
-            if (pipeline && pipeline->fragment_shader_state && pipeline->fragment_shader_state->fragment_shader &&
-                pipeline->fragment_shader_state->fragment_shader->spirv) {
-                module_state = pipeline->fragment_shader_state->fragment_shader->spirv.get();
-            } else if (!pipeline) {
-                const vvl::ShaderObject* shader_object = last_bound_state.GetShaderObjectStateIfValid(ShaderObjectStage::FRAGMENT);
-                if (shader_object && shader_object->stage.spirv_state) {
-                    module_state = shader_object->stage.spirv_state.get();
-                }
-            }
-            ASSERT_AND_CONTINUE(module_state);
-
             if (!output->IsWrittenTo()) {
                 const VkColorComponentFlags color_write_mask = last_bound_state.GetColorWriteMask(location);
                 if (color_write_mask != 0) {
@@ -1058,12 +1045,7 @@ bool CoreChecks::ValidateDrawDynamicRenderingFsOutputs(const LastBound& last_bou
                 }
             } else {
                 const uint32_t attachment_type = spirv::GetFormatNumericType(image_view_state->create_info.format);
-                const uint32_t output_type = module_state->GetNumericType(output->base_type);
-
-                if (output_type == spirv::NumericTypeUnknown && output->type_struct_info) {
-                    // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12281
-                    continue;
-                }
+                const uint32_t output_type = attachment_info.output_type;
 
                 // Type checking
                 if ((output_type & attachment_type) == 0) {
