@@ -1603,10 +1603,16 @@ vvl::DecodedTemplateUpdate::DecodedTemplateUpdate(const vvl::DeviceState& device
     inline_infos_khr.resize(create_info.descriptorUpdateEntryCount);
     inline_infos_ptlas.resize(create_info.descriptorUpdateEntryCount);
     desc_writes.reserve(create_info.descriptorUpdateEntryCount);  // emplaced, so reserved without initialization
-    VkDescriptorSetLayout effective_dsl = create_info.templateType == VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_DESCRIPTOR_SET
-                                              ? create_info.descriptorSetLayout
-                                              : push_layout;
-    auto ds_layout_state = device_data.Get<vvl::DescriptorSetLayout>(effective_dsl);
+
+    std::shared_ptr<const vvl::DescriptorSetLayout> ds_layout_state;
+    if (create_info.templateType == VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_DESCRIPTOR_SET) {
+        if (auto ds_state = device_data.Get<vvl::DescriptorSet>(descriptorSet)) {
+            ds_layout_state = ds_state->GetLayout();
+        }
+    } else {
+        ds_layout_state = device_data.Get<vvl::DescriptorSetLayout>(push_layout);
+    }
+
     if (!ds_layout_state) {
         return;
     }
