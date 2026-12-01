@@ -79,11 +79,22 @@ def shader_name(shader_filename):
 def compile_shader(gpu_shaders_dir, filename, glslang_validator, slangc, spirv_opt, target_env):
     tmpfile = os.path.basename(filename) + '.tmp'
 
+    env = None
     if filename.endswith('.slang'):
         # -allow-glsl so the headers shared with the GLSL shaders (which spell global constants
         # `const uint` instead of `static const uint`) can be included as is.
         args = [slangc, filename, '-target', 'spirv', '-emit-spirv-directly', '-fvk-use-scalar-layout',
                 '-allow-glsl', '-profile', 'glsl_450', '-I', gpu_shaders_dir, '-o', tmpfile]
+        # LD_LIBRARY_PATH beats our slangc's RUNPATH:
+        # by default when slangc is executed it will try to load its shared libraries from LD_LIBRARY_PATH first
+        # => If a library is found in LD_LIBRARY_PATH, then it *itself* may try to load a shared library
+        # (spirv opt here), and if not found, execution will fail
+        #
+        # We always want to link with the libraries we download,
+        # so force looking into the downloaded lib/ folder
+        env = os.environ.copy()
+        slang_lib_dir = os.path.join(os.path.dirname(os.path.abspath(slangc)), '..', 'lib')
+        env['LD_LIBRARY_PATH'] = os.pathsep.join(filter(None, [slang_lib_dir, env.get('LD_LIBRARY_PATH')]))
     else:
         args = [glslang_validator]
         if not target_env:
@@ -105,7 +116,7 @@ def compile_shader(gpu_shaders_dir, filename, glslang_validator, slangc, spirv_o
 
     try:
         # Capture stderr as well (slangc reports its diagnostics there) so errors show up under the file name
-        subprocess.check_output(args, stderr=subprocess.STDOUT, universal_newlines=True)
+        subprocess.check_output(args, stderr=subprocess.STDOUT, universal_newlines=True, env=env)
     except subprocess.CalledProcessError as e:
        print(f"Error compiling shader {filename}:", file=sys.stderr)
        print(e.output, file=sys.stderr)
