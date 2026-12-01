@@ -3019,12 +3019,12 @@ uint32_t Module::GetTypeBitsSize(const Instruction* insn) const {
         for (uint32_t i = 2; i < insn->Length(); ++i) {
             bit_size += GetTypeBitsSize(FindDef(insn->Word(i)));
         }
-    } else if (opcode == spv::OpTypePointer) {
+    } else if (opcode == spv::OpTypePointer || opcode == spv::OpTypeUntypedPointerKHR) {
         if (insn->StorageClass() == spv::StorageClassPhysicalStorageBuffer) {
             // All PhysicalStorageBuffer are just 64-bit pointers
             // We don't need to go chasing it to find the size, as it is not calculated for any VUs
             bit_size = 64;
-        } else {
+        } else if (opcode == spv::OpTypePointer) {
             const Instruction* type = FindDef(insn->Word(3));
             bit_size = GetTypeBitsSize(type);
         }

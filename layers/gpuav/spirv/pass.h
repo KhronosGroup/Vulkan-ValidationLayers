@@ -21,6 +21,7 @@
 #include "function_basic_block.h"
 #include "link.h"
 #include "containers/custom_containers.h"
+#include "containers/range.h"
 
 namespace gpuav {
 namespace spirv {
@@ -72,8 +73,8 @@ class Pass {
     uint32_t FindTypeByteSize(uint32_t type_id, uint32_t matrix_stride = 0, bool col_major = false, bool in_matrix = false) const;
     // Currently only used in the General Buffer OOB check, put here so it can be adapted for general use if needed
     uint32_t GetLastByte(const AccessPath& access_path, BasicBlock& block, InstructionIt* inst_it);
-    uint32_t FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAccess* coop_mat_access, bool is_descriptor_array,
-                                const std::vector<uint32_t>& ac_indexes) const;
+    vvl::range<uint32_t> FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAccess* coop_mat_access,
+                                            bool is_descriptor_array, const std::vector<uint32_t>& ac_indexes) const;
 
     // Generate SPIR-V needed to help convert things to be uniformly uint32_t
     // If no inst_it is passed in, any new instructions will be added to end of the Block

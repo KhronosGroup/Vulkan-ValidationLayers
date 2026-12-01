@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include "containers/limits.h"
 #include "pass.h"
+#include <vector>
 
 namespace gpuav {
 namespace spirv {
@@ -50,17 +51,22 @@ class BufferDeviceAddressPass : public Pass {
     uint32_t function_range_id_ = 0;
     uint32_t function_align_id_ = 0;
 
-    // This is find the range of the statically accessed members in a BDA struct
-    // We track for each struct, the offsets into it that are statically accessed.
-    // From here, we can do the BDA range check just once.
-    // (example https://godbolt.org/z/v6boos6Yr)
-    struct Range {
-        uint32_t min_instruction = 0;  // used to only instrument at the lowest offset
-        uint32_t min_struct_offsets = vvl::kNoIndex32;
-        uint32_t max_struct_offsets = 0;
+    uint32_t range_checks_count_ = 0;
+
+    // Unsafe mode only, the state of the block being instrumented, found in FindMergedRanges()
+    // Accesses through the same pointer can share one BDA range check (example https://godbolt.org/z/v6boos6Yr)
+    void FindMergedRanges(const Function& function, const BasicBlock& block);
+    uint32_t GetPointerKey(const Function& function, uint32_t pointer_id);
+    void TrackFunctionVariable(const Function& function, const Instruction& inst);
+    struct BlockMerge {
+        // <Instruction position, size of its merged range check>
+        // size is zero if the range check of another access covers it
+        vvl::unordered_map<uint32_t, uint32_t> range_sizes;
+        std::vector<const Instruction*> push_constant_loads;
+        // <pointer (or an OpLoad of one), key of the value it holds>
+        vvl::unordered_map<uint32_t, uint32_t> pointer_keys;
     };
-    vvl::unordered_map<uint32_t, Range> block_struct_range_map_;
-    vvl::unordered_set<uint32_t> block_skip_list_;
+    BlockMerge block_merge_;
 };
 
 }  // namespace spirv

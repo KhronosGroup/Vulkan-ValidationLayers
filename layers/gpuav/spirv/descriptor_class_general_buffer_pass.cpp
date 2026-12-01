@@ -146,8 +146,10 @@ bool DescriptorClassGeneralBufferPass::RequiresInstrumentation(const Function& f
     }
 
     if (!module_.settings_.WrapCheck()) {
-        meta.access_offset = FindOffsetInStruct(meta.descriptor_block_type_id, &meta.access_path->coop_mat, is_descriptor_array,
-                                                meta.access_path->ac_indexes);
+        const vvl::range<uint32_t> offsets = FindOffsetInStruct(meta.descriptor_block_type_id, &meta.access_path->coop_mat,
+                                                                is_descriptor_array, meta.access_path->ac_indexes);
+        // Last byte accessed, zero if there is a dynamic index
+        meta.access_offset = offsets.empty() ? 0 : offsets.end - 1;
     }
 
     // Save information to be used to make the Function
