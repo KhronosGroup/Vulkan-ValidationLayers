@@ -3614,7 +3614,7 @@ bool CoreChecks::ValidateVideoEncodeQuantizationMapInfo(const vvl::CommandBuffer
 
     const auto iv_state = Get<vvl::ImageView>(quantization_map_info.quantizationMap);
     if (iv_state) {
-        auto iv_extent = iv_state->image_state->GetEffectiveSubresourceExtent(iv_state->normalized_subresource_range);
+        auto iv_extent = iv_state->image_state->GetMipExtentWithArrayLayers(iv_state->normalized_subresource_range);
         if (iv_extent.width < quantization_map_info.quantizationMapExtent.width) {
             const LogObjectList objlist(cb_state.Handle(), iv_state->Handle(), iv_state->image_state->Handle());
             skip |=

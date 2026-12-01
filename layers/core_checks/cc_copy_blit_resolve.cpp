@@ -359,13 +359,13 @@ struct ImageCopyRegion {
     const LogObjectList objlist;
 
     void Init() {
-        src_subresource_extent = src_state.GetEffectiveSubresourceExtent(src_subresource);
+        src_subresource_extent = src_state.GetMipExtentWithArrayLayers(src_subresource);
         normalized_src_layer_count = src_state.NormalizeLayerCount(src_subresource);
         const VkFormat src_format = src_state.GetFormat();
         const VkExtent3D src_block_extent = vkuFormatTexelBlockExtent(src_format);
         const bool src_is_in_blocks = !IsExtentAllOne(src_block_extent);
 
-        dst_subresource_extent = dst_state.GetEffectiveSubresourceExtent(dst_subresource);
+        dst_subresource_extent = dst_state.GetMipExtentWithArrayLayers(dst_subresource);
         normalized_dst_layer_count = dst_state.NormalizeLayerCount(dst_subresource);
         const VkFormat dst_format = dst_state.GetFormat();
         const VkExtent3D dst_block_extent = vkuFormatTexelBlockExtent(dst_format);
@@ -525,7 +525,7 @@ bool CoreChecks::ValidateHeterogeneousCopyData(const RegionType& region, const v
         }
     }
 
-    const VkExtent3D effective_image_extent = image_state.GetEffectiveSubresourceExtent(region.imageSubresource);
+    const VkExtent3D effective_image_extent = image_state.GetMipExtentWithArrayLayers(region.imageSubresource);
     // check range of imageOffset and imageExtent
     {
         if (region.imageOffset.x < 0) {
@@ -997,7 +997,7 @@ bool CoreChecks::ValidateCopyBufferImageTransferGranularityRequirements(const vv
     const VkExtent3D granularity = GetImageTransferGranularity(cb_state, image_state);
     skip |= ValidateTransferGranularityOffset(objlist, region.imageOffset, granularity, region_loc.dot(Field::imageOffset),
                                               vuid.c_str());
-    VkExtent3D subresource_extent = image_state.GetEffectiveSubresourceExtent(region.imageSubresource);
+    VkExtent3D subresource_extent = image_state.GetMipExtentWithArrayLayers(region.imageSubresource);
     skip |= ValidateTransferGranularityExtent(objlist, region.imageExtent, region.imageOffset, granularity, subresource_extent,
                                               image_state, region_loc.dot(Field::imageExtent), vuid.c_str());
     return skip;
@@ -2755,7 +2755,8 @@ bool CoreChecks::ValidateMemoryImageCopyCommon(InfoPointer info_ptr, const Locat
                                  "(%s) must all be zero if %s->flags contains VK_HOST_IMAGE_COPY_MEMCPY",
                                  string_VkOffset3D(region.imageOffset).c_str(), String(info_type));
             }
-            const VkExtent3D subresource_extent = image_state->GetEffectiveSubresourceLayerExtent(region.imageSubresource);
+            const VkExtent3D subresource_extent =
+                image_state->GetMipExtent(region.imageSubresource.aspectMask, region.imageSubresource.mipLevel);
             if (!IsExtentEqual(region.imageExtent, subresource_extent)) {
                 const char* vuid =
                     from_image ? "VUID-VkCopyImageToMemoryInfo-srcImage-09115" : "VUID-VkCopyMemoryToImageInfo-dstImage-09115";
@@ -2912,7 +2913,8 @@ bool CoreChecks::ValidateMemcpyExtents(const ImageCopyRegion& region, const Loca
                          "is (%s) but flags contains VK_HOST_IMAGE_COPY_MEMCPY.", string_VkOffset3D(region.src_offset).c_str());
     }
 
-    VkExtent3D subresource_extent = region.src_state.GetEffectiveSubresourceLayerExtent(region.src_subresource);
+    VkExtent3D subresource_extent =
+        region.src_state.GetMipExtent(region.src_subresource.aspectMask, region.src_subresource.mipLevel);
     if (!IsExtentEqual(region.extent, subresource_extent)) {
         skip |= LogError("VUID-VkCopyImageToImageInfo-srcImage-09115", region.objlist, region_loc.dot(Field::imageExtent),
                          "(%s) must match the image's srcSubresource.extents (%s) for a single array layer when "
@@ -2927,7 +2929,7 @@ bool CoreChecks::ValidateMemcpyExtents(const ImageCopyRegion& region, const Loca
                          "is (%s) but flags contains VK_HOST_IMAGE_COPY_MEMCPY.", string_VkOffset3D(region.dst_offset).c_str());
     }
 
-    subresource_extent = region.dst_state.GetEffectiveSubresourceLayerExtent(region.dst_subresource);
+    subresource_extent = region.dst_state.GetMipExtent(region.dst_subresource.aspectMask, region.dst_subresource.mipLevel);
     if (!IsExtentEqual(region.extent, subresource_extent)) {
         skip |= LogError("VUID-VkCopyImageToImageInfo-dstImage-09115", region.objlist, region_loc.dot(Field::imageExtent),
                          "(%s) must match the image's dstSubresource.extents (%s) for a single array layer when "
@@ -3397,7 +3399,7 @@ bool CoreChecks::ValidateCmdBlitImage(VkCommandBuffer commandBuffer, VkImage src
                 }
             }
 
-            VkExtent3D src_extent = src_image_state->GetEffectiveSubresourceExtent(src_subresource);
+            VkExtent3D src_extent = src_image_state->GetMipExtentWithArrayLayers(src_subresource);
             if (region.srcOffsets[0].x < 0 || region.srcOffsets[1].x < 0) {
                 vuid = is_2 ? "VUID-VkBlitImageInfo2-srcOffset-00243" : "VUID-vkCmdBlitImage-srcOffset-00243";
                 skip |= LogError(vuid, src_objlist, region_loc.dot(Field::srcOffsets, 0).dot(Field::x),
@@ -3489,7 +3491,7 @@ bool CoreChecks::ValidateCmdBlitImage(VkCommandBuffer commandBuffer, VkImage src
                              region.dstOffsets[0].z);
             }
 
-            VkExtent3D dst_extent = dst_image_state->GetEffectiveSubresourceExtent(dst_subresource);
+            VkExtent3D dst_extent = dst_image_state->GetMipExtentWithArrayLayers(dst_subresource);
             if (region.dstOffsets[0].x < 0 || region.dstOffsets[1].x < 0) {
                 vuid = is_2 ? "VUID-VkBlitImageInfo2-dstOffset-00248" : "VUID-vkCmdBlitImage-dstOffset-00248";
                 skip |= LogError(vuid, dst_objlist, region_loc.dot(Field::dstOffsets, 0).dot(Field::x),
@@ -3803,7 +3805,7 @@ bool CoreChecks::ValidateCmdResolveImage(VkCommandBuffer commandBuffer, VkImage 
             }
 
             // Each srcImage dimension offset + extent limits must fall with image subresource extent
-            VkExtent3D subresource_extent = src_image_state->GetEffectiveSubresourceExtent(src_subresource);
+            VkExtent3D subresource_extent = src_image_state->GetMipExtentWithArrayLayers(src_subresource);
             // MipLevel bound is checked already and adding extra errors with a "subresource extent of zero" is confusing to
             // developer
             if (src_subresource.mipLevel < src_image_state->GetMipLevels()) {
@@ -3866,7 +3868,7 @@ bool CoreChecks::ValidateCmdResolveImage(VkCommandBuffer commandBuffer, VkImage 
             }
 
             // Each dstImage dimension offset + extent limits must fall with image subresource extent
-            VkExtent3D subresource_extent = dst_image_state->GetEffectiveSubresourceExtent(dst_subresource);
+            VkExtent3D subresource_extent = dst_image_state->GetMipExtentWithArrayLayers(dst_subresource);
             // MipLevel bound is checked already and adding extra errors with a "subresource extent of zero" is confusing
             if (dst_subresource.mipLevel < dst_image_state->GetMipLevels()) {
                 if (region.dstOffset.x < 0) {
@@ -4299,7 +4301,7 @@ bool CoreChecks::ValidateCopyMemoryToImageIndirectInfo(const vvl::CommandBuffer&
 
         if (dst_image->GetImageType() == VK_IMAGE_TYPE_3D) {
             if (mip_level < dst_image->GetMipLevels()) {
-                const uint32_t depth = dst_image->GetEffectiveSubresourceExtent(subresource_layers).depth;
+                const uint32_t depth = dst_image->GetMipExtentWithArrayLayers(subresource_layers).depth;
                 const uint32_t block_depth = vkuFormatTexelBlockExtent(dst_image->GetFormat()).depth;
                 const uint32_t base_array_layer = subresource_layers.baseArrayLayer;
                 const uint32_t layer_count = subresource_layers.layerCount;
@@ -4491,7 +4493,7 @@ bool CoreChecks::ValidateCmdCopyMemoryToImage(const vvl::CommandBuffer& cb_state
             const VkExtent3D granularity = GetImageTransferGranularity(cb_state, *image_state);
             skip |= ValidateTransferGranularityOffset(objlist, region.imageOffset, granularity, region_loc.dot(Field::imageOffset),
                                                       vuid);
-            VkExtent3D subresource_extent = image_state->GetEffectiveSubresourceExtent(region.imageSubresource);
+            VkExtent3D subresource_extent = image_state->GetMipExtentWithArrayLayers(region.imageSubresource);
             skip |= ValidateTransferGranularityExtent(objlist, region.imageExtent, region.imageOffset, granularity,
                                                       subresource_extent, *image_state, region_loc.dot(Field::imageExtent), vuid);
         }

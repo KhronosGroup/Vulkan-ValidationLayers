@@ -118,7 +118,7 @@ static void TexelBlockRegionToImageTexels(const vvl::Image& image, const VkImage
     offset.y *= int32_t(block_extent.height);
     offset.z *= int32_t(block_extent.depth);
 
-    const VkExtent3D mip_extent = image.GetEffectiveSubresourceExtent(subresource_range);
+    const VkExtent3D mip_extent = image.GetMipExtentWithArrayLayers(subresource_range);
     if (uint32_t(offset.x) >= mip_extent.width || uint32_t(offset.y) >= mip_extent.height ||
         uint32_t(offset.z) >= mip_extent.depth) {
         extent = {};

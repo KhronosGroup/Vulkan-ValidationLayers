@@ -1645,7 +1645,7 @@ bool CoreChecks::ValidateCreateImageViewSubresourceRange(const vvl::Image& image
                                                          const Location& loc) const {
     uint32_t image_layer_count;
     if (is_depth_slice_view) {
-        const VkExtent3D extent = image_state.GetEffectiveSubresourceExtent(subresourceRange);
+        const VkExtent3D extent = image_state.GetMipExtentWithArrayLayers(subresourceRange);
         image_layer_count = extent.depth;
     } else {
         image_layer_count = image_state.GetArrayLayers();
@@ -1664,7 +1664,7 @@ bool CoreChecks::ValidateCmdClearSubresourceRange(const vvl::Image& image_state,
     if (enabled_features.maintenance9 && (image_state.create_flags & VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT) != 0) {
         image_layer_count_var = Field::depth;
         const auto layers = LayersFromRange(subresourceRange);
-        const auto extent = image_state.GetEffectiveSubresourceExtent(layers.aspectMask, layers.mipLevel);
+        const auto extent = image_state.GetMipExtentWithArrayLayers(layers.aspectMask, layers.mipLevel);
         image_layer_count = extent.depth;
     }
     return ValidateImageSubresourceRange(image_state.GetMipLevels(), image_layer_count, subresourceRange, image_layer_count_var, objlist,
@@ -1695,7 +1695,7 @@ bool CoreChecks::ValidateImageBarrierSubresourceRange(const VkImageSubresourceRa
     if (enabled_features.maintenance9 && (image_state.create_flags & VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT) != 0) {
         image_layer_count_var = Field::depth;
         const auto layers = LayersFromRange(subresource_range);
-        const auto extent = image_state.GetEffectiveSubresourceExtent(layers.aspectMask, layers.mipLevel);
+        const auto extent = image_state.GetMipExtentWithArrayLayers(layers.aspectMask, layers.mipLevel);
         image_layer_count = extent.depth;
     }
 
@@ -2008,7 +2008,7 @@ bool CoreChecks::ValidateImageViewSlicedCreateInfo(const VkImageViewCreateInfo& 
                          PrintPNextChain(Struct::VkImageViewCreateInfo, create_info.pNext).c_str());
     }
 
-    const uint32_t effective_view_depth = image_state.GetEffectiveSubresourceExtent(create_info.subresourceRange).depth;
+    const uint32_t effective_view_depth = image_state.GetMipExtentWithArrayLayers(create_info.subresourceRange).depth;
 
     const uint32_t slice_offset = sliced_create_info_ext->sliceOffset;
     const uint32_t slice_count = sliced_create_info_ext->sliceCount;
@@ -2881,7 +2881,7 @@ bool CoreChecks::PreCallValidateTransitionImageLayout(VkDevice device, uint32_t 
         if (enabled_features.maintenance9 && (image_state->create_flags & VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT) != 0) {
             image_layer_count_var = Field::depth;
             const auto layers = LayersFromRange(transition.subresourceRange);
-            const auto extent = image_state->GetEffectiveSubresourceExtent(layers.aspectMask, layers.mipLevel);
+            const auto extent = image_state->GetMipExtentWithArrayLayers(layers.aspectMask, layers.mipLevel);
             image_layer_count = extent.depth;
         }
         const bool maintenance9_hint = !enabled_features.maintenance9 && image_state->GetImageType() == VK_IMAGE_TYPE_3D &&

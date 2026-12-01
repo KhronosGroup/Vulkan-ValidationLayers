@@ -28,10 +28,9 @@ struct DeviceExtensions;
 uint32_t GetEffectiveLevelCount(const VkImageSubresourceRange& subresource_range, uint32_t total_level_count);
 uint32_t GetEffectiveLayerCount(const VkImageSubresourceRange& subresource_range, uint32_t total_layer_count);
 
-VkExtent3D GetEffectiveExtent(uint32_t mip_levels, VkExtent3D extent, VkFormat format, VkImageCreateFlags2KHR flags,
-                              VkImageType image_type, uint32_t array_layers, VkImageAspectFlags aspect_mask, uint32_t mip_level,
-                              bool layer_only);
-VkExtent3D GetEffectiveExtent(const VkImageCreateInfo& ci, const VkImageAspectFlags aspect_mask, const uint32_t mip_level);
+uint32_t GetMipLevelSize(uint32_t base_size, uint32_t mip_level, bool corner_sampled);
+VkExtent3D GetMipLevelExtent(uint32_t mip_levels, VkExtent3D extent, VkFormat format, VkImageCreateFlags2KHR flags,
+                             VkImageAspectFlags aspect_mask, uint32_t mip_level);
 
 std::optional<VkImageUsageFlags2KHR> GetImageStencilUsageFlags(const void *pNext);
 std::optional<VkImageUsageFlags2KHR> GetImageViewUsageFlags(const VkImageViewCreateInfo &create_info);

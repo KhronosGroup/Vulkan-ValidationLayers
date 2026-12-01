@@ -18,23 +18,20 @@ class PositiveLayerUtils : public VkLayerTest {};
 
 // These test check utils in the layer without needing to create a full Vulkan instance
 
-TEST_F(PositiveLayerUtils, GetEffectiveExtent) {
-    TEST_DESCRIPTION("Test unlikely GetEffectiveExtent edge cases");
+TEST_F(PositiveLayerUtils, GetMipLevelExtent) {
+    TEST_DESCRIPTION("Test unlikely GetMipLevelExtent edge cases");
 
-    VkImageCreateInfo ci = vku::InitStructHelper();
+    const VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
     VkExtent3D extent = {};
 
     // Return zero extent if mip level doesn't exist
     {
-        ci.mipLevels = 0;
-        ci.extent = {1, 1, 1};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        extent = GetMipLevelExtent(0, {1, 1, 1}, format, 0, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         ASSERT_TRUE(extent.width == 0);
         ASSERT_TRUE(extent.height == 0);
         ASSERT_TRUE(extent.depth == 0);
 
-        ci.mipLevels = 1;
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        extent = GetMipLevelExtent(1, {1, 1, 1}, format, 0, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         ASSERT_TRUE(extent.width == 0);
         ASSERT_TRUE(extent.height == 0);
         ASSERT_TRUE(extent.depth == 0);
@@ -42,17 +39,12 @@ TEST_F(PositiveLayerUtils, GetEffectiveExtent) {
 
     // Check that 0 based extent is respected
     {
-        ci.flags = 0;
-        ci.imageType = VK_IMAGE_TYPE_3D;
-        ci.mipLevels = 2;
-        ci.extent = {0, 0, 0};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        extent = GetMipLevelExtent(2, {0, 0, 0}, format, 0, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         ASSERT_TRUE(extent.width == 0);
         ASSERT_TRUE(extent.height == 0);
         ASSERT_TRUE(extent.depth == 0);
 
-        ci.extent = {16, 32, 0};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        extent = GetMipLevelExtent(2, {16, 32, 0}, format, 0, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         ASSERT_TRUE(extent.width == 8);
         ASSERT_TRUE(extent.height == 16);
         ASSERT_TRUE(extent.depth == 0);
@@ -60,40 +52,25 @@ TEST_F(PositiveLayerUtils, GetEffectiveExtent) {
 
     // Corner sampled images
     {
-        ci.flags = VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV;
-        ci.imageType = VK_IMAGE_TYPE_3D;
-        ci.mipLevels = 2;
-        ci.extent = {1, 1, 1};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        const VkImageCreateFlags2KHR flags = VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV;
+        extent = GetMipLevelExtent(2, {1, 1, 1}, format, flags, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         // The minimum level size is 2x2x2 for 3D corner sampled images.
         ASSERT_TRUE(extent.width == 2);
         ASSERT_TRUE(extent.height == 2);
         ASSERT_TRUE(extent.depth == 2);
 
-        ci.flags = VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV;
-        ci.imageType = VK_IMAGE_TYPE_3D;
-        ci.mipLevels = 2;
-        ci.extent = {4, 8, 16};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        extent = GetMipLevelExtent(2, {4, 8, 16}, format, flags, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         ASSERT_TRUE(extent.width == 2);
         ASSERT_TRUE(extent.height == 4);
         ASSERT_TRUE(extent.depth == 8);
 
-        ci.flags = VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV;
-        ci.imageType = VK_IMAGE_TYPE_3D;
-        ci.mipLevels = 3;
-        ci.extent = {8, 16, 32};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 2);
+        extent = GetMipLevelExtent(3, {8, 16, 32}, format, flags, VK_IMAGE_ASPECT_COLOR_BIT, 2);
         ASSERT_TRUE(extent.width == 2);
         ASSERT_TRUE(extent.height == 4);
         ASSERT_TRUE(extent.depth == 8);
 
         // Mipmap extents round up
-        ci.flags = VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV;
-        ci.imageType = VK_IMAGE_TYPE_3D;
-        ci.mipLevels = 2;
-        ci.extent = {5, 5, 5};
-        extent = GetEffectiveExtent(ci, VK_IMAGE_ASPECT_NONE, 1);
+        extent = GetMipLevelExtent(2, {5, 5, 5}, format, flags, VK_IMAGE_ASPECT_COLOR_BIT, 1);
         ASSERT_TRUE(extent.width == 3);
         ASSERT_TRUE(extent.height == 3);
         ASSERT_TRUE(extent.depth == 3);

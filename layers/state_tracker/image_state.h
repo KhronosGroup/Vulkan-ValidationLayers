@@ -166,7 +166,10 @@ class Image : public Bindable, public SubStateManager<ImageSubState> {
     bool IsCreateInfoDedicatedAllocationImageAliasingCompatible(const Image &other_image_state) const;
     bool IsSwapchainImage() const { return create_from_swapchain != VK_NULL_HANDLE; }
 
-    VkExtent3D GetEffectiveSubresourceExtent(const VkImageAspectFlags aspect_mask, const uint32_t mip_level) const;
+    // Dimensions of the given mip level
+    VkExtent3D GetMipExtent(VkImageAspectFlags aspect_mask, uint32_t mip_level) const;
+    // For 1D and 2D images, depth holds the image's array layer count, otherwise the same as GetMipExtent
+    VkExtent3D GetMipExtentWithArrayLayers(const VkImageAspectFlags aspect_mask, const uint32_t mip_level) const;
 
     // TODO - need to understand if VkBindImageMemorySwapchainInfoKHR counts as "bound"
     bool HasBeenBound() const { return (MemoryState() != nullptr) || (bind_swapchain); }
@@ -218,11 +221,9 @@ class Image : public Bindable, public SubStateManager<ImageSubState> {
     void Destroy() override;
 
     // Returns the effective extent of the provided subresource, adjusted for mip level and array depth.
-    VkExtent3D GetEffectiveSubresourceExtent(const VkImageSubresourceLayers &sub) const;
-    VkExtent3D GetEffectiveSubresourceExtent(const VkImageSubresource &sub) const;
-    VkExtent3D GetEffectiveSubresourceExtent(const VkImageSubresourceRange &range) const;
-    // For cases where we just want the extent of a single
-    VkExtent3D GetEffectiveSubresourceLayerExtent(const VkImageSubresourceLayers& sub) const;
+    VkExtent3D GetMipExtentWithArrayLayers(const VkImageSubresourceLayers &sub) const;
+    VkExtent3D GetMipExtentWithArrayLayers(const VkImageSubresource &sub) const;
+    VkExtent3D GetMipExtentWithArrayLayers(const VkImageSubresourceRange &range) const;
 
     std::string DescribeSubresourceLayers(const VkImageSubresourceLayers &subresource) const;
 
