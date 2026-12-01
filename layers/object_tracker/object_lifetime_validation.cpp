@@ -111,6 +111,14 @@ void Tracker::RegisterPoisonPair(VulkanTypedHandle poisonee, VulkanTypedHandle p
         {
             auto lock = poisoner_state->WriteLock();
             poisoner_state->objects_to_poison.emplace(poisonee);
+
+            // The poisoner may have been poisoned before this object was created
+            // (set layout whose immutable sampler was destroyed, then a pipeline layout created from it).
+            // Without this, only objects that existed at the time of the destroy are poisoned and the new object silently looks
+            // valid.
+            if ((poisoner_state->status_flags & kObjectStatusPoisoned) != 0) {
+                poisonee_state->MakePoisonous(*this, poisoner, poisoner_state->poison_chain);
+            }
         }
         {
             auto lock = poisonee_state->WriteLock();
@@ -1076,7 +1084,8 @@ bool Device::PreCallValidateAllocateDescriptorSets(VkDevice device, const VkDesc
                            "VUID-VkDescriptorSetAllocateInfo-descriptorPool-parameter",
                            "VUID-VkDescriptorSetAllocateInfo-commonparent", allocate_info.dot(Field::descriptorPool));
     for (uint32_t i = 0; i < pAllocateInfo->descriptorSetCount; i++) {
-        skip |= ValidateObject(pAllocateInfo->pSetLayouts[i], kVulkanObjectTypeDescriptorSetLayout, false,
+        // Immutable samplers must not be destroyed before the last use of the layout, allocating a set is a use
+        skip |= ValidateObject(pAllocateInfo->pSetLayouts[i], kVulkanObjectTypeDescriptorSetLayout, false, false,
                                "VUID-VkDescriptorSetAllocateInfo-pSetLayouts-parameter",
                                "VUID-VkDescriptorSetAllocateInfo-commonparent", allocate_info.dot(Field::pSetLayouts, i));
     }

@@ -976,24 +976,10 @@ class DescriptorPool : public internal::NonDispHandle<VkDescriptorPool> {
 
     bool GetDynamicUsage() { return dynamic_usage_; }
 
-    template <typename PoolSizes>
-    static VkDescriptorPoolCreateInfo CreateInfo(VkDescriptorPoolCreateFlags flags, uint32_t max_sets, const PoolSizes &pool_sizes);
-
   private:
     // Track whether this pool's usage is VK_DESCRIPTOR_POOL_USAGE_DYNAMIC
     bool dynamic_usage_;
 };
-
-template <typename PoolSizes>
-inline VkDescriptorPoolCreateInfo DescriptorPool::CreateInfo(VkDescriptorPoolCreateFlags flags, uint32_t max_sets,
-                                                             const PoolSizes &pool_sizes) {
-    VkDescriptorPoolCreateInfo info = vku::InitStructHelper();
-    info.flags = flags;
-    info.maxSets = max_sets;
-    info.poolSizeCount = pool_sizes.size();
-    info.pPoolSizes = (info.poolSizeCount) ? pool_sizes.data() : nullptr;
-    return info;
-}
 
 class DescriptorSet : public internal::NonDispHandle<VkDescriptorSet> {
   public:
