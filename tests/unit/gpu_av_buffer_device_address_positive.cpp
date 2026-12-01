@@ -2842,3 +2842,354 @@ TEST_F(PositiveGpuAVBufferDeviceAddress, ShaderAbortLoop) {
 
     m_default_queue->SubmitAndWait(m_command_buffer);
 }
+
+TEST_F(PositiveGpuAVBufferDeviceAddress, UntypedAccessChainTypedBaseUnsafe) {
+    AddRequiredExtensions(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::shaderUntypedPointers);
+    RETURN_IF_SKIP(InitGpuVUBufferDeviceAddress(false));
+
+    // struct S { uint a; uint b; };
+    // struct T { uint x; uint y; uint z; uint w; };
+    // S* p;
+    // ((T*)p)->w = p->a;
+    const char* shader_source = R"(
+               OpCapability Shader
+               OpCapability PhysicalStorageBufferAddresses
+               OpCapability UntypedPointersKHR
+               OpExtension "SPV_KHR_untyped_pointers"
+               OpMemoryModel PhysicalStorageBuffer64 GLSL450
+               OpEntryPoint GLCompute %main "main" %pc
+               OpExecutionMode %main LocalSize 1 1 1
+               OpDecorate %PC Block
+               OpMemberDecorate %PC 0 Offset 0
+               OpMemberDecorate %S 0 Offset 0
+               OpMemberDecorate %S 1 Offset 4
+               OpMemberDecorate %T 0 Offset 0
+               OpMemberDecorate %T 1 Offset 4
+               OpMemberDecorate %T 2 Offset 8
+               OpMemberDecorate %T 3 Offset 12
+       %void = OpTypeVoid
+         %fn = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+     %uint_0 = OpConstant %uint 0
+     %uint_3 = OpConstant %uint 3
+          %S = OpTypeStruct %uint %uint
+          %T = OpTypeStruct %uint %uint %uint %uint
+      %ptr_S = OpTypePointer PhysicalStorageBuffer %S
+   %ptr_uint = OpTypePointer PhysicalStorageBuffer %uint
+    %ptr_psb = OpTypeUntypedPointerKHR PhysicalStorageBuffer
+         %PC = OpTypeStruct %ptr_S
+     %ptr_PC = OpTypePointer PushConstant %PC
+%ptr_pc_ptr_S = OpTypePointer PushConstant %ptr_S
+         %pc = OpVariable %ptr_PC PushConstant
+       %main = OpFunction %void None %fn
+      %entry = OpLabel
+      %pc_ac = OpAccessChain %ptr_pc_ptr_S %pc %uint_0
+          %p = OpLoad %ptr_S %pc_ac
+      %a_ptr = OpAccessChain %ptr_uint %p %uint_0
+      %a_val = OpLoad %uint %a_ptr Aligned 4
+      %w_ptr = OpUntypedAccessChainKHR %ptr_psb %T %p %uint_3
+               OpStore %w_ptr %a_val Aligned 4
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, shader_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer bda_buffer(*m_device, 16, 0, vkt::device_address);
+    const VkDeviceAddress bda_buffer_addr = bda_buffer.Address();
+
+    m_command_buffer.Begin();
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(VkDeviceAddress),
+                         &bda_buffer_addr);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVBufferDeviceAddress, UntypedPushConstantDifferentPointersUnsafe) {
+    AddRequiredExtensions(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::shaderUntypedPointers);
+    RETURN_IF_SKIP(InitGpuVUBufferDeviceAddress(false));
+
+    // Same push constant indexes, but different Base Type, so different pointers
+    // pb->a = pa->b;
+    const char* shader_source = R"(
+               OpCapability Shader
+               OpCapability PhysicalStorageBufferAddresses
+               OpCapability UntypedPointersKHR
+               OpExtension "SPV_KHR_untyped_pointers"
+               OpMemoryModel PhysicalStorageBuffer64 GLSL450
+               OpEntryPoint GLCompute %main "main" %pc
+               OpExecutionMode %main LocalSize 1 1 1
+               OpDecorate %A Block
+               OpMemberDecorate %A 0 Offset 0
+               OpDecorate %B Block
+               OpMemberDecorate %B 0 Offset 8
+               OpMemberDecorate %S 0 Offset 0
+               OpMemberDecorate %S 1 Offset 4
+       %void = OpTypeVoid
+         %fn = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+     %uint_0 = OpConstant %uint 0
+     %uint_1 = OpConstant %uint 1
+          %S = OpTypeStruct %uint %uint
+      %ptr_S = OpTypePointer PhysicalStorageBuffer %S
+   %ptr_uint = OpTypePointer PhysicalStorageBuffer %uint
+          %A = OpTypeStruct %ptr_S
+          %B = OpTypeStruct %ptr_S
+    %uptr_pc = OpTypeUntypedPointerKHR PushConstant
+         %pc = OpUntypedVariableKHR %uptr_pc PushConstant %A
+       %main = OpFunction %void None %fn
+      %entry = OpLabel
+       %ac_a = OpUntypedAccessChainKHR %uptr_pc %A %pc %uint_0
+         %pa = OpLoad %ptr_S %ac_a
+       %ac_b = OpUntypedAccessChainKHR %uptr_pc %B %pc %uint_0
+         %pb = OpLoad %ptr_S %ac_b
+       %pa_b = OpAccessChain %ptr_uint %pa %uint_1
+      %b_val = OpLoad %uint %pa_b Aligned 4
+       %pb_a = OpAccessChain %ptr_uint %pb %uint_0
+               OpStore %pb_a %b_val Aligned 4
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 2 * sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, shader_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+    pipe.CreateComputePipeline();
+
+    // pa->b is at [4, 8) of buffer_a, pb->a is at [0, 4) of buffer_b
+    vkt::Buffer buffer_a(*m_device, 8, 0, vkt::device_address);
+    vkt::Buffer buffer_b(*m_device, 4, 0, vkt::device_address);
+    const VkDeviceAddress addresses[2] = {buffer_a.Address(), buffer_b.Address()};
+
+    m_command_buffer.Begin();
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(addresses), addresses);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVBufferDeviceAddress, LinkedListSlang) {
+    RETURN_IF_SKIP(CheckSlangSupport());
+    RETURN_IF_SKIP(InitGpuVUBufferDeviceAddress(false));
+
+    const char* shader_source = R"slang(
+        struct Node {
+            uint a;
+            Node* next; // offset 8
+            uint b;     // offset 16
+        };
+        struct PushConstants {
+            Node* ptr;
+        };
+        [[vk::push_constant]] PushConstants pc;
+
+        [shader("compute")]
+        [numthreads(1, 1, 1)]
+        void main() {
+            Node* p = pc.ptr;
+            Node* n = p->next;
+            n->a = p->b;
+        }
+    )slang";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, shader_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_SLANG);
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer node_0(*m_device, 24, 0, vkt::device_address);
+    vkt::Buffer node_1(*m_device, 4, 0, vkt::device_address);  // only n->a is accessed
+    auto node_0_ptr = static_cast<VkDeviceAddress*>(node_0.Memory().Map());
+    node_0_ptr[1] = node_1.Address();
+    const VkDeviceAddress node_0_addr = node_0.Address();
+
+    m_command_buffer.Begin();
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(VkDeviceAddress), &node_0_addr);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVBufferDeviceAddress, DifferentPushConstantPointers) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredFeature(vkt::Feature::scalarBlockLayout);
+    RETURN_IF_SKIP(InitGpuVUBufferDeviceAddress(false));
+
+    const char* shader_source = R"glsl(
+        #version 450
+        #extension GL_EXT_buffer_reference : enable
+        #extension GL_EXT_scalar_block_layout : enable
+        layout(buffer_reference, scalar) buffer Dispatch {
+            uvec3 array[];
+        };
+        layout(push_constant, scalar) uniform PushConstants {
+            Dispatch dispatches;
+            Dispatch dispatch;
+        };
+        void main() {
+            dispatch.array[0] = uvec3(1);
+            dispatches.array[0] = uvec3(1);
+            dispatches.array[1] = uvec3(1);
+        }
+    )glsl";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 2 * sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, shader_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2);
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer dispatches(*m_device, 2 * 12, 0, vkt::device_address);
+    vkt::Buffer dispatch(*m_device, 1 * 12, 0, vkt::device_address);
+    const VkDeviceAddress addresses[2] = {dispatches.Address(), dispatch.Address()};
+
+    m_command_buffer.Begin();
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(addresses), addresses);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVBufferDeviceAddress, LocalVariableReassignedUnsafe) {
+    RETURN_IF_SKIP(InitGpuVUBufferDeviceAddress(false));
+
+    const char* shader_source = R"glsl(
+        #version 450
+        #extension GL_EXT_buffer_reference : enable
+        layout(buffer_reference, std430) buffer BDA {
+            uint a;
+            uint b[16]; // offset 4
+        };
+        layout(push_constant) uniform PC {
+            BDA ptr_a;
+            BDA ptr_b;
+        };
+        void main() {
+            BDA p = ptr_a;
+            p.b[15] = 1; // [64, 68)
+            p = ptr_b;
+            p.a = 2;     // [0, 4)
+        }
+    )glsl";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 2 * sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, shader_source, VK_SHADER_STAGE_COMPUTE_BIT);
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer buffer_a(*m_device, 68, 0, vkt::device_address);
+    vkt::Buffer buffer_b(*m_device, 4, 0, vkt::device_address);
+    const VkDeviceAddress addresses[2] = {buffer_a.Address(), buffer_b.Address()};
+
+    m_command_buffer.Begin();
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(addresses), addresses);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVBufferDeviceAddress, LocalVariableWrittenIndirectlyUnsafe) {
+    RETURN_IF_SKIP(InitGpuVUBufferDeviceAddress(false));
+
+    // p = ptr_a; p->b = 1; set_to_ptr_b(p); p->a = 0; *copy_of_p = ptr_a; p->b = 1;
+    const char* shader_source = R"(
+               OpCapability Shader
+               OpCapability PhysicalStorageBufferAddresses
+               OpMemoryModel PhysicalStorageBuffer64 GLSL450
+               OpEntryPoint GLCompute %main "main" %pc
+               OpExecutionMode %main LocalSize 1 1 1
+               OpDecorate %PC Block
+               OpMemberDecorate %PC 0 Offset 0
+               OpMemberDecorate %PC 1 Offset 8
+               OpMemberDecorate %S 0 Offset 0
+               OpMemberDecorate %S 1 Offset 64
+               OpDecorate %p AliasedPointer
+               OpDecorate %param AliasedPointer
+       %void = OpTypeVoid
+       %uint = OpTypeInt 32 0
+     %uint_0 = OpConstant %uint 0
+     %uint_1 = OpConstant %uint 1
+          %S = OpTypeStruct %uint %uint
+      %ptr_S = OpTypePointer PhysicalStorageBuffer %S
+   %ptr_uint = OpTypePointer PhysicalStorageBuffer %uint
+         %PC = OpTypeStruct %ptr_S %ptr_S
+     %ptr_pc = OpTypePointer PushConstant %PC
+   %ptr_pc_S = OpTypePointer PushConstant %ptr_S
+   %fn_ptr_S = OpTypePointer Function %ptr_S
+         %fn = OpTypeFunction %void
+     %fn_set = OpTypeFunction %void %fn_ptr_S
+         %pc = OpVariable %ptr_pc PushConstant
+       %main = OpFunction %void None %fn
+      %entry = OpLabel
+          %p = OpVariable %fn_ptr_S Function
+          %q = OpCopyObject %fn_ptr_S %p
+      %ac_pa = OpAccessChain %ptr_pc_S %pc %uint_0
+         %pa = OpLoad %ptr_S %ac_pa
+               OpStore %p %pa
+         %l1 = OpLoad %ptr_S %p
+        %l1b = OpAccessChain %ptr_uint %l1 %uint_1
+               OpStore %l1b %uint_1 Aligned 4
+       %call = OpFunctionCall %void %set %p
+         %l2 = OpLoad %ptr_S %p
+        %l2a = OpAccessChain %ptr_uint %l2 %uint_0
+               OpStore %l2a %uint_0 Aligned 4
+               OpStore %q %pa
+         %l3 = OpLoad %ptr_S %p
+        %l3b = OpAccessChain %ptr_uint %l3 %uint_1
+               OpStore %l3b %uint_1 Aligned 4
+               OpReturn
+               OpFunctionEnd
+        %set = OpFunction %void None %fn_set
+      %param = OpFunctionParameter %fn_ptr_S
+  %set_entry = OpLabel
+      %ac_pb = OpAccessChain %ptr_pc_S %pc %uint_1
+         %pb = OpLoad %ptr_S %ac_pb
+               OpStore %param %pb
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 2 * sizeof(VkDeviceAddress)};
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, shader_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer buffer_a(*m_device, 68, 0, vkt::device_address);
+    vkt::Buffer buffer_b(*m_device, 4, 0, vkt::device_address);
+    const VkDeviceAddress addresses[2] = {buffer_a.Address(), buffer_b.Address()};
+
+    m_command_buffer.Begin();
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(addresses), addresses);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}

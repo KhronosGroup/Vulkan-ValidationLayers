@@ -419,3 +419,50 @@ TEST_F(NegativeShaderUntyped, MissingDataTypeOperand) {
     VkShaderObj cs_module = VkShaderObj::CreateFromASM(this, spirv.c_str(), VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2);
     m_errorMonitor->VerifyFound();
 }
+
+TEST_F(NegativeShaderUntyped, PushConstantPhysicalStorageBufferPointer) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_SHADER_UNTYPED_POINTERS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::shaderUntypedPointers);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+    RETURN_IF_SKIP(Init());
+
+    const char* spirv = R"(
+               OpCapability Shader
+               OpCapability PhysicalStorageBufferAddresses
+               OpCapability UntypedPointersKHR
+               OpExtension "SPV_KHR_untyped_pointers"
+               OpMemoryModel PhysicalStorageBuffer64 GLSL450
+               OpEntryPoint GLCompute %main "main" %pc
+               OpExecutionMode %main LocalSize 1 1 1
+               OpDecorate %PC Block
+               OpMemberDecorate %PC 0 Offset 0
+       %void = OpTypeVoid
+         %fn = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+     %uint_0 = OpConstant %uint 0
+    %ptr_psb = OpTypeUntypedPointerKHR PhysicalStorageBuffer
+         %PC = OpTypeStruct %ptr_psb
+     %ptr_PC = OpTypePointer PushConstant %PC
+ %ptr_pc_psb = OpTypePointer PushConstant %ptr_psb
+         %pc = OpVariable %ptr_PC PushConstant
+       %main = OpFunction %void None %fn
+      %entry = OpLabel
+      %pc_ac = OpAccessChain %ptr_pc_psb %pc %uint_0
+          %p = OpLoad %ptr_psb %pc_ac
+               OpStore %p %uint_0 Aligned 4
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, 4};  // need 8
+    const vkt::PipelineLayout pipeline_layout(*m_device, {}, {pc_range});
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, spirv, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+
+    m_errorMonitor->SetDesiredError("VUID-VkComputePipelineCreateInfo-layout-10069");
+    pipe.CreateComputePipeline();
+    m_errorMonitor->VerifyFound();
+}

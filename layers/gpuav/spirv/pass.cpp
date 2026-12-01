@@ -510,8 +510,8 @@ uint32_t Pass::GetLastByte(const AccessPath& access_path, BasicBlock& block, Ins
     return last_byte_id;
 }
 
-// Finds the upper bound offset into the struct an instruction would access
-// If it is a non-constant value, will return zero to indicate its a runtime value
+// Finds the range of bytes into the struct an instruction would access
+// If it is a non-constant value, will return an empty range to indicate its a runtime value
 //
 // If shader looks for 'b' in a descriptor like
 //
@@ -521,10 +521,10 @@ uint32_t Pass::GetLastByte(const AccessPath& access_path, BasicBlock& block, Ins
 //    uint c;
 // }
 //
-// it will return `7` because it covers [4, 7] bytes of the descriptor
+// it will return [4, 8) because it covers [4, 7] bytes of the descriptor
 // (This matches the GetLastByte() check)
-uint32_t Pass::FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAccess* coop_mat_access, bool is_descriptor_array,
-                                  const std::vector<uint32_t>& ac_indexes) const {
+vvl::range<uint32_t> Pass::FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAccess* coop_mat_access,
+                                              bool is_descriptor_array, const std::vector<uint32_t>& ac_indexes) const {
     assert(!ac_indexes.empty());
     uint32_t last_byte_offset = 0;
     auto index_it = ac_indexes.begin();
@@ -538,7 +538,7 @@ uint32_t Pass::FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAcc
         known_access_size = coop_mat_access->Size();
         if (known_access_size == 0) {
             // If size is known to be dynamic don't spend more time
-            return 0;
+            return {};
         }
     }
 
@@ -552,7 +552,7 @@ uint32_t Pass::FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAcc
         const uint32_t ac_index_id = *index_it;
         const Constant* index_constant = type_manager_.FindConstantById(ac_index_id);
         if (!index_constant || index_constant->inst_.Opcode() != spv::OpConstant) {
-            return 0;  // Access Chain has dynamic value
+            return {};  // Access Chain has dynamic value
         }
         const uint32_t constant_value = index_constant->GetValueUint32();
 
@@ -642,6 +642,8 @@ uint32_t Pass::FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAcc
         last_byte_offset += current_offset;
     }
 
+    const uint32_t first_byte_offset = last_byte_offset;
+
     // Add in offset of last byte of referenced object
     // Things like CooperativeMatrix will have the size calculated already
     const uint32_t accessed_type_size =
@@ -649,7 +651,7 @@ uint32_t Pass::FindOffsetInStruct(uint32_t struct_id, const CooperativeMatrixAcc
     const uint32_t last_byte_index = accessed_type_size - 1;
     last_byte_offset += last_byte_index;
 
-    return last_byte_offset;
+    return {first_byte_offset, last_byte_offset + 1};
 }
 
 // Generate code to convert integer id to 32bit, if needed.

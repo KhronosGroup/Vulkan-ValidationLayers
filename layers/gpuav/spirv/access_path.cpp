@@ -117,6 +117,17 @@ static const Instruction* Unwarp(const Instruction* in_inst, const Function& fun
     return out_inst;
 }
 
+static std::vector<uint32_t> GetAccessChainIndexes(const std::vector<const Instruction*>& ac_list) {
+    std::vector<uint32_t> indexes;
+    for (const Instruction* ac : ac_list) {
+        const uint32_t first_index_word = ac->IsUntypedAccessChain() ? 5 : 4;
+        for (uint32_t i = first_index_word; i < ac->Length(); i++) {
+            indexes.push_back(ac->Word(i));
+        }
+    }
+    return indexes;
+}
+
 // This is the "hide all the ugliness here" function
 // The goal is a new pass can just call this and have everything it needs to know about the memory access
 AccessPath::AccessPath(const Module& module, TypeManager& type_manager, const Function& function, const Instruction& inst) {
@@ -207,21 +218,32 @@ AccessPath::AccessPath(const Module& module, TypeManager& type_manager, const Fu
 
     // PhysicalStorageBuffer (BDA) pointers never originate from an OpVariable.
     // If the pointer being accessed is BDA, handle and return immediately.
-    if (!variable && root_ptr_inst) {
+    if (!variable) {
         const Type* type_pointer = type_manager.FindTypeById(root_ptr_inst->TypeId());
-        if (type_pointer && type_pointer->IsBDA()) {
+        if (type_pointer && type_pointer->inst_.StorageClass() == spv::StorageClassPhysicalStorageBuffer) {
             is_bda = true;
 
-            uint32_t accessed_type_id = type_pointer->inst_.Operand(1);
             // The original |access_type| is likely a forward pointer
-            access_type = type_manager.FindTypeById(accessed_type_id);
-            assert(access_type);
+            // untyped pointers have no pointee type, so the original is all we have
+            if (type_pointer->IsBDA()) {
+                access_type = type_manager.FindTypeById(type_pointer->inst_.Operand(1));
+                assert(access_type);
+            }
 
             bda_alignment = GetPhysicalStorageBufferAlignment(inst);
             if (bda_alignment != 0) {
                 // These accesses are different as they don't have a |variable|
                 is_valid = true;
             }
+
+            const Instruction* next_inst = root_ptr_inst;
+            while (next_inst && next_inst->IsAccessChain()) {
+                ac_list.insert(ac_list.begin(), next_inst);
+                const uint32_t base_operand = next_inst->IsUntypedAccessChain() ? 1 : 0;
+                next_inst = function.FindInstruction(next_inst->Operand(base_operand));
+            }
+            bda_base_pointer = next_inst;
+            ac_indexes = GetAccessChainIndexes(ac_list);
 
             return;
         }
@@ -311,12 +333,7 @@ AccessPath::AccessPath(const Module& module, TypeManager& type_manager, const Fu
         }
     }
 
-    for (const Instruction* ac : ac_list) {
-        const uint32_t first_index_word = ac->IsUntypedAccessChain() ? 5 : 4;
-        for (uint32_t i = first_index_word; i < ac->Length(); i++) {
-            ac_indexes.push_back(ac->Word(i));
-        }
-    }
+    ac_indexes = GetAccessChainIndexes(ac_list);
 
     if (!variable) {
         // We currently don't care to validate Function Variables are they are never going to be

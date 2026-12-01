@@ -15,14 +15,12 @@
 
 #include "buffer_device_address_pass.h"
 #include "access_path.h"
+#include "containers/container_utils.h"
 #include "link.h"
 #include "module.h"
-#include "access_path.h"
 #include <cassert>
 #include <spirv/unified1/spirv.hpp>
 #include <iostream>
-#include "utils/math_utils.h"
-#include "utils/assert_utils.h"
 #include "gpuav/shaders/gpuav_error_header.h"
 #include "generated/spirv_grammar_helper.h"
 
@@ -52,7 +50,6 @@ uint32_t BufferDeviceAddressPass::CreateFunctionCall(BasicBlock& block, Instruct
     const uint32_t address_id = module_.TakeNextId();
     block.CreateInstruction(spv::OpConvertPtrToU, {uint64_type.Id(), address_id, pointer_id}, inst_it);
 
-    const uint32_t access_size_id = type_manager_.GetConstantUInt32(meta.access_size).Id();
     const uint32_t opcode = meta.target_instruction->Opcode();
 
     uint32_t access_type_value = 0;
@@ -70,35 +67,22 @@ uint32_t BufferDeviceAddressPass::CreateFunctionCall(BasicBlock& block, Instruct
     const uint32_t inst_position = meta.target_instruction->GetPositionOffset();
     const uint32_t inst_position_id = type_manager_.CreateConstantUInt32(inst_position).Id();
 
-    uint32_t function_range_result = 0;  // only take next ID if needed
-    const uint32_t function_range_id = GetLinkFunction(function_range_id_, kOfflineFunctionRange);
+    // In unsafe mode, accesses through the same pointer share one range check (see FindMergedRanges())
+    const auto merged_it = block_merge_.range_sizes.find(inst_position);
+    const bool merged = merged_it != block_merge_.range_sizes.end();
+    // Zero if the range check of another access covers this one
+    const uint32_t range_size = merged ? merged_it->second : meta.access_size;
 
-    if (module_.settings_.WrapCheck() || block_skip_list_.find(inst_position) == block_skip_list_.end()) {
-        // "normal" check
+    uint32_t function_range_result = 0;  // only take next ID if needed
+    if (!merged || range_size != 0) {
+        const uint32_t function_range_id = GetLinkFunction(function_range_id_, kOfflineFunctionRange);
+        const uint32_t range_size_id = type_manager_.GetConstantUInt32(range_size).Id();
         function_range_result = module_.TakeNextId();
         block.CreateInstruction(
             spv::OpFunctionCall,
-            {bool_type, function_range_result, function_range_id, inst_position_id, address_id, access_type.Id(), access_size_id},
+            {bool_type, function_range_result, function_range_id, inst_position_id, address_id, access_type.Id(), range_size_id},
             inst_it);
-    } else {
-        // Find if this is the lowest pointer access in the struct
-        for (const auto& [struct_id, range] : block_struct_range_map_) {
-            // This is only for unsafe mode, so we can ignore all other instructions
-            if (range.min_instruction != inst_position) {
-                continue;
-            }
-            ASSERT_AND_CONTINUE(range.max_struct_offsets >= range.min_struct_offsets);
-
-            // If there is only a single access found, range diff is zero and this becomes a "normal" check automatically
-            const uint32_t full_access_range = (range.max_struct_offsets - range.min_struct_offsets) + meta.access_size;
-            const uint32_t full_range_id = type_manager_.GetConstantUInt32(full_access_range).Id();
-            function_range_result = module_.TakeNextId();
-            block.CreateInstruction(spv::OpFunctionCall,
-                                    {bool_type, function_range_result, function_range_id, inst_position_id, address_id,
-                                     access_type.Id(), full_range_id},
-                                    inst_it);
-            break;
-        }
+        range_checks_count_++;
     }
 
     const Constant& alignment_constant = type_manager_.GetConstantUInt32(meta.access_path->bda_alignment);
@@ -139,18 +123,177 @@ bool BufferDeviceAddressPass::RequiresInstrumentation(const Function& function, 
     return true;
 }
 
-bool BufferDeviceAddressPass::Instrument() {
-    // TODO - https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12629
-    // We need to just move BDA over to use AccessPath instead so we can find this information there
-    // Then we can remove this function and burn it
-    //
-    // We need to detect structs with a VERY specific case
-    // If there is an array-of-structs where that struct has a runtime array inside of it
-    vvl::unordered_set<uint32_t> struct_id_temp_workaround;
-    if (!module_.settings_.WrapCheck()) {
-        type_manager_.FindArrayOfPSBStructWithRuntime(struct_id_temp_workaround);
+// Only accesses from the same pointer can share a range check, if we can't tell they are the same, keep them separate.
+// This returns an ID that is the same for two pointers we know have the same value
+// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12629#issuecomment-4904640251
+//
+// This is only in the BDA pass, not AccessPath.
+// AccessPath describes a single access on its own and is used by every pass,
+// this needs the state of the block being instrumented (stores and loads seen so far)
+// and is only used to decide if two BDA accesses can share a range check.
+uint32_t BufferDeviceAddressPass::GetPointerKey(const Function& function, uint32_t pointer_id) {
+    // An OpBitcast/OpConvertUToPtr of the same value is the same pointer (vkd3d-proton will bitcast for every access)
+    const Instruction* pointer_inst = function.FindInstruction(pointer_id);
+    while (pointer_inst &&
+           IsValueIn((spv::Op)(pointer_inst->Opcode()), {spv::OpBitcast, spv::OpConvertUToPtr, spv::OpCopyObject})) {
+        pointer_id = pointer_inst->Operand(0);
+        pointer_inst = function.FindInstruction(pointer_id);
     }
 
+    if (!pointer_inst || pointer_inst->Opcode() != spv::OpLoad) {
+        // Otherwise it has to be the exact same SSA ID
+        return pointer_id;
+    }
+
+    // An OpLoad of a Function variable with no OpStore to it in between is the same pointer
+    // (glslang does this for local variables)
+    auto load_it = block_merge_.pointer_keys.find(pointer_id);
+    if (load_it != block_merge_.pointer_keys.end()) {
+        return load_it->second;
+    }
+
+    // An OpLoad from the same spot in the push constant is the same pointer (glslang will reload it for every access, but push
+    // constants can't change)
+    const AccessPath* load_path = module_.GetAccessPath(function, *pointer_inst);
+    if (!load_path || !load_path->IsValid(spv::StorageClassPushConstant)) {
+        return pointer_id;
+    }
+    // The same indexes into a different untyped Base Type are a different spot
+    for (const Instruction* ac : load_path->ac_list) {
+        if (ac->IsUntypedAccessChain()) {
+            return pointer_id;
+        }
+    }
+
+    for (const Instruction* prev_load : block_merge_.push_constant_loads) {
+        const AccessPath* prev_path = module_.GetAccessPath(function, *prev_load);
+        if (prev_path->variable == load_path->variable && prev_path->ac_indexes == load_path->ac_indexes) {
+            return prev_load->ResultId();
+        }
+    }
+    block_merge_.push_constant_loads.push_back(pointer_inst);
+    return pointer_id;
+}
+
+// Tracks the value held by each Function variable holding a BDA pointer
+// Needs to be called in order for every instruction in the block
+void BufferDeviceAddressPass::TrackFunctionVariable(const Function& function, const Instruction& inst) {
+    const uint32_t opcode = inst.Opcode();
+    if (opcode == spv::OpFunctionCall) {
+        // The called function can only write to the variables through a pointer passed to it
+        for (uint32_t i = 4; i < inst.Length(); i++) {
+            const Type* pointee_type = type_manager_.FindPointeeType(function, inst.Word(i));
+            if (pointee_type && pointee_type->IsBDA()) {
+                block_merge_.pointer_keys.clear();
+                break;
+            }
+        }
+    } else if (opcode == spv::OpCopyMemory || opcode == spv::OpCopyMemorySized) {
+        block_merge_.pointer_keys.clear();
+    } else if (opcode == spv::OpLoad || opcode == spv::OpStore) {
+        const uint32_t pointer_id = inst.Operand(0);
+        const Type* pointee_type = type_manager_.FindPointeeType(function, pointer_id);  // null if untyped
+        if (pointee_type && !pointee_type->IsBDA()) {
+            return;
+        }
+        const Instruction* pointer_inst = function.FindInstruction(pointer_id);
+        // Only Function variables are found in the function
+        const bool is_variable = pointer_inst && pointer_inst->Opcode() == spv::OpVariable;
+
+        if (pointee_type && is_variable) {
+            if (opcode == spv::OpStore) {
+                block_merge_.pointer_keys[pointer_id] = GetPointerKey(function, inst.Operand(1));
+            } else {
+                // If not written to yet in this block, the first load is the key
+                const uint32_t key = block_merge_.pointer_keys.emplace(pointer_id, inst.ResultId()).first->second;
+                block_merge_.pointer_keys[inst.ResultId()] = key;
+            }
+        } else if (opcode == spv::OpStore) {
+            // Could be to one of the variables through another pointer (function parameter, OpCopyObject, untyped pointer)
+            block_merge_.pointer_keys.clear();
+        }
+    }
+}
+
+// Pre-Pass optimization for unsafe mode where we detect statically all the offsets inside a BDA Struct that are accessed.
+// From here we can create a range and only do the check once since there is no real way to split a VkBuffer mid struct.
+void BufferDeviceAddressPass::FindMergedRanges(const Function& function, const BasicBlock& block) {
+    block_merge_ = {};
+
+    // For each pointer, the offsets into it that are statically accessed
+    struct Range {
+        uint32_t min_instruction = 0;           // used to only instrument at the lowest offset
+        uint32_t min_offset = vvl::kNoIndex32;  // first byte accessed
+        uint32_t max_offset = 0;                // one past the last byte accessed
+    };
+    vvl::unordered_map<uint32_t, Range> pointer_ranges;
+
+    for (const auto& inst : block.instructions_) {
+        TrackFunctionVariable(function, *inst);
+
+        InstructionMeta meta;
+        if (!RequiresInstrumentation(function, *inst, meta)) {
+            continue;
+        }
+
+        const AccessPath& access_path = *meta.access_path;
+        if (access_path.ac_indexes.empty() || !access_path.bda_base_pointer) {
+            continue;
+        }
+
+        // Untyped pointers will not be a typed BDA pointer, these just get the normal check
+        const Type* base_pointer_type = type_manager_.FindTypeById(access_path.bda_base_pointer->TypeId());
+        if (!base_pointer_type || !base_pointer_type->IsBDA()) {
+            continue;
+        }
+        const Type* struct_type = type_manager_.FindTypeById(base_pointer_type->inst_.Operand(1));
+        if (!struct_type || struct_type->spv_type_ != SpvType::kStruct) {
+            continue;
+        }
+
+        // The "Element" index of an OpPtrAccessChain steps over the ArrayStride of its base pointer type.
+        // Slang does this as the first access chain for a pointer-of-structs, so start from the pointer type.
+        // Once the indexes are flattened we can't tell where a later OpPtrAccessChain was, so skip those.
+        // An untyped access chain has its own Base Type, not the struct of the base pointer.
+        const std::vector<const Instruction*>& ac_list = access_path.ac_list;
+        bool unknown_layout = false;
+        for (size_t i = 0; i < ac_list.size(); i++) {
+            unknown_layout |= ac_list[i]->IsUntypedAccessChain() || (i > 0 && !ac_list[i]->IsNonPtrAccessChain());
+        }
+        if (unknown_layout) {
+            continue;
+        }
+
+        const uint32_t root_type_id = ac_list.front()->IsNonPtrAccessChain() ? struct_type->Id() : base_pointer_type->Id();
+
+        // The check is done at the address of |min_instruction|, so we need its first byte, not its last
+        const vvl::range<uint32_t> offsets = FindOffsetInStruct(root_type_id, nullptr, false, access_path.ac_indexes);
+        if (offsets.empty()) {
+            continue;  // dynamic index
+        }
+        // A negative OpPtrAccessChain Element wraps around, and the range size has to fit in the error payload
+        if (uint64_t(offsets.begin) + meta.access_size > glsl::kInst_BuffAddrAccess_PayloadMaskAccessInfo) {
+            continue;
+        }
+        const uint32_t inst_position = meta.target_instruction->GetPositionOffset();
+        block_merge_.range_sizes.emplace(inst_position, 0);
+
+        const uint32_t pointer_key = GetPointerKey(function, access_path.bda_base_pointer->ResultId());
+        Range& range = pointer_ranges[pointer_key];
+        if (offsets.begin < range.min_offset) {
+            range.min_instruction = inst_position;
+            range.min_offset = offsets.begin;
+        }
+        // Use the same size as the normal check, so the range is the union of the checks it replaces
+        range.max_offset = std::max(range.max_offset, offsets.begin + meta.access_size);
+    }
+
+    for (const auto& [pointer_key, range] : pointer_ranges) {
+        block_merge_.range_sizes[range.min_instruction] = range.max_offset - range.min_offset;
+    }
+}
+
+bool BufferDeviceAddressPass::Instrument() {
     // Can safely loop function list as there is no injecting of new Functions until linking time
     for (Function& function : module_.functions_) {
         if (!function.called_from_target_) {
@@ -167,60 +310,7 @@ bool BufferDeviceAddressPass::Instrument() {
             auto& block_instructions = current_block.instructions_;
 
             if (!module_.settings_.WrapCheck()) {
-                // Pre-Pass optimization where we detect statically all the offsets inside a BDA Struct that are accessed.
-                // From here we can create a range and only do the check once since there is no real way to split a VkBuffer mid
-                // struct.
-                block_struct_range_map_.clear();
-                block_skip_list_.clear();
-                for (auto inst_it = block_instructions.begin(); inst_it != block_instructions.end(); ++inst_it) {
-                    InstructionMeta meta;
-                    if (!RequiresInstrumentation(function, *(inst_it->get()), meta)) {
-                        continue;
-                    }
-
-                    if (meta.access_path->ac_indexes.empty()) {
-                        continue;
-                    }
-                    const Instruction* last_access = meta.access_path->ac_list.front();
-                    const uint32_t access_chain_base_id = last_access->Operand(0);
-                    const Instruction* next_inst = function.FindInstruction(access_chain_base_id);
-
-                    const Type* load_type_pointer = type_manager_.FindTypeById(next_inst->TypeId());
-                    if (!load_type_pointer || !load_type_pointer->IsBDA()) {
-                        assert(false);
-                        continue;
-                    }
-
-                    const Type* struct_type = type_manager_.FindTypeById(load_type_pointer->inst_.Operand(1));
-                    if (struct_type && struct_type->spv_type_ == SpvType::kStruct) {
-                        uint32_t root_struct_id = struct_type->Id();
-                        if (struct_id_temp_workaround.find(root_struct_id) != struct_id_temp_workaround.end()) {
-                            continue;
-                        }
-
-                        // GLSL/HLSL will only ever use structs, but for Slang, we might have the first access be the pointer and
-                        // we actually need that outer struct, which "looks" an OpTypePointer with an ArrayStride attached to it.
-                        // aka. we have a pointer-of-structs and need to use that to get the offset
-                        if (!last_access->IsNonPtrAccessChain() && last_access->TypeId() == load_type_pointer->Id()) {
-                            root_struct_id = load_type_pointer->Id();
-                        }
-
-                        const uint32_t struct_offset =
-                            FindOffsetInStruct(root_struct_id, nullptr, false, meta.access_path->ac_indexes);
-                        if (struct_offset == 0) {
-                            continue;
-                        }
-                        uint32_t inst_position = meta.target_instruction->GetPositionOffset();
-                        block_skip_list_.insert(inst_position);
-
-                        Range& range = block_struct_range_map_[struct_type->Id()];
-                        if (struct_offset < range.min_struct_offsets) {
-                            range.min_instruction = inst_position;
-                            range.min_struct_offsets = struct_offset;
-                        }
-                        range.max_struct_offsets = std::max(range.max_struct_offsets, struct_offset);
-                    }
-                }
+                FindMergedRanges(function, current_block);
             }
 
             for (auto inst_it = block_instructions.begin(); inst_it != block_instructions.end(); ++inst_it) {
@@ -255,6 +345,7 @@ bool BufferDeviceAddressPass::Instrument() {
 
 void BufferDeviceAddressPass::PrintDebugInfo() const {
     std::cout << "BufferDeviceAddressPass instrumentation count: " << instrumentations_count_ << '\n';
+    std::cout << "BufferDeviceAddressPass range check count: " << range_checks_count_ << '\n';
 }
 
 }  // namespace spirv

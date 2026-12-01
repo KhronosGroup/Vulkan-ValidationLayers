@@ -97,6 +97,9 @@ struct AccessPath {
 
     bool is_bda = false;
     uint32_t bda_alignment = 0;
+    // The BDA pointer the |ac_list| starts from (like OpLoad)
+    // If there are no access chains, this is the pointer being accessed.
+    const Instruction* bda_base_pointer = nullptr;
 
     CooperativeMatrixAccess coop_mat{};
 };
