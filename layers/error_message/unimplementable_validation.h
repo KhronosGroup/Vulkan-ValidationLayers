@@ -901,6 +901,10 @@ const char* not_going_to_do[] = {
 
 // VUs from deprecated extensions that would require complex codegen to get working
 const char* deprecated_validation[] = {
+    // VK_AMD_draw_indirect_count is part of this list, but there are not direct VUIDs to add
+    // This is a VERY old extension and VK_KHR_draw_indirect_count was added right away after and has been core since 1.1
+    // No one should be developing with this.
+
     // NV Ray tracing that is now KHR ray tracing
     // In Oct 2026 we got permission from NVIDIA to remove VK_NV_ray_tracing validation
     // as there should be no more active developing for it to need validation.

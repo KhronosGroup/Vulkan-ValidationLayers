@@ -1484,7 +1484,6 @@ const char* GetDrawDispatchIndirectVUID(const Location& loc, DrawDispatchIndirec
             break;
         case Func::vkCmdDrawIndirectCount:
         case Func::vkCmdDrawIndirectCountKHR:
-        case Func::vkCmdDrawIndirectCountAMD:
             if (error == DrawDispatchIndirectError::PROTECTED_CD_02711) {
                 return "VUID-vkCmdDrawIndirectCount-commandBuffer-02711";
             } else if (error == DrawDispatchIndirectError::CONTIGUOUS_MEMORY_02708) {
@@ -1501,7 +1500,6 @@ const char* GetDrawDispatchIndirectVUID(const Location& loc, DrawDispatchIndirec
             break;
         case Func::vkCmdDrawIndexedIndirectCount:
         case Func::vkCmdDrawIndexedIndirectCountKHR:
-        case Func::vkCmdDrawIndexedIndirectCountAMD:
             if (error == DrawDispatchIndirectError::PROTECTED_CD_02711) {
                 return "VUID-vkCmdDrawIndexedIndirectCount-commandBuffer-02711";
             } else if (error == DrawDispatchIndirectError::CONTIGUOUS_MEMORY_02708) {

@@ -91,10 +91,8 @@ static inline bool IsCommandIndirect(Func command) {
         command == Func::vkCmdDispatchIndirect ||
         command == Func::vkCmdDrawIndirectCount ||
         command == Func::vkCmdDrawIndirectCountKHR ||
-        command == Func::vkCmdDrawIndirectCountAMD ||
         command == Func::vkCmdDrawIndexedIndirectCount ||
         command == Func::vkCmdDrawIndexedIndirectCountKHR ||
-        command == Func::vkCmdDrawIndexedIndirectCountAMD ||
         command == Func::vkCmdDrawMeshTasksIndirectCountNV ||
         command == Func::vkCmdDrawMeshTasksIndirectNV ||
         command == Func::vkCmdDrawMeshTasksIndirectEXT ||
