@@ -814,6 +814,7 @@ InjectConditionalData Pass::InjectFunctionPre(Function& function, const BasicBlo
 
         // replace before creating instruction, otherwise will over-write itself
         function.ReplaceAllUsesWith(target_inst_id, phi_id);
+        module_.ReplaceAccessPathIds(target_inst_id, phi_id);
         merge_block.CreateInstruction(spv::OpPhi,
                                       {phi_type.Id(), phi_id, target_inst_id, valid_block_label, null_id, invalid_block_label});
     }

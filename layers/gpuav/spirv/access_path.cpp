@@ -35,6 +35,27 @@ bool AccessPath::IsValidBda() const { return is_valid && is_bda; }
 
 bool AccessPath::IsValidDescriptor() const { return is_valid && variable && variable->IsDescriptor(); }
 
+// The AccessPath holds copies of IDs (ex. the descriptor index) from when it was first built.
+// When Safe Mode wraps an instruction the result is replaced with an OpPhi and Function::ReplaceAllUsesWith updates the
+// instructions, but not the copies in the cache.
+// From https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13490
+void AccessPath::ReplaceId(uint32_t old_id, uint32_t new_id) {
+    if (descriptor.index_id == old_id) {
+        descriptor.index_id = new_id;
+    }
+    if (descriptor.sampler_index_id == old_id) {
+        descriptor.sampler_index_id = new_id;
+    }
+    if (coop_mat.stride_id == old_id) {
+        coop_mat.stride_id = new_id;
+    }
+    for (uint32_t& index_id : ac_indexes) {
+        if (index_id == old_id) {
+            index_id = new_id;
+        }
+    }
+}
+
 static const Type* FindAccessType(const TypeManager& type_manager, const Function& function, const Instruction& inst) {
     const spv::Op opcode = static_cast<spv::Op>(inst.Opcode());
     const Type* access_type = type_manager.FindTypeById(inst.TypeId());
