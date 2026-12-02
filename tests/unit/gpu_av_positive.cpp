@@ -742,7 +742,7 @@ TEST_F(PositiveGpuAV, MaxDescriptorsClamp) {
 
     vk::GetPhysicalDeviceProperties2(Gpu(), &props2);
 
-    ASSERT_GE(gpuav::glsl::kDebugInputBindlessMaxDescriptors, desc_indexing_props.maxUpdateAfterBindDescriptorsInAllPools);
+    ASSERT_GE(gpuav::shader::kDebugInputBindlessMaxDescriptors, desc_indexing_props.maxUpdateAfterBindDescriptorsInAllPools);
 }
 
 TEST_F(PositiveGpuAV, MaxDescriptorsClamp13) {
@@ -756,7 +756,7 @@ TEST_F(PositiveGpuAV, MaxDescriptorsClamp13) {
 
     vk::GetPhysicalDeviceProperties2(Gpu(), &props2);
 
-    ASSERT_GE(gpuav::glsl::kDebugInputBindlessMaxDescriptors, vk12_props.maxUpdateAfterBindDescriptorsInAllPools);
+    ASSERT_GE(gpuav::shader::kDebugInputBindlessMaxDescriptors, vk12_props.maxUpdateAfterBindDescriptorsInAllPools);
 }
 
 TEST_F(PositiveGpuAV, DrawingWithUnboundUnusedSet) {

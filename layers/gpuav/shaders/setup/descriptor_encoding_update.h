@@ -22,7 +22,7 @@
 #include <cstdint>
 
 namespace gpuav {
-namespace glsl {
+namespace shader {
 using uint = uint32_t;
 #else
 
@@ -49,7 +49,7 @@ struct DescriptorEncodingUpdateShaderPushData {
 };
 
 #ifdef __cplusplus
-}  // namespace glsl
+}  // namespace shader
 }  // namespace gpuav
 #endif
 

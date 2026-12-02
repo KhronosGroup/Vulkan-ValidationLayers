@@ -24,7 +24,7 @@
 #ifdef __cplusplus
 #include <cstdint>
 namespace gpuav {
-namespace glsl {
+namespace shader {
 using uint = unsigned int;
 #endif
 
@@ -208,7 +208,7 @@ const int kAbortMessage_ErrorRecordOffset = 2;
 const int kAbortMessageDwordSize = kAbortMessage_ErrorRecordOffset + kErrorRecordDwordSize;
 
 #ifdef __cplusplus
-}  // namespace glsl
+}  // namespace shader
 #endif
 
 // DebugPrintf
@@ -219,11 +219,11 @@ const int kDebugPrintf_OutputBuffer_Data = 1;
 #ifdef __cplusplus
 
 [[maybe_unused]] static inline uint32_t GetErrorGroup(const uint32_t* error_record) {
-    return error_record[glsl::kHeader_ShaderIdErrorOffset] >> glsl::kErrorGroup_Shift;
+    return error_record[shader::kHeader_ShaderIdErrorOffset] >> shader::kErrorGroup_Shift;
 }
 
 [[maybe_unused]] static inline uint32_t GetSubError(const uint32_t* error_record) {
-    return (error_record[glsl::kHeader_ShaderIdErrorOffset] & glsl::kErrorSubCode_Mask) >> glsl::kErrorSubCode_Shift;
+    return (error_record[shader::kHeader_ShaderIdErrorOffset] & shader::kErrorSubCode_Mask) >> shader::kErrorSubCode_Shift;
 }
 
 }  // namespace gpuav

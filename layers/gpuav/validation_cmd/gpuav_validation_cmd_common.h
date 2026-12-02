@@ -40,7 +40,7 @@ class ValidationCommandsGpuavState {
   private:
     Validator& gpuav_;
 
-    std::array<VkDescriptorSetLayoutBinding, glsl::kBindingDiagCount> validation_cmd_bindings = {};
+    std::array<VkDescriptorSetLayoutBinding, shader::kBindingDiagCount> validation_cmd_bindings = {};
 };
 
 class ValidationCommandsCbState {

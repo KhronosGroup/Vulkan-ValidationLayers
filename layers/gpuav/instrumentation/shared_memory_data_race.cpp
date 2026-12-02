@@ -33,7 +33,7 @@ void RegisterSharedMemoryDataRaceValidation(Validator& gpuav, CommandBufferSubSt
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
                 [](Validator& gpuav, const Location& loc, const uint32_t* error_record,
                    const InstrumentedShader* instrumented_shader, InstrumentationError& out_error) {
-                    using namespace glsl;
+                    using namespace shader;
                     bool error_found = false;
                     if (GetErrorGroup(error_record) != kErrorGroup_SharedMemoryDataRace) {
                         return error_found;
@@ -46,9 +46,9 @@ void RegisterSharedMemoryDataRaceValidation(Validator& gpuav, CommandBufferSubSt
                     // See shared_memory_data_race.comp for the bit layout.
                     const uint32_t raced_against = error_record[kInst_LogError_ParameterOffset_1];
                     // matches constants from shared_memory_data_race.comp
-                    constexpr uint32_t inst_offset_shift = glsl::kSharedMemoryDataRace_InstOffsetShift;
-                    constexpr uint32_t thread_id_bits = glsl::kSharedMemoryDataRace_ThreadIdMask;
-                    constexpr uint32_t inst_offset_bits = glsl::kSharedMemoryDataRace_InstOffsetBits;
+                    constexpr uint32_t inst_offset_shift = shader::kSharedMemoryDataRace_InstOffsetShift;
+                    constexpr uint32_t thread_id_bits = shader::kSharedMemoryDataRace_ThreadIdMask;
+                    constexpr uint32_t inst_offset_bits = shader::kSharedMemoryDataRace_InstOffsetBits;
 
                     const uint32_t collide_id = raced_against & thread_id_bits;
                     const uint32_t collide_inst_offset = (raced_against >> inst_offset_shift) & inst_offset_bits;

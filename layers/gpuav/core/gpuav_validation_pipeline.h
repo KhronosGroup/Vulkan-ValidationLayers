@@ -99,7 +99,7 @@ bool BindComputePipeline(Validator* gpuav, const vvl::CommandBuffer& cb_state, V
 // When creating such compute pipelines, typically only the compute shader changes, the setup boilerplate is the same. This helper
 // only asks for a description of the compute shader, and handles the boilerplate.
 // The compute shader description is stored represented by the ShaderResources template argument.
-// ComputePipeline<> handles a single descriptor set, its binding number is glsl::kValPipeDescSet.
+// ComputePipeline<> handles a single descriptor set, its binding number is shader::kValPipeDescSet.
 // For example usage, valpipe::ComputePipeline<SetupDrawCountDispatchIndirectShader> is a good blueprint
 template <typename ShaderResources>
 class ComputePipeline {

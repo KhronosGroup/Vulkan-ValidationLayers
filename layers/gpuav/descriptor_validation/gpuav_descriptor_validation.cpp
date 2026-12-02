@@ -40,7 +40,7 @@ void UpdateBoundDescriptors(Validator& gpuav, CommandBufferSubState& cb_state, V
     const size_t number_of_sets = last_bound.ds_slots.size();
     if (number_of_sets == 0) {
         return;  // empty bind
-    } else if (number_of_sets > glsl::kDebugInputBindlessMaxDescSets) {
+    } else if (number_of_sets > shader::kDebugInputBindlessMaxDescSets) {
         gpuav.InternalError(cb_state.VkHandle(), loc, "Binding more than kDebugInputBindlessMaxDescSets limit");
         return;
     }

@@ -97,13 +97,14 @@ struct FirstInstanceValidationShader {
     static size_t GetSpirvSize() { return validation_cmd_first_instance_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return validation_cmd_first_instance_comp; }
 
-    glsl::FirstInstancePushData push_constants{};
-    valpipe::BoundStorageBuffer draw_buffer_binding = {glsl::kPreDrawBinding_IndirectBuffer};
-    valpipe::BoundStorageBuffer count_buffer_binding = {glsl::kPreDrawBinding_CountBuffer};
+    shader::FirstInstancePushData push_constants{};
+    valpipe::BoundStorageBuffer draw_buffer_binding = {shader::kPreDrawBinding_IndirectBuffer};
+    valpipe::BoundStorageBuffer count_buffer_binding = {shader::kPreDrawBinding_CountBuffer};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
-        return {{glsl::kPreDrawBinding_IndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
-                {glsl::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+        return {
+            {shader::kPreDrawBinding_IndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+            {shader::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     }
 
     std::vector<VkWriteDescriptorSet> GetDescriptorWrites() const {
@@ -181,7 +182,7 @@ void FirstInstance(Validator& gpuav, CommandBufferSubState& cb_state, const Loca
             shader_resources.draw_buffer_binding.info = {api_buffer, 0, VK_WHOLE_SIZE};
             shader_resources.push_constants.api_offset_dwords = (uint32_t)api_offset / sizeof(uint32_t);
             if (api_count_buffer) {
-                shader_resources.push_constants.flags |= glsl::kFirstInstanceFlags_DrawCountFromBuffer;
+                shader_resources.push_constants.flags |= shader::kFirstInstanceFlags_DrawCountFromBuffer;
                 shader_resources.count_buffer_binding.info = {api_count_buffer, 0, api_count_buffer_offset + sizeof(uint32_t)};
                 shader_resources.push_constants.api_count_buffer_offset_dwords =
                     uint32_t(api_count_buffer_offset / sizeof(uint32_t));
@@ -231,7 +232,7 @@ void FirstInstance(Validator& gpuav, CommandBufferSubState& cb_state, const Loca
     // ---
     ErrorLoggerFunc error_logger = [&gpuav, vuid, api_struct_name](const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         if (GetErrorGroup(context.error_record) != kErrorGroup_GpuPreDraw) {
             return skip;
@@ -329,11 +330,11 @@ struct CountBufferValidationShader {
     static size_t GetSpirvSize() { return validation_cmd_count_buffer_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return validation_cmd_count_buffer_comp; }
 
-    glsl::CountBufferPushData push_constants{};
-    valpipe::BoundStorageBuffer count_buffer_binding = {glsl::kPreDrawBinding_CountBuffer};
+    shader::CountBufferPushData push_constants{};
+    valpipe::BoundStorageBuffer count_buffer_binding = {shader::kPreDrawBinding_CountBuffer};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
-        return {{glsl::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+        return {{shader::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     }
 
     std::vector<VkWriteDescriptorSet> GetDescriptorWrites() const {
@@ -423,7 +424,7 @@ void CountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, const Locati
                                     api_struct_size_byte, api_stride, api_struct_name,
                                     vuid](const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         const uint32_t error_sub_code = GetSubError(context.error_record);
         switch (error_sub_code) {
@@ -467,13 +468,14 @@ struct MeshValidationShader {
     static size_t GetSpirvSize() { return validation_cmd_draw_mesh_indirect_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return validation_cmd_draw_mesh_indirect_comp; }
 
-    glsl::DrawMeshPushData push_constants{};
-    valpipe::BoundStorageBuffer draw_buffer_binding = {glsl::kPreDrawBinding_IndirectBuffer};
-    valpipe::BoundStorageBuffer count_buffer_binding = {glsl::kPreDrawBinding_CountBuffer};
+    shader::DrawMeshPushData push_constants{};
+    valpipe::BoundStorageBuffer draw_buffer_binding = {shader::kPreDrawBinding_IndirectBuffer};
+    valpipe::BoundStorageBuffer count_buffer_binding = {shader::kPreDrawBinding_CountBuffer};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
-        return {{glsl::kPreDrawBinding_IndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
-                {glsl::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+        return {
+            {shader::kPreDrawBinding_IndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+            {shader::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     }
 
     std::vector<VkWriteDescriptorSet> GetDescriptorWrites() const {
@@ -559,7 +561,7 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
             shader_resources.draw_buffer_binding.info = {api_buffer, 0, VK_WHOLE_SIZE};
             shader_resources.push_constants.api_offset_dwords = uint32_t(api_offset / sizeof(uint32_t));
             if (api_count_buffer != VK_NULL_HANDLE) {
-                shader_resources.push_constants.flags |= glsl::kDrawMeshFlags_DrawCountFromBuffer;
+                shader_resources.push_constants.flags |= shader::kDrawMeshFlags_DrawCountFromBuffer;
                 shader_resources.count_buffer_binding.info = {api_count_buffer, 0, api_count_buffer_offset + sizeof(uint32_t)};
                 shader_resources.push_constants.api_count_buffer_offset_dwords =
                     uint32_t(api_count_buffer_offset / sizeof(uint32_t));
@@ -600,7 +602,7 @@ void DrawMeshIndirect(Validator& gpuav, CommandBufferSubState& cb_state, const L
     // ---
     ErrorLoggerFunc error_logger = [&gpuav, is_task_shader](const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         const uint32_t draw_i = context.error_record[kValCmd_ErrorPayloadDword_1];
         const char* group_count_name = is_task_shader ? "maxTaskWorkGroupCount" : "maxMeshWorkGroupCount";
@@ -679,13 +681,14 @@ struct DrawIndexedIndirectIndexBufferShader {
     static size_t GetSpirvSize() { return validation_cmd_draw_indexed_indirect_index_buffer_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return validation_cmd_draw_indexed_indirect_index_buffer_comp; }
 
-    glsl::DrawIndexedIndirectIndexBufferPushData push_constants{};
-    valpipe::BoundStorageBuffer draw_buffer_binding = {glsl::kPreDrawBinding_IndirectBuffer};
-    valpipe::BoundStorageBuffer count_buffer_binding = {glsl::kPreDrawBinding_CountBuffer};
+    shader::DrawIndexedIndirectIndexBufferPushData push_constants{};
+    valpipe::BoundStorageBuffer draw_buffer_binding = {shader::kPreDrawBinding_IndirectBuffer};
+    valpipe::BoundStorageBuffer count_buffer_binding = {shader::kPreDrawBinding_CountBuffer};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
-        return {{glsl::kPreDrawBinding_IndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
-                {glsl::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+        return {
+            {shader::kPreDrawBinding_IndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+            {shader::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     }
 
     std::vector<VkWriteDescriptorSet> GetDescriptorWrites() const {
@@ -713,14 +716,14 @@ struct SetupDrawCountDispatchIndirectShader {
     static size_t GetSpirvSize() { return validation_cmd_setup_draw_indexed_indirect_index_buffer_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return validation_cmd_setup_draw_indexed_indirect_index_buffer_comp; }
 
-    glsl::DrawIndexedIndirectIndexBufferPushData push_constants{};
-    valpipe::BoundStorageBuffer count_buffer_binding = {glsl::kPreDrawBinding_CountBuffer};
-    valpipe::BoundStorageBuffer dispatch_indirect_buffer_binding = {glsl::kPreDrawBinding_DispatchIndirectBuffer};
+    shader::DrawIndexedIndirectIndexBufferPushData push_constants{};
+    valpipe::BoundStorageBuffer count_buffer_binding = {shader::kPreDrawBinding_CountBuffer};
+    valpipe::BoundStorageBuffer dispatch_indirect_buffer_binding = {shader::kPreDrawBinding_DispatchIndirectBuffer};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
         std::vector<VkDescriptorSetLayoutBinding> bindings = {
-            {glsl::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
-            {glsl::kPreDrawBinding_DispatchIndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT,
+            {shader::kPreDrawBinding_CountBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+            {shader::kPreDrawBinding_DispatchIndirectBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT,
              nullptr},
         };
 
@@ -816,9 +819,9 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
         vko::BufferRange validation_dispatch_params_buffer_range =
             cb_state.gpu_resources_manager.GetDeviceLocalIndirectBufferRange(3 * sizeof(uint32_t));
 
-        glsl::DrawIndexedIndirectIndexBufferPushData push_constants{};
+        shader::DrawIndexedIndirectIndexBufferPushData push_constants{};
         if (api_count_buffer != VK_NULL_HANDLE) {
-            push_constants.flags |= glsl::kIndexedIndirectDrawFlags_DrawCountFromBuffer;
+            push_constants.flags |= shader::kIndexedIndirectDrawFlags_DrawCountFromBuffer;
             push_constants.api_count_buffer_offset_dwords = uint32_t(api_count_buffer_offset / sizeof(uint32_t));
         }
         push_constants.api_stride_dwords = api_stride / sizeof(uint32_t);
@@ -906,7 +909,7 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
                                     index_buffer_binding = cb_state.base.index_buffer_binding](
                                        const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         const uint32_t error_sub_code = GetSubError(context.error_record);
         switch (error_sub_code) {

@@ -22,7 +22,7 @@
 
 #ifdef __cplusplus
 namespace gpuav {
-namespace glsl {
+namespace shader {
 using uint = unsigned int;
 
 // Upper bound for maxUpdateAfterBindDescriptorsInAllPools. This value needs to
@@ -170,7 +170,7 @@ const int kDebugInputBuffAddrLengthOffset = 0;
 // We make some assumptions from profiling that we can maintain these limits and squeeze all this information in a single dword
 // these values are asserted for and can be adjusted if we edge cases that matter
 //
-// glsl::indices_count is set at 1u << 13 (8192) used to set the action cmd index
+// shader::indices_count is set at 1u << 13 (8192) used to set the action cmd index
 //
 // // We use a single bit mark if this descriptor was accessed or not
 const uint kPostProcessMetaMaskAccessed = 1u << 31;
@@ -189,7 +189,7 @@ const uint kSharedMemoryDataRace_InstOffsetBits = 0x1FFFFu;
 const uint kSharedMemoryDataRace_InstOffsetMax = kSharedMemoryDataRace_InstOffsetBits - 1;  // 0x1FFFF reserved
 
 #ifdef __cplusplus
-}  // namespace glsl
+}  // namespace shader
 }  // namespace gpuav
 #endif
 #endif

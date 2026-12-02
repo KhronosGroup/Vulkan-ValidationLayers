@@ -150,7 +150,7 @@ bool DescriptorIndexingOOBPass::RequiresInstrumentation(const Function& function
         return false;
     }
 
-    if (meta.access_path->variable->interface_.set >= glsl::kDebugInputBindlessMaxDescSets) {
+    if (meta.access_path->variable->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return false;
     }
@@ -172,7 +172,7 @@ bool DescriptorIndexingOOBPass::RequiresInstrumentation(const Function& function
     }
 
     if (descriptor_path.sampler_variable &&
-        descriptor_path.sampler_variable->interface_.set >= glsl::kDebugInputBindlessMaxDescSets) {
+        descriptor_path.sampler_variable->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Sampler Tried to use a descriptor slot over the current max limit");
         return false;
     }

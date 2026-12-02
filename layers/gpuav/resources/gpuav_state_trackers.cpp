@@ -75,22 +75,23 @@ void CommandBufferSubState::AllocateResources(const Location& loc) {
 
     // Error output buffer
     {
-        error_output_buffer_range_ = gpu_resources_manager.GetHostCoherentBufferRange(glsl::kErrorBufferByteSize);
+        error_output_buffer_range_ = gpu_resources_manager.GetHostCoherentBufferRange(shader::kErrorBufferByteSize);
         if (error_output_buffer_range_.buffer == VK_NULL_HANDLE) {
             return;
         }
 
         memset(error_output_buffer_range_.offset_mapped_ptr, 0, (size_t)error_output_buffer_range_.size);
 
-        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[glsl::error_buffer_u32_size_member_offset] =
+        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_u32_size_member_offset] =
             uint32_t(error_output_buffer_range_.size / sizeof(uint32_t));
 
         cmd_buffer_id_ = gpuav_.next_cmd_buffer_id_++;
-        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[glsl::error_buffer_cmd_buffer_id_member_offset] = cmd_buffer_id_;
+        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_cmd_buffer_id_member_offset] =
+            cmd_buffer_id_;
 
         if (gpuav_.gpuav_settings.shader_instrumentation.descriptor_checks) {
-            ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[glsl::error_buffer_flags_member_offset] =
-                glsl::inst_buffer_oob_enabled;
+            ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_flags_member_offset] =
+                shader::inst_buffer_oob_enabled;
         }
     }
 
@@ -426,9 +427,9 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
         // The number of words actually written by the shaders is determined by the size of the buffer
         // we provide via the descriptor. So, we process only the number of words that can fit in the
         // buffer.
-        uint32_t total_words = error_output_buffer_ptr[glsl::error_buffer_used_size_member_offset];
-        const uint32_t* error_records_start = &error_output_buffer_ptr[glsl::error_buffer_data_member_offset];
-        const uint32_t* error_records_end = error_output_buffer_ptr + glsl::kErrorBufferDataLength;
+        uint32_t total_words = error_output_buffer_ptr[shader::error_buffer_used_size_member_offset];
+        const uint32_t* error_records_start = &error_output_buffer_ptr[shader::error_buffer_data_member_offset];
+        const uint32_t* error_records_end = error_output_buffer_ptr + shader::kErrorBufferDataLength;
 
         // With shader abort, the error records are read from the abort messages instead of the error buffer
         std::vector<uint32_t> abort_error_records;
@@ -457,12 +458,12 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
         // A zero here means that the shader instrumentation didn't write anything.
         if (total_words != 0) {
             const uint32_t* error_record_ptr = error_records_start;
-            uint32_t record_size = error_record_ptr[glsl::kHeader_ErrorRecordSizeOffset];
-            assert(record_size == glsl::kErrorRecordDwordSize || is_device_lost);
+            uint32_t record_size = error_record_ptr[shader::kHeader_ErrorRecordSizeOffset];
+            assert(record_size == shader::kErrorRecordDwordSize || is_device_lost);
 
             while (record_size > 0 && (error_record_ptr + record_size) <= error_records_end) {
                 const uint32_t error_logger_i =
-                    error_record_ptr[glsl::kHeader_ActionIdErrorLoggerIdOffset] & glsl::kErrorLoggerId_Mask;
+                    error_record_ptr[shader::kHeader_ActionIdErrorLoggerIdOffset] & shader::kErrorLoggerId_Mask;
 
                 if (error_logger_i >= gpuav_.gpuav_settings.indices_buffer_count) {
                     assert(is_device_lost);
@@ -494,18 +495,18 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
 
                 // Next record
                 error_record_ptr += record_size;
-                record_size = error_record_ptr[glsl::kHeader_ErrorRecordSizeOffset];
+                record_size = error_record_ptr[shader::kHeader_ErrorRecordSizeOffset];
             }
 
-            VVL_TracyPlot("GPU-AV errors count", int64_t(total_words / glsl::kErrorRecordDwordSize));
+            VVL_TracyPlot("GPU-AV errors count", int64_t(total_words / shader::kErrorRecordDwordSize));
 
             // Clear the written size and any error messages. Note that this preserves the first word, which contains flags.
-            assert(glsl::kErrorBufferByteSize > glsl::error_buffer_data_member_offset);
-            error_output_buffer_ptr[glsl::error_buffer_used_size_member_offset] = 0;
-            memset(&error_output_buffer_ptr[glsl::error_buffer_data_member_offset], 0,
-                   size_t(error_output_buffer_range_.size) - (glsl::error_buffer_data_member_offset * sizeof(uint32_t)));
+            assert(shader::kErrorBufferByteSize > shader::error_buffer_data_member_offset);
+            error_output_buffer_ptr[shader::error_buffer_used_size_member_offset] = 0;
+            memset(&error_output_buffer_ptr[shader::error_buffer_data_member_offset], 0,
+                   size_t(error_output_buffer_range_.size) - (shader::error_buffer_data_member_offset * sizeof(uint32_t)));
         }
-        error_output_buffer_ptr[glsl::error_buffer_used_size_member_offset] = 0;
+        error_output_buffer_ptr[shader::error_buffer_used_size_member_offset] = 0;
     }
 
     cmd_errors_counts_buffer_.Clear();

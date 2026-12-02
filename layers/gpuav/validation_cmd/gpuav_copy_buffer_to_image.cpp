@@ -36,13 +36,13 @@ struct CopyBufferToImageValidationShader {
 
     struct EmptyPushData {
     } push_constants;
-    valpipe::BoundStorageBuffer src_buffer_binding = {glsl::kPreCopyBufferToImageBinding_SrcBuffer};
-    valpipe::BoundStorageBuffer copy_src_regions_buffer_binding = {glsl::kPreCopyBufferToImageBinding_CopySrcRegions};
+    valpipe::BoundStorageBuffer src_buffer_binding = {shader::kPreCopyBufferToImageBinding_SrcBuffer};
+    valpipe::BoundStorageBuffer copy_src_regions_buffer_binding = {shader::kPreCopyBufferToImageBinding_CopySrcRegions};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
-        return {{glsl::kPreCopyBufferToImageBinding_SrcBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT,
+        return {{shader::kPreCopyBufferToImageBinding_SrcBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT,
                  nullptr},
-                {glsl::kPreCopyBufferToImageBinding_CopySrcRegions, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
+                {shader::kPreCopyBufferToImageBinding_CopySrcRegions, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
                  VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     }
 
@@ -221,7 +221,7 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
     CommandBufferSubState::ErrorLoggerFunc error_logger = [&gpuav, src_buffer = copy_buffer_to_img_info->srcBuffer](
                                                               const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         if (GetErrorGroup(context.error_record) != kErrorGroup_GpuCopyBufferToImage) {
             return skip;

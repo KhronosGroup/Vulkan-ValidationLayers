@@ -65,7 +65,7 @@ std::vector<uint32_t> TraceRayPass::GetTlasValidationFunctionCallInstructions(co
     }
 
     const DescriptorInterface& interface = access_path->variable->interface_;
-    if (interface.set >= glsl::kDebugInputBindlessMaxDescSets) {
+    if (interface.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return {};
     }
@@ -258,15 +258,15 @@ bool TraceRayPass::Instrument() {
                 };
                 switch (opcode) {
                     case spv::OpRayQueryInitializeKHR: {
-                        add_func_call(GetTlasValidationFunctionCallInstructions(function, glsl::kErrorSubCode_RayQuery_TlasNotBuilt,
-                                                                                current_block, &inst_it));
+                        add_func_call(GetTlasValidationFunctionCallInstructions(
+                            function, shader::kErrorSubCode_RayQuery_TlasNotBuilt, current_block, &inst_it));
                         add_func_call(GetRayQueryInitializeValidationFunctionCallInstructions(&inst_it));
                         break;
                     }
                     case spv::OpTraceRayKHR: {
                         add_func_call(GetTraceRayValidationFunctionCallInstructions(&inst_it));
-                        add_func_call(GetTlasValidationFunctionCallInstructions(function, glsl::kErrorSubCode_TraceRay_TlasNotBuilt,
-                                                                                current_block, &inst_it));
+                        add_func_call(GetTlasValidationFunctionCallInstructions(
+                            function, shader::kErrorSubCode_TraceRay_TlasNotBuilt, current_block, &inst_it));
                         break;
                     }
                     case spv::OpHitObjectSetShaderBindingTableRecordIndexEXT: {

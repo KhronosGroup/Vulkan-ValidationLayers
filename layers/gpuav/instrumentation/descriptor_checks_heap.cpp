@@ -76,9 +76,10 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
 
             if (update_sampler) {
                 dc_cb_state.last_bound_heap_info_sampler =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(glsl::BoundHeapInfo));
+                    cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundHeapInfo));
                 dc_cb_state.last_bound_heap_info_sampler.Clear();
-                auto desc_heap_info = static_cast<glsl::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_sampler.offset_mapped_ptr);
+                auto desc_heap_info =
+                    static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_sampler.offset_mapped_ptr);
 
                 desc_heap_info->heap_size = (uint32_t)cb_heap.sampler_range.size();
                 desc_heap_info->reserved_begin_offset = (uint32_t)(cb_heap.sampler_reserved.begin - cb_heap.sampler_range.begin);
@@ -87,10 +88,10 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
             }
             if (update_resource) {
                 dc_cb_state.last_bound_heap_info_resource =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(glsl::BoundHeapInfo));
+                    cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundHeapInfo));
                 dc_cb_state.last_bound_heap_info_resource.Clear();
                 auto desc_heap_info =
-                    static_cast<glsl::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_resource.offset_mapped_ptr);
+                    static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_resource.offset_mapped_ptr);
 
                 desc_heap_info->heap_size = (uint32_t)cb_heap.resource_range.size();
                 desc_heap_info->reserved_begin_offset = (uint32_t)(cb_heap.resource_reserved.begin - cb_heap.resource_range.begin);
@@ -132,7 +133,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
             [&cb, heap_binding_index, push_data_index](Validator& gpuav, const Location& loc, const uint32_t* error_record,
                                                        const InstrumentedShader* instrumented_shader,
                                                        InstrumentationError& out_error) {
-                using namespace glsl;
+                using namespace shader;
 
                 bool error_found = false;
                 if (GetErrorGroup(error_record) != kErrorGroup_InstDescriptorHeap) {
@@ -160,7 +161,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                     (desc_encoding & kInst_DescriptorHeap_MappingIndexMask) >> kInst_DescriptorHeap_MappingIndexShift;
                 const uint32_t alignment_value = 1u << (desc_encoding & kInst_DescriptorHeap_AlignmentShiftMask);
 
-                const bool is_untyped = mapping_index_decoded == glsl::kInst_DescriptorHeap_MappingIndexUntyped;
+                const bool is_untyped = mapping_index_decoded == shader::kInst_DescriptorHeap_MappingIndexUntyped;
                 const bool is_buffer = static_cast<uint8_t>(desc_type) & vvlDescriptorBufferMask;
                 const bool is_image = static_cast<uint8_t>(desc_type) & vvlDescriptorImageMask;
                 const bool is_combined_sampler = desc_type == vvlDescriptorType::CombinedSampler;
@@ -626,7 +627,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         out_update.offset = output_range.offset;
         out_update.range = output_range.size;
         out_update.address = output_range.offset_address;
-        out_update.binding = glsl::kBindingInstDescriptorHeap;
+        out_update.binding = shader::kBindingInstDescriptorHeap;
     });
 
     if (!gpuav.global_settings.descriptor_hashing) {

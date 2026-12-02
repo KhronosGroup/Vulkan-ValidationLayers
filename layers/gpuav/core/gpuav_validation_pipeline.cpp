@@ -152,7 +152,7 @@ void CreateDescHeapComputePipelineHelper(Validator& gpuav, const Location& loc,
     };
 
     for (const VkDescriptorSetLayoutBinding& binding : specific_bindings) {
-        add_mapping(binding, glsl::kValPipeDescSet);
+        add_mapping(binding, shader::kValPipeDescSet);
     }
 
     if (add_error_logging_descriptors) {
@@ -160,7 +160,7 @@ void CreateDescHeapComputePipelineHelper(Validator& gpuav, const Location& loc,
             gpuav.shared_resources_cache.GetOrCreate<valcmd::ValidationCommandsGpuavState>(gpuav, loc);
 
         for (const VkDescriptorSetLayoutBinding& binding : val_cmd_gpuav_state.GetBindings()) {
-            add_mapping(binding, glsl::kDiagCommonDescriptorSet);
+            add_mapping(binding, shader::kDiagCommonDescriptorSet);
         }
     }
 
@@ -253,7 +253,7 @@ void BindDescSetShaderResourcesHelper(Validator& gpuav, CommandBufferSubState& c
             cb_state.shared_resources_cache.GetOrCreate<valcmd::ValidationCommandsCbState>(
                 gpuav, cb_state, val_cmd_gpuav_state.desc_set_mode.error_logging_desc_set_layout_, Location(vvl::Func::Empty));
         DispatchCmdBindDescriptorSets(cb_state.VkHandle(), VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout,
-                                      glsl::kDiagCommonDescriptorSet, 1, &val_cmd_cb_state.error_logging_desc_set_,
+                                      shader::kDiagCommonDescriptorSet, 1, &val_cmd_cb_state.error_logging_desc_set_,
                                       static_cast<uint32_t>(dynamic_offsets.size()), dynamic_offsets.data());
     }
 
@@ -261,7 +261,7 @@ void BindDescSetShaderResourcesHelper(Validator& gpuav, CommandBufferSubState& c
         // Specific resources
         DispatchUpdateDescriptorSets(gpuav.device, uint32_t(descriptor_writes.size()), descriptor_writes.data(), 0, nullptr);
 
-        DispatchCmdBindDescriptorSets(cb_state.VkHandle(), VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout, glsl::kValPipeDescSet,
+        DispatchCmdBindDescriptorSets(cb_state.VkHandle(), VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout, shader::kValPipeDescSet,
                                       1, &desc_set, 0, nullptr);
     }
 }
@@ -293,8 +293,8 @@ void BindDescHeapShaderResourcesHelper(Validator& gpuav, CommandBufferSubState& 
         assert(error_logging->cmd_i < gpuav.gpuav_settings.indices_buffer_count);
         assert(error_logging->error_logger_i < gpuav.gpuav_settings.indices_buffer_count);
 
-        static_assert(glsl::kBindingDiagCount == 4);
-        pd_size += glsl::kBindingDiagCount * sizeof(VkDeviceAddress);
+        static_assert(shader::kBindingDiagCount == 4);
+        pd_size += shader::kBindingDiagCount * sizeof(VkDeviceAddress);
         pd_size = Align<size_t>(pd_size, 8);
     }
 
@@ -320,15 +320,15 @@ void BindDescHeapShaderResourcesHelper(Validator& gpuav, CommandBufferSubState& 
     }
 
     if (error_logging.has_value()) {
-        static_assert(glsl::kBindingDiagCount == 4);
-        push_data_ptr[glsl::kBindingDiagErrorBuffer] = cb_state.error_output_buffer_range_.offset_address;
-        push_data_ptr[glsl::kBindingDiagActionIndex] =
+        static_assert(shader::kBindingDiagCount == 4);
+        push_data_ptr[shader::kBindingDiagErrorBuffer] = cb_state.error_output_buffer_range_.offset_address;
+        push_data_ptr[shader::kBindingDiagActionIndex] =
             gpuav.global_indices_buffer_.Address() + error_logging->cmd_i * gpuav.indices_buffer_alignment_;
-        push_data_ptr[glsl::kBindingDiagCmdResourceIndex] =
+        push_data_ptr[shader::kBindingDiagCmdResourceIndex] =
             gpuav.global_indices_buffer_.Address() + error_logging->error_logger_i * gpuav.indices_buffer_alignment_;
-        push_data_ptr[glsl::kBindingDiagCmdErrorsCount] = cb_state.GetCmdErrorsCountsBuffer().Address();
+        push_data_ptr[shader::kBindingDiagCmdErrorsCount] = cb_state.GetCmdErrorsCountsBuffer().Address();
 
-        push_data_ptr += glsl::kBindingDiagCount;
+        push_data_ptr += shader::kBindingDiagCount;
     }
 
     VkPushDataInfoEXT pdi = vku::InitStructHelper();

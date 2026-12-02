@@ -21,7 +21,7 @@
 
 #ifdef __cplusplus
 namespace gpuav {
-namespace glsl {
+namespace shader {
 #endif
 
 // Error Groups
@@ -247,7 +247,7 @@ const int kErrorSubCode_PreBuildAccelerationStructures_AabbBufferActiveStatusUpd
 const int kErrorSubCode_PreBuildAccelerationStructures_BlasNotBuilt = 15;
 
 #ifdef __cplusplus
-}  // namespace glsl
+}  // namespace shader
 }  // namespace gpuav
 #endif
 #endif

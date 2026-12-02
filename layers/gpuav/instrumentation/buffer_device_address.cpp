@@ -41,7 +41,7 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
         CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
             [](Validator& gpuav, const Location&, const uint32_t* error_record, const InstrumentedShader* instrumented_shader,
                InstrumentationError& out_error) {
-                using namespace glsl;
+                using namespace shader;
                 bool error_found = false;
                 if (GetErrorGroup(error_record) != kErrorGroup_InstBufferDeviceAddress) {
                     return error_found;
@@ -129,7 +129,7 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
             out_update.offset = buffer_range.offset;
             out_update.range = buffer_range.size;
             out_update.address = buffer_range.offset_address;
-            out_update.binding = glsl::kBindingInstBufferDeviceAddress;
+            out_update.binding = shader::kBindingInstBufferDeviceAddress;
         });
 
     cb.on_pre_cb_submission_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,

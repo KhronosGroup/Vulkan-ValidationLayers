@@ -116,14 +116,14 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBBuffer) {
         buffer_ptr[0] = 25;
 
         SCOPED_TRACE("Out of Bounds");
-        m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+        m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::shader::kMaxErrorsPerCmd);
         m_default_queue->SubmitAndWait(m_command_buffer);
         m_errorMonitor->VerifyFound();
 
         buffer_ptr[0] = 5;
 
         SCOPED_TRACE("uninitialized");
-        m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+        m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
         m_default_queue->SubmitAndWait(m_command_buffer);
         m_errorMonitor->VerifyFound();
     }
@@ -225,14 +225,14 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBBufferEmptyUnusedDescSet) {
         buffer_ptr[0] = 25;
 
         SCOPED_TRACE("Out of Bounds");
-        m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-None-10068", "set = 1, binding = 1", gpuav::glsl::kMaxErrorsPerCmd);
+        m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-None-10068", "set = 1, binding = 1", gpuav::shader::kMaxErrorsPerCmd);
         m_default_queue->SubmitAndWait(m_command_buffer);
         m_errorMonitor->VerifyFound();
 
         buffer_ptr[0] = 5;
 
         SCOPED_TRACE("uninitialized");
-        m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-None-08114", "set = 1, binding = 1", gpuav::glsl::kMaxErrorsPerCmd);
+        m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-None-08114", "set = 1, binding = 1", gpuav::shader::kMaxErrorsPerCmd);
         m_default_queue->SubmitAndWait(m_command_buffer);
         m_errorMonitor->VerifyFound();
     }
@@ -571,7 +571,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBFragment) {
     uint32_t* buffer_ptr = (uint32_t*)buffer0.Memory().Map();
     buffer_ptr[0] = 25;
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -697,7 +697,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBRuntime) {
     buffer_ptr[0] = 25;
 
     SCOPED_TRACE("Out of Bounds");
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -705,7 +705,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBRuntime) {
     buffer_ptr[0] = 5;
 
     SCOPED_TRACE("Uninitialized");
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -787,7 +787,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBVariableDescriptorCountAllocate)
     m_errorMonitor->SetDesiredError(
         "Descriptor index 2 is uninitialized. VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT was used and the original "
         "descriptorCount (4) could have been reduced during AllocateDescriptorSets",
-        gpuav::glsl::kMaxErrorsPerCmd);
+        gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -863,7 +863,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBVariableDescriptorCountAllocateU
     uint32_t* buffer_ptr = (uint32_t*)buffer.Memory().Map();
     buffer_ptr[0] = 1;
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1291,7 +1291,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayEarlyDelete) {
 
     // UNASSIGNED-Descriptor destroyed
     m_errorMonitor->SetDesiredError("(set = 0, binding = 1) Descriptor index 1 references a resource that was destroyed.",
-                                    gpuav::glsl::kMaxErrorsPerCmd);
+                                    gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -1411,7 +1411,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayEarlySamplerDelete) {
 
     // UNASSIGNED-Descriptor destroyed
     m_errorMonitor->SetDesiredError("(set = 0, binding = 1) Descriptor index 1 references a resource that was destroyed.",
-                                    gpuav::glsl::kMaxErrorsPerCmd);
+                                    gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -1528,7 +1528,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, UpdateAfterBind) {
 
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -2193,7 +2193,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, MultipleOOBInMultipleCmdBuffers) {
     }
 
     m_errorMonitor->SetDesiredError("vkCmdDraw(): (set = 0, binding = 1) Index of 25 used to index descriptor array of length 6",
-                                    gpuav::glsl::kMaxErrorsPerCmd);
+                                    gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->Submit(cb_1);
 
     m_errorMonitor->SetDesiredError(
@@ -2375,7 +2375,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, MultipleOOBTypesInOneCmdBuffer) {
     }
 
     m_errorMonitor->SetDesiredError("vkCmdDraw(): (set = 0, binding = 1) Index of 25 used to index descriptor array of length 6",
-                                    gpuav::glsl::kMaxErrorsPerCmd);
+                                    gpuav::shader::kMaxErrorsPerCmd);
 
     m_errorMonitor->SetDesiredFailureMsg(
         kErrorBit, "vkCmdDispatch(): (set = 0, binding = 1) Index of 24 used to index descriptor array of length 6");
@@ -3316,7 +3316,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, TexelFetch) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -3438,7 +3438,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, SamplersNonBindless) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -3493,7 +3493,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, SamplersPartiallyBound) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -3563,7 +3563,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, SamplersMixedBindless) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-10068", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -3631,7 +3631,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, SamplersMixedBindless2) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -4546,7 +4546,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, DualShaderLibrary) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08114", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -4819,7 +4819,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, CooperativeMatrixUpdateAfterBind) {
     descriptor_set.WriteDescriptorBufferInfo(0, buffer, 0, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2);
     descriptor_set.UpdateDescriptorSets();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-08114", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-08114", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -4892,7 +4892,7 @@ TEST_F(NegativeGpuAVDescriptorIndexing, CooperativeMatrixRuntimeArray) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-10068", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-10068", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }

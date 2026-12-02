@@ -54,12 +54,12 @@ uint32_t BufferDeviceAddressPass::CreateFunctionCall(BasicBlock& block, Instruct
 
     uint32_t access_type_value = 0;
     if (opcode == spv::OpStore) {
-        access_type_value |= 1 << glsl::kInst_BuffAddrAccess_PayloadShiftIsWrite;
+        access_type_value |= 1 << shader::kInst_BuffAddrAccess_PayloadShiftIsWrite;
     } else if (AtomicOperation(opcode)) {
-        access_type_value |= 1 << glsl::kInst_BuffAddrAccess_PayloadShiftIsAtomic;
+        access_type_value |= 1 << shader::kInst_BuffAddrAccess_PayloadShiftIsAtomic;
     }
     if (meta.type_is_struct) {
-        access_type_value |= 1 << glsl::kInst_BuffAddrAccess_PayloadShiftIsStruct;
+        access_type_value |= 1 << shader::kInst_BuffAddrAccess_PayloadShiftIsStruct;
     }
     const Constant& access_type = type_manager_.GetConstantUInt32(access_type_value);
     const uint32_t bool_type = type_manager_.GetTypeBool().Id();
@@ -272,7 +272,7 @@ void BufferDeviceAddressPass::FindMergedRanges(const Function& function, const B
             continue;  // dynamic index
         }
         // A negative OpPtrAccessChain Element wraps around, and the range size has to fit in the error payload
-        if (uint64_t(offsets.begin) + meta.access_size > glsl::kInst_BuffAddrAccess_PayloadMaskAccessInfo) {
+        if (uint64_t(offsets.begin) + meta.access_size > shader::kInst_BuffAddrAccess_PayloadMaskAccessInfo) {
             continue;
         }
         const uint32_t inst_position = meta.target_instruction->GetPositionOffset();

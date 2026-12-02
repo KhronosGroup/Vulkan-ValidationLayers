@@ -24,7 +24,7 @@
 #include <cstdint>
 
 namespace gpuav {
-namespace glsl {
+namespace shader {
 using uint = uint32_t;
 #else
 #extension GL_ARB_gpu_shader_int64 : require
@@ -116,7 +116,7 @@ struct TraceRaysPushData {
 };
 
 #ifdef __cplusplus
-}  // namespace glsl
+}  // namespace shader
 }  // namespace gpuav
 #endif
 #endif

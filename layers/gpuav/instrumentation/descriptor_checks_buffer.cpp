@@ -107,9 +107,9 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
                 }
             }
 
-            const size_t set_encoding_size = sizeof(glsl::DescriptorBufferSetEncoding);
+            const size_t set_encoding_size = sizeof(shader::DescriptorBufferSetEncoding);
             vko::BufferRange set_encoding_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(set_encoding_size);
-            auto set_encoding_ptr = (glsl::DescriptorBufferSetEncoding*)set_encoding_range.offset_mapped_ptr;
+            auto set_encoding_ptr = (shader::DescriptorBufferSetEncoding*)set_encoding_range.offset_mapped_ptr;
 
             if (skip_set) {
                 // Need way to skip in shader which won't know this information
@@ -121,20 +121,20 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
 
                 const VkDescriptorSetLayout dsl_handle = dsl_state->VkHandle();
 
-                std::vector<glsl::DescriptorBufferBindingEncoding> binding_encoding;
+                std::vector<shader::DescriptorBufferBindingEncoding> binding_encoding;
                 for (const auto& dsl_binding : dsl_state->GetBindings()) {
                     VkDeviceSize binding_offset = 0;
                     DispatchGetDescriptorSetLayoutBindingOffsetEXT(gpuav.device, dsl_handle, dsl_binding.binding, &binding_offset);
                     // there is no practical way the offset can be over 4GB
                     binding_encoding.emplace_back(
-                        glsl::DescriptorBufferBindingEncoding{dsl_binding.binding, (uint32_t)binding_offset});
+                        shader::DescriptorBufferBindingEncoding{dsl_binding.binding, (uint32_t)binding_offset});
                 }
 
                 if (binding_encoding.empty()) {
                     continue;  // The layout has no descriptors, so nothing at this offset can be out of bounds
                 }
 
-                const size_t binding_encoding_size = sizeof(glsl::DescriptorBufferBindingEncoding) * binding_encoding.size();
+                const size_t binding_encoding_size = sizeof(shader::DescriptorBufferBindingEncoding) * binding_encoding.size();
                 vko::BufferRange binding_encoding_range =
                     cb.gpu_resources_manager.GetHostCoherentBufferRange(binding_encoding_size);
                 memcpy(binding_encoding_range.offset_mapped_ptr, binding_encoding.data(), binding_encoding_size);
@@ -161,7 +161,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         out_update.offset = output_range.offset;
         out_update.range = output_range.size;
         out_update.address = output_range.offset_address;
-        out_update.binding = glsl::kBindingInstDescriptorBuffer;
+        out_update.binding = shader::kBindingInstDescriptorBuffer;
     });
 
     cb.on_pre_cb_submission_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,
@@ -193,7 +193,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
                 [](Validator& gpuav, const Location& loc, const uint32_t* error_record,
                    const InstrumentedShader* instrumented_shader, InstrumentationError& out_error) {
-                    using namespace glsl;
+                    using namespace shader;
 
                     bool error_found = false;
                     if (GetErrorGroup(error_record) != kErrorGroup_InstDescriptorBuffer) {

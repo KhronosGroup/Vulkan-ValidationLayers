@@ -498,7 +498,7 @@ TEST_F(NegativeGpuAVRayQuery, FragmentUseQueryUninit) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06349", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpRayQueryInitializeKHR-06349", gpuav::shader::kMaxErrorsPerCmd);
 
     m_default_queue->Submit(m_command_buffer);
     m_device->Wait();

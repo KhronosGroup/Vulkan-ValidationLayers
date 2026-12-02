@@ -287,7 +287,7 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
                         }
 
                         const uint32_t* current_ptr = static_cast<const uint32_t*>(current_value);
-                        const uint64_t value_unsigned = glsl::GetUint64(current_ptr);
+                        const uint64_t value_unsigned = shader::GetUint64(current_ptr);
                         const int64_t value = static_cast<int64_t>(value_unsigned);
 
                         needed = std::snprintf(nullptr, 0, substring.string.c_str(), value) + 1;
@@ -446,7 +446,7 @@ void RegisterDebugPrintf(Validator& gpuav, CommandBufferSubState& cb_state) {
             out_update.range = output_buffer.size;
             out_update.address = output_buffer.offset_address;
 
-            out_update.binding = glsl::kBindingInstDebugPrintf;
+            out_update.binding = shader::kBindingInstDebugPrintf;
 
             const VkPipelineBindPoint bind_point = last_bound.bind_point;
             debug_printf::CbState& debug_printf_cb_state = cb.shared_resources_cache.GetOrCreate<debug_printf::CbState>();

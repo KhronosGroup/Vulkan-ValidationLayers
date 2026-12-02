@@ -27,7 +27,7 @@
 namespace gpuav {
 
 // These match the Structures found in the instrumentation GLSL logic
-namespace glsl {
+namespace shader {
 
 // Every descriptor set has various BDA pointers to data from the CPU
 // Shared among all Descriptor Indexing GPU-AV checks (so we only have to create a single buffer)
@@ -156,6 +156,6 @@ struct DescriptorHeapEncoding {
     return value_unsigned;
 }
 
-}  // namespace glsl
+}  // namespace shader
 
 }  // namespace gpuav
