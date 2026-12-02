@@ -188,6 +188,7 @@ void Stats::UpdateMemoryStats() {
 void Stats::ReportOnDestruction() { report_on_destruction = true; }
 
 std::string Stats::CreateReport() {
+    std::lock_guard access_lock(access_stats.access_stats_mutex);
     std::ostringstream ss;
     ss << std::left;
 
@@ -303,8 +304,11 @@ std::string Stats::CreateReport() {
 #if defined(USE_MIMALLOC_STATS)
     // Print allocation counts (these are not reported by mi_stats_print_out)
     ss << "\n";
-    ss << "malloc_normal_count: " << mi_stats.malloc_normal_count.total << "\n";
-    ss << "malloc_huge_count: " << mi_stats.malloc_huge_count.total << "\n";
+    {
+        std::lock_guard memory_lock(mi_stats_mutex);
+        ss << "malloc_normal_count: " << mi_stats.malloc_normal_count.total << "\n";
+        ss << "malloc_huge_count: " << mi_stats.malloc_huge_count.total << "\n";
+    }
     ss << "\n";
     // Print main mimalloc stats
     mi_stats_print_out([](const char* msg, void* arg) { *static_cast<std::ostringstream*>(arg) << msg; }, &ss);
