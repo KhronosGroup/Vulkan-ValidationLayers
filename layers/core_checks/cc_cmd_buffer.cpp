@@ -2881,12 +2881,13 @@ bool CoreChecks::PreCallValidateCmdBindVertexBuffers2(VkCommandBuffer commandBuf
             ValidateMemoryIsBoundToBuffer(commandBuffer, *buffer_state, buffer_loc, "VUID-vkCmdBindVertexBuffers2-pBuffers-03360");
 
         const VkDeviceSize offset = pOffsets[i];
+        if (offset >= buffer_state->GetSize()) {
+            skip |=
+                LogError("VUID-vkCmdBindVertexBuffers2-pOffsets-03357", objlist, error_obj.location.dot(Field::pOffsets, i),
+                         "(%" PRIu64 ") is beyond the end of the buffer of size (%" PRIu64 ").", offset, buffer_state->GetSize());
+        }
+
         if (pSizes) {
-            if (offset >= buffer_state->GetSize()) {
-                skip |= LogError("VUID-vkCmdBindVertexBuffers2-pOffsets-03357", objlist, error_obj.location.dot(Field::pOffsets, i),
-                                 "(%" PRIu64 ") is beyond the end of the buffer of size (%" PRIu64 ").", offset,
-                                 buffer_state->GetSize());
-            }
             const VkDeviceSize size = pSizes[i];
             if (size == VK_WHOLE_SIZE) {
                 if (!enabled_features.maintenance5) {
