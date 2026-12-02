@@ -615,22 +615,45 @@ struct ASHostGeomCacheInitializer {
     ASHostGeomCacheInitializer() { vku::safe_VkAccelerationStructureGeometryKHR cache_toucher; }
 };
 
-static std::shared_mutex dispatch_lock;
+static auto& dispatch_lock = *new std::shared_mutex();
 
 std::atomic<uint64_t> HandleWrapper::global_unique_id{1};
-vvl::concurrent_unordered_map<uint64_t, uint64_t, 4, HashedUint64> HandleWrapper::unique_id_mapping;
+vvl::concurrent_unordered_map<uint64_t, uint64_t, 4, HashedUint64>& HandleWrapper::unique_id_mapping =
+    *new vvl::concurrent_unordered_map<uint64_t, uint64_t, 4, HashedUint64>();
 bool HandleWrapper::wrap_handles{true};
 
-// Must be defined before device_data
+// Must be defined before dispatch_maps_cleanup, which can destroy a non-empty device_data
 static ASHostGeomCacheInitializer as_host_geom_cache_initializer;
 
 // Generally we expect to get the same device and instance, so we keep them handy
-static std::shared_mutex instance_mutex;
-static vvl::unordered_map<void*, std::unique_ptr<DispatchInstance>> instance_data;
+static auto& instance_mutex = *new std::shared_mutex();
+static auto& instance_data = *new vvl::unordered_map<void*, std::unique_ptr<DispatchInstance>>();
 
-static std::shared_mutex device_mutex;
-static vvl::unordered_map<void*, std::unique_ptr<DispatchDevice>> device_data;
+static auto& device_mutex = *new std::shared_mutex();
+static auto& device_data = *new vvl::unordered_map<void*, std::unique_ptr<DispatchDevice>>();
 static std::atomic<DispatchDevice*> last_used_device = nullptr;
+
+// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/8159
+// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/10659
+// An atexit() handler or global destructor that the app registered before we were loaded runs after our static destructors,
+// and can still destroy its VkDevice and VkInstance. So everything those calls need is heap allocated, and only freed here
+// once no VkInstance is left (always the case when the loader unloads us at vkDestroyInstance).
+// The locks too, a destroyed std::mutex can't be locked with every C++ library.
+static struct DispatchMapsCleanup {
+    ~DispatchMapsCleanup() {
+        if (instance_data.empty()) {
+            // don't leave a dangling cache for a DispatchDevice destructor that re-enters
+            last_used_device.store(nullptr);
+            // A VkDevice the app didn't destroy before its VkInstance
+            delete &device_data;
+            delete &instance_data;
+            delete &HandleWrapper::unique_id_mapping;
+            delete &instance_mutex;
+            delete &device_mutex;
+            delete &dispatch_lock;
+        }
+    }
+} dispatch_maps_cleanup;
 
 static DispatchInstance* GetInstanceFromKey(void* key) {
     ReadLockGuard lock(instance_mutex);
@@ -661,14 +684,13 @@ static DispatchDevice* GetDeviceFromKey(void* key) {
     last_device = device_data[key].get();
     last_used_device.store(last_device);
     if (!last_device) {
-        // If this occurs from atexit() using the layer, it would be better to provide a location where this happened, but
-        // everything is tore down and there is not much to do. Also this is the single location where can detect this, so having it
-        // here makes sure we don't miss a spot.
+        // It would be better to provide a location where this happened, but this is the single location where we can detect this,
+        // so having it here makes sure we don't miss a spot.
         const char* error =
-            "\n\nVALIDATION ERROR - The VkDevice dispatch handle was not found and Validation will crash. If you are using exit() "
-            "you need to make sure to not call any Vulkan calls in your atexit() function as the layer static memory will be "
-            "destroyed prior to atexit()\n\n";
-        printf("%s", error);
+            "\n\nVALIDATION ERROR - The VkDevice dispatch handle was not found and Validation will crash. Make sure the VkDevice "
+            "(or the VkQueue/VkCommandBuffer from it) is not used after vkDestroyDevice or vkDestroyInstance.\n\n";
+        // stderr, because stdout is not flushed before the abort below
+        fprintf(stderr, "%s", error);
 #ifdef VK_USE_PLATFORM_WIN32_KHR
         OutputDebugString(error);
 #endif
@@ -697,16 +719,6 @@ void FreeDispatchDevice(void* key) {
     last_used_device.store(nullptr);
     WriteLockGuard lock(device_mutex);
     device_data.erase(key);
-}
-
-void FreeAllDispatchObjects() {
-    // We use to have a WriteLockGuard here, but ran into threading issues.
-    // This function is solely called from the atexit() handler, there shouldn't be anything vulkan related going on any more in any
-    // application threads. See https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/10659
-    last_used_device.store(nullptr);
-    device_data.clear();
-
-    instance_data.clear();
 }
 
 HandleWrapper::HandleWrapper(DebugReport* dr) : Logger(dr) {}

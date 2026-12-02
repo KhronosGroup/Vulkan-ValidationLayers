@@ -79,6 +79,13 @@ static vvl::concurrent_unordered_map<uint32_t, ThreadInfo, 4> thread_id_map;
 // missing entry, so a thread that outlives that many newer threads only loses its name in messages.
 static constexpr uint32_t kMaxRegisteredThreads = 4096;
 
+// Not heap allocated like the dispatch maps (see DispatchMapsCleanup), instead we track when thread_id_map is gone.
+// Atomic as another thread can still be inside a Vulkan call while exit() runs the static destructors.
+static std::atomic<bool> thread_id_map_destroyed = false;
+static struct ThreadIdMapDestroyed {
+    ~ThreadIdMapDestroyed() { thread_id_map_destroyed = true; }
+} thread_id_map_destroyed_setter;
+
 std::string GetCurrentThreadName() {
 #if defined(_WIN32)
     return GetWin32ThreadDescription();
@@ -91,6 +98,9 @@ std::string GetCurrentThreadName() {
 
 static uint32_t RegisterCurrentThread() {
     const uint32_t id = next_thread_id.fetch_add(1);
+    if (thread_id_map_destroyed) {
+        return id;
+    }
     const std::string thread_name = GetCurrentThreadName();
     thread_id_map.insert(id, ThreadInfo{std::this_thread::get_id(), thread_name});
     if (id > kMaxRegisteredThreads) {
@@ -105,6 +115,9 @@ uint32_t GetCurrentInternalThreadId() {
 }
 
 ThreadInfo GetThreadInfo(uint32_t internal_thread_id) {
+    if (thread_id_map_destroyed) {
+        return {};
+    }
     auto it = thread_id_map.find(internal_thread_id);
     return it != thread_id_map.end() ? it->second : ThreadInfo{};
 }

@@ -29,11 +29,10 @@ The Validation Layers will check that the pointer is not null, but if the pointe
 
 ## stdlib exit()
 
-It is possible for an app to call `exit()` and do cleanup in their `atexit()` callback.
-Unfortunately, this will destroy our static allocation from under us and there is no way to detect it at runtime.
-We register our own `atexit()` handler on the first `vkCreateInstance()` call to clean up the layer's dispatch objects.
-Because `atexit()` handlers run in the reverse order of registration, an application handler registered **before** the first `vkCreateInstance()` will run **after** the layer has cleaned up, and any Vulkan call made from it will abort (with a message saying the `VkDevice` dispatch handle was not found).
-If the application needs to make Vulkan calls in its `atexit()` handler, it must register it **after** the first `vkCreateInstance()`.
+An app can still have a `VkInstance` alive when it calls `exit()` (or returns from `main()`), and destroy it later from an `atexit()` handler or the destructor of a global object.
+On Linux, Android and macOS, those run after the layer's own static destructors when they were registered before the layer was loaded (at the first `vkCreateInstance()`).
+The layer keeps the state it needs to dispatch Vulkan calls alive until every `VkInstance` is destroyed, so those calls still work, but validation messages they report are best-effort (for example, without the spec text).
+If the app exits without destroying its `VkDevice`, the layer does not destroy its own state for it either.
 
 ## Re-validating later in validation
 

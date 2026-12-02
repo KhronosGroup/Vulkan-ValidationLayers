@@ -196,26 +196,8 @@ VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL GetPhysicalDeviceProcAddr(VkInstance in
     return table.GetPhysicalDeviceProcAddr(instance, funcName);
 }
 
-// This is here as some applications will call exit() which results in all our static allocations (like std::map) having their
-// destructor called and destroyed from under us. It is not possible to detect as sometimes (when using things like robin hood) the
-// size()/empty() will give false positive that memory is there there. We add this global hook that will go through and remove all
-// the function calls such that things can safely run in the case the applicaiton still wants to make Vulkan calls in their atexit()
-// handler
-void ApplicationAtExit() {
-    // On a "normal" application, this function is called after vkDestroyInstance and layer_data_map is empty
-    //
-    // If there are multiple devices we still want to delete them all as exit() is a global scope call
-    vvl::FreeAllDispatchObjects();
-}
-
 VKAPI_ATTR VkResult VKAPI_CALL CreateInstance(const VkInstanceCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator,
                                               VkInstance* pInstance) {
-    // Only register once for the entire process.
-    // If called every instance, any app (likley test suite) that keeps calling vkCreateInstance many times in a single process is
-    // just adding this to the C library's exit table and never gets removed until the process ends
-    static const bool at_exit_registered = (atexit(ApplicationAtExit), true);
-    (void)at_exit_registered;
-
     VVL_ZoneScoped;
     VkLayerInstanceCreateInfo* chain_info = GetChainInfo(pCreateInfo, VK_LAYER_LINK_INFO);
 
