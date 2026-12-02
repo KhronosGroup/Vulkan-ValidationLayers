@@ -53,40 +53,40 @@ bool Pass::Run() {
 static uint32_t GetNormalizedExecutionModel(VkShaderStageFlagBits shader_stage) {
     switch (shader_stage) {
         case VK_SHADER_STAGE_VERTEX_BIT:
-            return glsl::kExecutionModel_Vertex;
+            return shader::kExecutionModel_Vertex;
         case VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT:
-            return glsl::kExecutionModel_TessellationControl;
+            return shader::kExecutionModel_TessellationControl;
         case VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT:
-            return glsl::kExecutionModel_TessellationEvaluation;
+            return shader::kExecutionModel_TessellationEvaluation;
         case VK_SHADER_STAGE_GEOMETRY_BIT:
-            return glsl::kExecutionModel_Geometry;
+            return shader::kExecutionModel_Geometry;
         case VK_SHADER_STAGE_FRAGMENT_BIT:
-            return glsl::kExecutionModel_Fragment;
+            return shader::kExecutionModel_Fragment;
         case VK_SHADER_STAGE_COMPUTE_BIT:
-            return glsl::kExecutionModel_GLCompute;
+            return shader::kExecutionModel_GLCompute;
         case VK_SHADER_STAGE_RAYGEN_BIT_KHR:
-            return glsl::kExecutionModel_RayGenerationKHR;
+            return shader::kExecutionModel_RayGenerationKHR;
         case VK_SHADER_STAGE_ANY_HIT_BIT_KHR:
-            return glsl::kExecutionModel_AnyHitKHR;
+            return shader::kExecutionModel_AnyHitKHR;
         case VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR:
-            return glsl::kExecutionModel_ClosestHitKHR;
+            return shader::kExecutionModel_ClosestHitKHR;
         case VK_SHADER_STAGE_MISS_BIT_KHR:
-            return glsl::kExecutionModel_MissKHR;
+            return shader::kExecutionModel_MissKHR;
         case VK_SHADER_STAGE_INTERSECTION_BIT_KHR:
-            return glsl::kExecutionModel_IntersectionKHR;
+            return shader::kExecutionModel_IntersectionKHR;
         case VK_SHADER_STAGE_CALLABLE_BIT_KHR:
-            return glsl::kExecutionModel_CallableKHR;
+            return shader::kExecutionModel_CallableKHR;
         case VK_SHADER_STAGE_TASK_BIT_EXT:
-            return glsl::kExecutionModel_TaskEXT;
+            return shader::kExecutionModel_TaskEXT;
         case VK_SHADER_STAGE_MESH_BIT_EXT:
-            return glsl::kExecutionModel_MeshEXT;
+            return shader::kExecutionModel_MeshEXT;
         case VK_SHADER_STAGE_SUBPASS_SHADING_BIT_HUAWEI:
         case VK_SHADER_STAGE_CLUSTER_CULLING_BIT_HUAWEI:
         case VK_SHADER_STAGE_ALL_GRAPHICS:
         case VK_SHADER_STAGE_ALL:
             break;
     }
-    return glsl::kExecutionModel_Unknown;
+    return shader::kExecutionModel_Unknown;
 }
 
 // To reduce having to load this information everytime we do a OpFunctionCall, instead just create it once per Function block and
@@ -921,7 +921,7 @@ void Pass::CreateAbortBlock(BasicBlock& abort_block, uint32_t stage_info_id) {
 
         // Need 2 identical structs, OpAbortKHR requires an explicit layout but values can't have one
         const uint32_t uint32_type_id = type_manager_.GetTypeInt(32, false).Id();
-        const std::vector<uint32_t> members(glsl::kAbortMessageDwordSize, uint32_type_id);
+        const std::vector<uint32_t> members(shader::kAbortMessageDwordSize, uint32_type_id);
         const uint32_t struct_word_count = uint32_t(members.size() + 2);
 
         {
@@ -940,7 +940,7 @@ void Pass::CreateAbortBlock(BasicBlock& abort_block, uint32_t stage_info_id) {
             new_inst->Fill({module_.abort_message_layout_type_id_});
             new_inst->Fill(members);
             type_manager_.AddType(std::move(new_inst), SpvType::kStruct);
-            for (uint32_t i = 0; i < uint32_t(glsl::kAbortMessageDwordSize); i++) {
+            for (uint32_t i = 0; i < uint32_t(shader::kAbortMessageDwordSize); i++) {
                 module_.AddMemberDecoration(module_.abort_message_layout_type_id_, i, spv::DecorationOffset, {i * 4});
             }
         }

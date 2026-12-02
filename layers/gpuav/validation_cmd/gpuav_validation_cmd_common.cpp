@@ -34,13 +34,13 @@ namespace valcmd {
 ValidationCommandsGpuavState::ValidationCommandsGpuavState(Validator& gpuav, const Location& loc) : gpuav_(gpuav) {
     validation_cmd_bindings = {{
         // Error output buffer
-        {glsl::kBindingDiagErrorBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr},
+        {shader::kBindingDiagErrorBuffer, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr},
         // Buffer holding action command index in command buffer
-        {glsl::kBindingDiagActionIndex, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_ALL, nullptr},
+        {shader::kBindingDiagActionIndex, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_ALL, nullptr},
         // Buffer holding a resource index from the per command buffer command resources list
-        {glsl::kBindingDiagCmdResourceIndex, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_ALL, nullptr},
+        {shader::kBindingDiagCmdResourceIndex, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_ALL, nullptr},
         // Commands errors counts buffer
-        {glsl::kBindingDiagCmdErrorsCount, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr},
+        {shader::kBindingDiagCmdErrorsCount, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr},
     }};
 
     VkDescriptorSetLayoutCreateInfo validation_cmd_desc_set_layout_ci = vku::InitStructHelper();
@@ -83,7 +83,7 @@ ValidationCommandsCbState::ValidationCommandsCbState(Validator& gpuav, CommandBu
     error_output_buffer_desc_info.range = cb.error_output_buffer_range_.size;
 
     validation_cmd_descriptor_writes[0] = vku::InitStructHelper();
-    validation_cmd_descriptor_writes[0].dstBinding = glsl::kBindingDiagErrorBuffer;
+    validation_cmd_descriptor_writes[0].dstBinding = shader::kBindingDiagErrorBuffer;
     validation_cmd_descriptor_writes[0].descriptorCount = 1;
     validation_cmd_descriptor_writes[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     validation_cmd_descriptor_writes[0].pBufferInfo = &error_output_buffer_desc_info;
@@ -97,14 +97,14 @@ ValidationCommandsCbState::ValidationCommandsCbState(Validator& gpuav, CommandBu
     cmd_indices_buffer_desc_info.range = sizeof(uint32_t);
 
     validation_cmd_descriptor_writes[1] = vku::InitStructHelper();
-    validation_cmd_descriptor_writes[1].dstBinding = glsl::kBindingDiagActionIndex;
+    validation_cmd_descriptor_writes[1].dstBinding = shader::kBindingDiagActionIndex;
     validation_cmd_descriptor_writes[1].descriptorCount = 1;
     validation_cmd_descriptor_writes[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
     validation_cmd_descriptor_writes[1].pBufferInfo = &cmd_indices_buffer_desc_info;
     validation_cmd_descriptor_writes[1].dstSet = error_logging_desc_set_;
 
     validation_cmd_descriptor_writes[2] = validation_cmd_descriptor_writes[1];
-    validation_cmd_descriptor_writes[2].dstBinding = glsl::kBindingDiagCmdResourceIndex;
+    validation_cmd_descriptor_writes[2].dstBinding = shader::kBindingDiagCmdResourceIndex;
 
     VkDescriptorBufferInfo cmd_errors_count_buffer_desc_info = {};
     cmd_errors_count_buffer_desc_info.buffer = cb.GetCmdErrorsCountsBuffer().VkHandle();
@@ -112,7 +112,7 @@ ValidationCommandsCbState::ValidationCommandsCbState(Validator& gpuav, CommandBu
     cmd_errors_count_buffer_desc_info.range = VK_WHOLE_SIZE;
 
     validation_cmd_descriptor_writes[3] = vku::InitStructHelper();
-    validation_cmd_descriptor_writes[3].dstBinding = glsl::kBindingDiagCmdErrorsCount;
+    validation_cmd_descriptor_writes[3].dstBinding = shader::kBindingDiagCmdErrorsCount;
     validation_cmd_descriptor_writes[3].descriptorCount = 1;
     validation_cmd_descriptor_writes[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     validation_cmd_descriptor_writes[3].pBufferInfo = &cmd_errors_count_buffer_desc_info;

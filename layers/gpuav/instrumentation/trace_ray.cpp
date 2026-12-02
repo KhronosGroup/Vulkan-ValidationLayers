@@ -42,7 +42,7 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
                 [&cb, descriptor_binding_index](Validator& gpuav, const Location& loc, const uint32_t* error_record,
                                                 const InstrumentedShader*, InstrumentationError& out_error) {
-                    using namespace glsl;
+                    using namespace shader;
                     bool error_found = false;
                     if (GetErrorGroup(error_record) != kErrorGroup_TraceRay) {
                         return error_found;

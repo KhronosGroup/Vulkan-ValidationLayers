@@ -107,8 +107,8 @@ void DescriptorChecksClassicOnFinishDeviceSetup(Validator& gpuav) {
     DispatchGetPhysicalDeviceProperties2Helper(gpuav.api_version, gpuav.physical_device, &props2);
 
     uint32_t num_descs = desc_indexing_props.maxUpdateAfterBindDescriptorsInAllPools;
-    if (num_descs == 0 || num_descs > glsl::kDebugInputBindlessMaxDescriptors) {
-        num_descs = glsl::kDebugInputBindlessMaxDescriptors;
+    if (num_descs == 0 || num_descs > shader::kDebugInputBindlessMaxDescriptors) {
+        num_descs = shader::kDebugInputBindlessMaxDescriptors;
     }
 
     gpuav.shared_resources_cache.GetOrCreate<DescriptorIdPool>(gpuav, num_descs);
@@ -135,7 +135,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                                                                                   const uint32_t* error_record,
                                                                                   const InstrumentedShader*,
                                                                                   InstrumentationError& out_error) {
-            using namespace glsl;
+            using namespace shader;
 
             bool error_found = false;
             if (GetErrorGroup(error_record) != kErrorGroup_InstDescriptorIndexingOOB) {
@@ -232,7 +232,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                                                                                   const uint32_t* error_record,
                                                                                   const InstrumentedShader*,
                                                                                   InstrumentationError& out_error) {
-            using namespace glsl;
+            using namespace shader;
             bool error_found = false;
             if (GetErrorGroup(error_record) != kErrorGroup_InstDescriptorClass) {
                 return error_found;
@@ -342,9 +342,10 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                                                                       DescriptorSetBindings::BindingCommand& desc_binding_cmd) {
         DescriptorChecksClassicCbState& dc_cb_state = cb.shared_resources_cache.GetOrCreate<DescriptorChecksClassicCbState>();
         dc_cb_state.last_bound_desc_sets_ssbo =
-            cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(glsl::BoundDescriptorSetsSSBO));
+            cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundDescriptorSetsSSBO));
         dc_cb_state.last_bound_desc_sets_ssbo.Clear();
-        auto desc_sets_ssbo = static_cast<glsl::BoundDescriptorSetsSSBO*>(dc_cb_state.last_bound_desc_sets_ssbo.offset_mapped_ptr);
+        auto desc_sets_ssbo =
+            static_cast<shader::BoundDescriptorSetsSSBO*>(dc_cb_state.last_bound_desc_sets_ssbo.offset_mapped_ptr);
         desc_sets_ssbo->descriptor_init_status = gpuav.shared_resources_cache.Get<DescriptorIdPool>().GetDeviceAddress();
 
         for (size_t bound_ds_i = 0; bound_ds_i < desc_binding_cmd.bound_descriptor_sets.size(); ++bound_ds_i) {
@@ -389,7 +390,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                 out_update.address = dummy_buffer_range.offset_address;
             }
 
-            out_update.binding = glsl::kBindingInstDescriptorIndexingOOB;
+            out_update.binding = shader::kBindingInstDescriptorIndexingOOB;
         });
 
     // For every descriptor binding command, and for each set bound by this command, update a GPU buffer holding its
@@ -399,7 +400,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
         DescriptorSetBindings& desc_set_bindings = cb.shared_resources_cache.Get<DescriptorSetBindings>();
         for (DescriptorSetBindings::BindingCommand& desc_binding_cmd : desc_set_bindings.descriptor_set_binding_commands) {
             auto desc_sets_ssbo_ptr =
-                static_cast<glsl::BoundDescriptorSetsSSBO*>(desc_binding_cmd.bound_desc_sets_ssbo.offset_mapped_ptr);
+                static_cast<shader::BoundDescriptorSetsSSBO*>(desc_binding_cmd.bound_desc_sets_ssbo.offset_mapped_ptr);
             for (size_t bound_ds_i = 0; bound_ds_i < desc_binding_cmd.bound_descriptor_sets.size(); ++bound_ds_i) {
                 auto& bound_ds = desc_binding_cmd.bound_descriptor_sets[bound_ds_i];
                 // Account for gaps in descriptor sets bindings

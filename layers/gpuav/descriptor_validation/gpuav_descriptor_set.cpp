@@ -62,7 +62,7 @@ void DescriptorSetSubState::BuildBindingLayouts() {
 
 void DescriptorSetSubState::CreateDescriptorEncodingBuffer() {
     VkBufferCreateInfo buffer_info = vku::InitStruct<VkBufferCreateInfo>();
-    buffer_info.size = base.GetNonInlineDescriptorCount() * sizeof(glsl::DescriptorEncoding);
+    buffer_info.size = base.GetNonInlineDescriptorCount() * sizeof(shader::DescriptorEncoding);
     buffer_info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 
     // The descriptor state buffer can be very large (4mb+ in some games). Allocating it as HOST_CACHED
@@ -81,63 +81,63 @@ void DescriptorSetSubState::CreateDescriptorEncodingBuffer() {
 template <typename StateObject>
 DescriptorId GetId(const StateObject* obj, bool allow_null = true) {
     if (!obj) {
-        return allow_null ? glsl::kNullDescriptor : 0;
+        return allow_null ? shader::kNullDescriptor : 0;
     }
     auto& sub_state = SubState(*obj);
     return sub_state.Id();
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::BufferDescriptor& desc) {
-    return glsl::DescriptorEncoding(DescriptorClass::GeneralBuffer, GetId(desc.GetBufferState()),
-                                    static_cast<uint32_t>(desc.GetEffectiveRange()));
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::BufferDescriptor& desc) {
+    return shader::DescriptorEncoding(DescriptorClass::GeneralBuffer, GetId(desc.GetBufferState()),
+                                      static_cast<uint32_t>(desc.GetEffectiveRange()));
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::TexelDescriptor& desc) {
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::TexelDescriptor& desc) {
     auto* buffer_view_state = desc.GetBufferViewState();
     uint32_t res_size = vvl::kNoIndex32;
     if (buffer_view_state) {
         auto view_size = buffer_view_state->Size();
         res_size = static_cast<uint32_t>(view_size / GetTexelBufferFormatSize(buffer_view_state->create_info.format));
     }
-    return glsl::DescriptorEncoding(DescriptorClass::TexelBuffer, GetId(buffer_view_state), res_size);
+    return shader::DescriptorEncoding(DescriptorClass::TexelBuffer, GetId(buffer_view_state), res_size);
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::ImageDescriptor& desc) {
-    return glsl::DescriptorEncoding(DescriptorClass::Image, GetId(desc.GetImageViewState()));
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::ImageDescriptor& desc) {
+    return shader::DescriptorEncoding(DescriptorClass::Image, GetId(desc.GetImageViewState()));
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::TensorDescriptor& desc) {
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::TensorDescriptor& desc) {
     auto tensor_view_state = static_cast<const vvl::TensorView*>(desc.GetTensorViewState());
-    return glsl::DescriptorEncoding(DescriptorClass::Tensor,
-                                    tensor_view_state ? tensor_view_state->GetId() : glsl::kNullDescriptor);
+    return shader::DescriptorEncoding(DescriptorClass::Tensor,
+                                      tensor_view_state ? tensor_view_state->GetId() : shader::kNullDescriptor);
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::SamplerDescriptor& desc) {
-    return glsl::DescriptorEncoding(DescriptorClass::PlainSampler, GetId(desc.GetSamplerState()));
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::SamplerDescriptor& desc) {
+    return shader::DescriptorEncoding(DescriptorClass::PlainSampler, GetId(desc.GetSamplerState()));
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::ImageSamplerDescriptor& desc) {
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::ImageSamplerDescriptor& desc) {
     // image can be null in some cases, but the sampler can't
-    return glsl::DescriptorEncoding(DescriptorClass::ImageSampler, GetId(desc.GetImageViewState()),
-                                    GetId(desc.GetSamplerState(), false));
+    return shader::DescriptorEncoding(DescriptorClass::ImageSampler, GetId(desc.GetImageViewState()),
+                                      GetId(desc.GetSamplerState(), false));
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::AccelerationStructureDescriptor& ac) {
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::AccelerationStructureDescriptor& ac) {
     const uint32_t id = GetId(ac.GetAccelerationStructureStateKHR());
-    glsl::DescriptorEncoding encoding(DescriptorClass::AccelerationStructure, id);
+    shader::DescriptorEncoding encoding(DescriptorClass::AccelerationStructure, id);
     if (auto as_state = ac.GetAccelerationStructureStateKHR()) {
         encoding.dwords_1_2 = SubState(*as_state).gpu_state.offset_address;
     }
     return encoding;
 }
 
-static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::MutableDescriptor& desc) {
+static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::MutableDescriptor& desc) {
     auto desc_class = desc.ActiveClass();
     switch (desc_class) {
         case DescriptorClass::GeneralBuffer: {
             auto buffer_state = desc.GetSharedBufferState();
-            return glsl::DescriptorEncoding(desc_class, GetId(buffer_state.get()),
-                                            buffer_state ? static_cast<uint32_t>(buffer_state->GetSize()) : vvl::kNoIndex32);
+            return shader::DescriptorEncoding(desc_class, GetId(buffer_state.get()),
+                                              buffer_state ? static_cast<uint32_t>(buffer_state->GetSize()) : vvl::kNoIndex32);
         }
         case DescriptorClass::TexelBuffer: {
             auto buffer_view_state = desc.GetSharedBufferViewState();
@@ -146,26 +146,26 @@ static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::MutableDescript
                 auto view_size = buffer_view_state->Size();
                 res_size = static_cast<uint32_t>(view_size / GetTexelBufferFormatSize(buffer_view_state->create_info.format));
             }
-            return glsl::DescriptorEncoding(desc_class, GetId(buffer_view_state.get()), res_size);
+            return shader::DescriptorEncoding(desc_class, GetId(buffer_view_state.get()), res_size);
         }
         case DescriptorClass::PlainSampler: {
-            return glsl::DescriptorEncoding(desc_class, GetId(desc.GetSharedSamplerState().get()));
+            return shader::DescriptorEncoding(desc_class, GetId(desc.GetSharedSamplerState().get()));
         }
         case DescriptorClass::ImageSampler: {
             // image can be null in some cases, but the sampler can't
-            return glsl::DescriptorEncoding(desc_class, GetId(desc.GetSharedImageViewState().get()),
-                                            GetId(desc.GetSharedSamplerState().get(), false));
+            return shader::DescriptorEncoding(desc_class, GetId(desc.GetSharedImageViewState().get()),
+                                              GetId(desc.GetSharedSamplerState().get(), false));
         }
         case DescriptorClass::Image: {
-            return glsl::DescriptorEncoding(DescriptorClass::Image, GetId(desc.GetSharedImageViewState().get()));
+            return shader::DescriptorEncoding(DescriptorClass::Image, GetId(desc.GetSharedImageViewState().get()));
         }
         case DescriptorClass::Tensor: {
             auto tensor_state = std::static_pointer_cast<const vvl::Tensor>(desc.GetSharedTensor());
-            return glsl::DescriptorEncoding(desc_class, tensor_state ? tensor_state->GetId() : glsl::kNullDescriptor);
+            return shader::DescriptorEncoding(desc_class, tensor_state ? tensor_state->GetId() : shader::kNullDescriptor);
         }
         case DescriptorClass::AccelerationStructure: {
             const uint32_t id = GetId(desc.GetAccelerationStructureStateKHR());
-            return glsl::DescriptorEncoding(DescriptorClass::AccelerationStructure, id);
+            return shader::DescriptorEncoding(DescriptorClass::AccelerationStructure, id);
         }
         case DescriptorClass::InlineUniform:
         case DescriptorClass::Mutable:
@@ -174,14 +174,14 @@ static glsl::DescriptorEncoding GetDescriptorEncoding(const vvl::MutableDescript
             break;
     }
     // If unsupported descriptor, act as if it is null and skip
-    return glsl::DescriptorEncoding(desc_class, glsl::kNullDescriptor, vvl::kNoIndex32);
+    return shader::DescriptorEncoding(desc_class, shader::kNullDescriptor, vvl::kNoIndex32);
 }
 
 template <typename Binding>
-void GetBindingEncodings(const Binding& binding, glsl::DescriptorEncoding* descriptor_encodings, uint32_t& index) {
+void GetBindingEncodings(const Binding& binding, shader::DescriptorEncoding* descriptor_encodings, uint32_t& index) {
     for (uint32_t di = 0; di < binding.count; di++) {
         if (!binding.updated[di]) {
-            descriptor_encodings[index++] = glsl::DescriptorEncoding();
+            descriptor_encodings[index++] = shader::DescriptorEncoding();
         } else {
             descriptor_encodings[index++] = GetDescriptorEncoding(binding.descriptors[di]);
         }
@@ -190,14 +190,14 @@ void GetBindingEncodings(const Binding& binding, glsl::DescriptorEncoding* descr
 
 // Inline Uniforms are currently treated as a single descriptor. Writes to any offsets cause the whole range to be valid.
 template <>
-void GetBindingEncodings(const vvl::InlineUniformBinding& binding, glsl::DescriptorEncoding* descriptor_encodings,
+void GetBindingEncodings(const vvl::InlineUniformBinding& binding, shader::DescriptorEncoding* descriptor_encodings,
                          uint32_t& index) {
     // While not techincally a "null descriptor" we want to skip it as if it is one
     descriptor_encodings[index++] =
-        glsl::DescriptorEncoding(DescriptorClass::InlineUniform, glsl::kNullDescriptor, vvl::kNoIndex32);
+        shader::DescriptorEncoding(DescriptorClass::InlineUniform, shader::kNullDescriptor, vvl::kNoIndex32);
 }
 
-static void GetBindingEncodingsHelper(const vvl::DescriptorBinding* binding, glsl::DescriptorEncoding* descriptor_encodings,
+static void GetBindingEncodingsHelper(const vvl::DescriptorBinding* binding, shader::DescriptorEncoding* descriptor_encodings,
                                       uint32_t& index) {
     switch (binding->descriptor_class) {
         case DescriptorClass::InlineUniform:
@@ -242,9 +242,9 @@ static std::tuple<uint32_t, uint32_t, vko::BufferRange> GetWriteDescriptorSetEnc
     }
 
     vko::BufferRange desc_set_encodings =
-        cb_sub_state.gpu_resources_manager.GetHostCoherentBufferRange(binding->count * sizeof(glsl::DescriptorEncoding));
+        cb_sub_state.gpu_resources_manager.GetHostCoherentBufferRange(binding->count * sizeof(shader::DescriptorEncoding));
 
-    auto desc_set_encodings_ptr = (glsl::DescriptorEncoding*)desc_set_encodings.offset_mapped_ptr;
+    auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)desc_set_encodings.offset_mapped_ptr;
     uint32_t index = 0;
     GetBindingEncodingsHelper(binding, desc_set_encodings_ptr, index);
 
@@ -255,7 +255,7 @@ struct DescriptorEncodingUpdateShader {
     static size_t GetSpirvSize() { return setup_descriptor_encoding_update_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return setup_descriptor_encoding_update_comp; }
 
-    glsl::DescriptorEncodingUpdateShaderPushData push_constants{};
+    shader::DescriptorEncodingUpdateShaderPushData push_constants{};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() { return {}; }
 
@@ -344,7 +344,7 @@ VkDeviceAddress DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& 
         return descriptor_encodings_.Address();
     }
 
-    auto desc_set_encodings_ptr = (glsl::DescriptorEncoding*)descriptor_encodings_.GetMappedPtr();
+    auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)descriptor_encodings_.GetMappedPtr();
 
     uint32_t index = 0;
     for (const auto& binding : base) {

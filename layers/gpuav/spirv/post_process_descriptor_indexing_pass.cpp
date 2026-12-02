@@ -73,7 +73,7 @@ bool PostProcessDescriptorIndexingPass::RequiresInstrumentation(const Function& 
         return false;
     }
 
-    if (meta.access_path->variable->interface_.set >= glsl::kDebugInputBindlessMaxDescSets) {
+    if (meta.access_path->variable->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return false;
     }

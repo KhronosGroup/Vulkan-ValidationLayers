@@ -476,7 +476,7 @@ void DebugPrintfPass::CreateBufferWriteFunction(uint32_t argument_count, uint32_
         // Matches the code
         //    error_payload.inst_offset | (stage_info.x << kStageId_Shift);
         // found in log_error.comp
-        const uint32_t shift_id = type_manager_.GetConstantUInt32(glsl::kStageId_Shift).Id();
+        const uint32_t shift_id = type_manager_.GetConstantUInt32(shader::kStageId_Shift).Id();
         const uint32_t shift_left_id = module_.TakeNextId();
         const uint32_t stage_info_x = function_param_ids[1];
         store_block.CreateInstruction(spv::OpShiftLeftLogical, {uint32_type_id, shift_left_id, stage_info_x, shift_id});

@@ -46,10 +46,11 @@ struct CopyMemoryIndirectValidationShader {
 
     struct EmptyPushData {
     } push_constants;
-    valpipe::BoundStorageBuffer api_input_buffer_binding = {glsl::kPreCopyMemoryIndirectBinding};
+    valpipe::BoundStorageBuffer api_input_buffer_binding = {shader::kPreCopyMemoryIndirectBinding};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() {
-        return {{glsl::kPreCopyMemoryIndirectBinding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
+        return {
+            {shader::kPreCopyMemoryIndirectBinding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr}};
     }
 
     std::vector<VkWriteDescriptorSet> GetDescriptorWrites() const {
@@ -156,7 +157,7 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
     CommandBufferSubState::ErrorLoggerFunc error_logger = [&gpuav, api_copy_info](
                                                               const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         if (GetErrorGroup(context.error_record) != kErrorGroup_GpuCopyMemoryIndirect) {
             return skip;

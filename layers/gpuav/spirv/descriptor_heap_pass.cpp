@@ -134,7 +134,7 @@ uint32_t DescriptorHeapPass::GetMapping(const AccessPath& access_path, bool is_s
     const Variable& variable = is_sampler ? *access_path.descriptor.sampler_variable : *access_path.variable;
     const DescriptorInterface& interface = variable.interface_;
     if (interface.IsHeap()) {
-        return glsl::kInst_DescriptorHeap_MappingIndexUntyped;
+        return shader::kInst_DescriptorHeap_MappingIndexUntyped;
     }
 
     for (uint32_t i = 0; i < module_.interface_.mapping_info->mappingCount; i++) {
@@ -152,7 +152,7 @@ uint32_t DescriptorHeapPass::GetMapping(const AccessPath& access_path, bool is_s
             const uint32_t encode_index = (uint32_t)module_.out_status.device.heap_mappings.size();
             module_.out_status.device.heap_mappings.emplace_back(HeapMappingStatus{i, interface.binding, variable.Id(), mapping});
 
-            if (encode_index >= glsl::kInst_DescriptorHeap_MappingIndexUntyped) {
+            if (encode_index >= shader::kInst_DescriptorHeap_MappingIndexUntyped) {
                 module_.InternalWarning(Name(),
                                         "Tried to use an index into VkShaderDescriptorSetAndBindingMappingInfoEXT::pMapping that "
                                         "is over 64k and not able to "
@@ -227,14 +227,14 @@ uint32_t DescriptorHeapPass::CreateFunctionCall(BasicBlock& block, InstructionIt
 
         const uint32_t desc_alignment_value = (uint32_t)GetDescriptorHeapAlignment(descriptor_heap_props, vk_desc_type);
         const uint32_t desc_alignment_shift = GetAlignmentShift(desc_alignment_value);
-        assert(desc_alignment_shift <= glsl::kInst_DescriptorHeap_AlignmentShiftMask);
+        assert(desc_alignment_shift <= shader::kInst_DescriptorHeap_AlignmentShiftMask);
 
         const uint32_t mapping_index_encoded = is_separate_sampler ? meta.mapping_index_sampler : meta.mapping_index_resource;
 
-        const uint32_t desc_encoding = (desc_type_mask << glsl::kInst_DescriptorHeap_DescriptorTypeShift) |
-                                       (desc_size_value << glsl::kInst_DescriptorHeap_DescriptorSizeShift) |
-                                       (mapping_index_encoded << glsl::kInst_DescriptorHeap_MappingIndexShift) |
-                                       (desc_alignment_shift & glsl::kInst_DescriptorHeap_AlignmentShiftMask);
+        const uint32_t desc_encoding = (desc_type_mask << shader::kInst_DescriptorHeap_DescriptorTypeShift) |
+                                       (desc_size_value << shader::kInst_DescriptorHeap_DescriptorSizeShift) |
+                                       (mapping_index_encoded << shader::kInst_DescriptorHeap_MappingIndexShift) |
+                                       (desc_alignment_shift & shader::kInst_DescriptorHeap_AlignmentShiftMask);
 
         desc_encoding_id = type_manager_.GetConstantUInt32(desc_encoding).Id();
     }
@@ -460,10 +460,10 @@ uint32_t DescriptorHeapPass::CreateFunctionCallCombinedSampler(BasicBlock& block
         const uint32_t mapping_index_encoded = meta.mapping_index_resource;
         const uint32_t desc_alignment_shift = GetAlignmentShift((uint32_t)descriptor_heap_props.samplerDescriptorAlignment);
 
-        const uint32_t desc_encoding = (desc_type_mask << glsl::kInst_DescriptorHeap_DescriptorTypeShift) |
-                                       (desc_size_value << glsl::kInst_DescriptorHeap_DescriptorSizeShift) |
-                                       (mapping_index_encoded << glsl::kInst_DescriptorHeap_MappingIndexShift) |
-                                       (desc_alignment_shift & glsl::kInst_DescriptorHeap_AlignmentShiftMask);
+        const uint32_t desc_encoding = (desc_type_mask << shader::kInst_DescriptorHeap_DescriptorTypeShift) |
+                                       (desc_size_value << shader::kInst_DescriptorHeap_DescriptorSizeShift) |
+                                       (mapping_index_encoded << shader::kInst_DescriptorHeap_MappingIndexShift) |
+                                       (desc_alignment_shift & shader::kInst_DescriptorHeap_AlignmentShiftMask);
         desc_encoding_id = type_manager_.GetConstantUInt32(desc_encoding).Id();
     }
 
@@ -636,12 +636,12 @@ bool DescriptorHeapPass::RequiresInstrumentation(const Function& function, const
 
     meta.target_instruction = &inst;
 
-    if (meta.mapping_index_resource != glsl::kInst_DescriptorHeap_MappingIndexUntyped) {
+    if (meta.mapping_index_resource != shader::kInst_DescriptorHeap_MappingIndexUntyped) {
         meta.mapping_ptr = &module_.out_status.device.heap_mappings[meta.mapping_index_resource].mapping_data;
     }
     // Get to do it again... because samplers
     if (descriptor_path.sampler_variable) {
-        if (meta.mapping_index_sampler != glsl::kInst_DescriptorHeap_MappingIndexUntyped) {
+        if (meta.mapping_index_sampler != shader::kInst_DescriptorHeap_MappingIndexUntyped) {
             meta.mapping_ptr_sampler = &module_.out_status.device.heap_mappings[meta.mapping_index_sampler].mapping_data;
         }
     };
@@ -654,12 +654,12 @@ bool DescriptorHeapPass::RequiresInstrumentation(const Function& function, const
     }
     meta.instrument_separate_sampler = descriptor_path.HasSampler() && !has_embedded_sampler;
 
-    if (meta.mapping_index_resource == glsl::kInst_DescriptorHeap_MappingIndexUntyped) {
+    if (meta.mapping_index_resource == shader::kInst_DescriptorHeap_MappingIndexUntyped) {
         meta.untyped_layout_resource = GetUntypedLayout(*meta.access_path->pointer_type, descriptor_path.heap_offset_member_index,
                                                         descriptor_path.has_heap_offset_member_index);
     }
     // again... because samplers
-    if (meta.mapping_index_sampler == glsl::kInst_DescriptorHeap_MappingIndexUntyped) {
+    if (meta.mapping_index_sampler == shader::kInst_DescriptorHeap_MappingIndexUntyped) {
         meta.untyped_layout_sampler =
             GetUntypedLayout(*descriptor_path.sampler_pointer_type, descriptor_path.sampler_heap_offset_member_index,
                              descriptor_path.has_heap_offset_member_index);
@@ -676,7 +676,7 @@ uint32_t DescriptorHeapPass::InstructionMeta::Hash(const uint32_t descriptor_ind
     const uint32_t desc_type = (uint32_t)vk_type;
 
     uint32_t hash = 0;
-    if (mapping_index_resource == glsl::kInst_DescriptorHeap_MappingIndexUntyped) {
+    if (mapping_index_resource == shader::kInst_DescriptorHeap_MappingIndexUntyped) {
         const bool is_sampler = vk_type == VK_DESCRIPTOR_TYPE_SAMPLER;
         const DescriptorHeapPass::UntypedLayout& untyped_layout = is_sampler ? untyped_layout_sampler : untyped_layout_resource;
         uint32_t hash_content[4] = {desc_type, descriptor_index, untyped_layout.offset_id, untyped_layout.array_stride_id};

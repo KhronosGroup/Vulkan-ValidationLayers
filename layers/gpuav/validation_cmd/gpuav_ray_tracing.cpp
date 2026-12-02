@@ -50,7 +50,7 @@ struct TraceRaysValidationShader {
     static size_t GetSpirvSize() { return validation_cmd_trace_rays_indirect_comp_size * sizeof(uint32_t); }
     static const uint32_t* GetSpirv() { return validation_cmd_trace_rays_indirect_comp; }
 
-    glsl::TraceRaysPushData push_constants{};
+    shader::TraceRaysPushData push_constants{};
 
     static std::vector<VkDescriptorSetLayoutBinding> GetDescriptorSetLayoutBindings() { return {}; }
 
@@ -119,7 +119,7 @@ void TraceRaysIndirect(Validator& gpuav, const Location& loc, CommandBufferSubSt
 
     CommandBufferSubState::ErrorLoggerFunc error_logger = [&gpuav](const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         if (GetErrorGroup(context.error_record) != kErrorGroup_GpuPreTraceRays) {
             return skip;
@@ -626,13 +626,13 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
                                                            blas_built_in_cmd_array = std::move(blas_built_in_cmd_array)](
                                                               const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         if (GetErrorGroup(context.error_record) != kErrorGroup_GpuPreBuildAccelerationStructures) {
             return skip;
         }
 
-        const uint64_t referenced_blas_addr = glsl::GetUint64(context.error_record + kValCmd_ErrorPayloadDword_0);
+        const uint64_t referenced_blas_addr = shader::GetUint64(context.error_record + kValCmd_ErrorPayloadDword_0);
         const uint32_t tlas_build_i = context.error_record[kValCmd_ErrorPayloadDword_2];
         const uint32_t as_instance_i = context.error_record[kValCmd_ErrorPayloadDword_3];
 
@@ -1259,7 +1259,7 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
     CommandBufferSubState::ErrorLoggerFunc error_logger = [&gpuav, error_infos = std::move(error_infos)](
                                                               const CommandBufferSubState::ErrorLoggerContext& context) {
         bool skip = false;
-        using namespace glsl;
+        using namespace shader;
 
         if (GetErrorGroup(context.error_record) != kErrorGroup_GpuPreBuildAccelerationStructures) {
             return skip;

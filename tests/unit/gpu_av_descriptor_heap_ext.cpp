@@ -1039,7 +1039,7 @@ TEST_F(NegativeGpuAVDescriptorHeapEXT, ResourceOOBShaderObjects) {
     m_command_buffer.EndRendering();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-11309", gpuav::glsl::kMaxErrorsPerCmd);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-11309", gpuav::shader::kMaxErrorsPerCmd);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }

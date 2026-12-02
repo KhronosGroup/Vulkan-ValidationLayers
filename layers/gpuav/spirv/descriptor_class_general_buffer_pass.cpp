@@ -140,7 +140,7 @@ bool DescriptorClassGeneralBufferPass::RequiresInstrumentation(const Function& f
         is_descriptor_array ? meta.access_path->pointer_type->inst_.Operand(0) : meta.access_path->pointer_type->Id();
     assert(type_manager_.FindTypeById(meta.descriptor_block_type_id)->spv_type_ == SpvType::kStruct && "unexpected block type");
 
-    if (meta.access_path->variable->interface_.set >= glsl::kDebugInputBindlessMaxDescSets) {
+    if (meta.access_path->variable->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return false;
     }

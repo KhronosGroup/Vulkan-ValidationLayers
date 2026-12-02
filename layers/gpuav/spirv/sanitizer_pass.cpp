@@ -34,7 +34,7 @@ namespace spirv {
 const static OfflineModule kOfflineModule = {instrumentation_sanitizer_comp, instrumentation_sanitizer_comp_size,
                                              UseErrorPayloadVariable};
 
-const static OfflineFunction kOfflineFunctions[glsl::kErrorSubCode_Sanitizer_Count] = {
+const static OfflineFunction kOfflineFunctions[shader::kErrorSubCode_Sanitizer_Count] = {
     {"empty", 0},
     {"inst_sanitizer_divide_by_zero", instrumentation_sanitizer_comp_function_0_offset},
     {"inst_sanitizer_image_gather", instrumentation_sanitizer_comp_function_1_offset},
@@ -46,7 +46,7 @@ const static OfflineFunction kOfflineFunctions[glsl::kErrorSubCode_Sanitizer_Cou
 };
 
 SanitizerPass::SanitizerPass(Module& module) : Pass(module, kOfflineModule) {
-    for (uint32_t i = 0; i < glsl::kErrorSubCode_Sanitizer_Count; i++) {
+    for (uint32_t i = 0; i < shader::kErrorSubCode_Sanitizer_Count; i++) {
         link_function_ids_[i] = 0;
     }
 }
@@ -226,7 +226,7 @@ uint32_t SanitizerPass::CreateFunctionCall(BasicBlock& block, InstructionIt* ins
     const uint32_t inst_position = meta.target_instruction->GetPositionOffset();
     const uint32_t inst_position_id = type_manager_.CreateConstantUInt32(inst_position).Id();
 
-    if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_DivideZero) {
+    if (meta.sub_code == shader::kErrorSubCode_Sanitizer_DivideZero) {
         const uint32_t is_invalid_id = DivideByZeroCheck(block, inst_it, meta);
 
         const uint32_t bool_type = type_manager_.GetTypeBool().Id();
@@ -236,7 +236,7 @@ uint32_t SanitizerPass::CreateFunctionCall(BasicBlock& block, InstructionIt* ins
         block.CreateInstruction(
             spv::OpFunctionCall,
             {bool_type, function_result, function_def, is_invalid_id, inst_position_id, opcode_id, vector_size_id}, inst_it);
-    } else if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_ImageGather) {
+    } else if (meta.sub_code == shader::kErrorSubCode_Sanitizer_ImageGather) {
         const uint32_t void_type = type_manager_.GetTypeVoid().Id();
         // If the OpConstant was a signed int, this will "cast" it by making a new OpConstant with the same value
         const uint32_t component_value_id = type_manager_.CreateConstantUInt32(meta.constant_value).Id();
@@ -245,7 +245,7 @@ uint32_t SanitizerPass::CreateFunctionCall(BasicBlock& block, InstructionIt* ins
         const_cast<Instruction*>(meta.target_instruction)->UpdateWord(5, safe_value_id);
         block.CreateInstruction(spv::OpFunctionCall,
                                 {void_type, function_result, function_def, inst_position_id, component_value_id}, inst_it);
-    } else if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_Pow) {
+    } else if (meta.sub_code == shader::kErrorSubCode_Sanitizer_Pow) {
         const uint32_t is_invalid_id = PowCheck(block, inst_it, meta);
 
         const uint32_t bool_type = type_manager_.GetTypeBool().Id();
@@ -292,12 +292,12 @@ uint32_t SanitizerPass::CreateFunctionCall(BasicBlock& block, InstructionIt* ins
             spv::OpFunctionCall,
             {bool_type, function_result, function_def, is_invalid_id, inst_position_id, vector_size_id, x_value_id, y_value_id},
             inst_it);
-    } else if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_Atan2) {
+    } else if (meta.sub_code == shader::kErrorSubCode_Sanitizer_Atan2) {
         const uint32_t is_invalid_id = Atan2Check(block, inst_it, meta);
         const uint32_t bool_type = type_manager_.GetTypeBool().Id();
         block.CreateInstruction(spv::OpFunctionCall, {bool_type, function_result, function_def, is_invalid_id, inst_position_id},
                                 inst_it);
-    } else if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_Fminmax) {
+    } else if (meta.sub_code == shader::kErrorSubCode_Sanitizer_Fminmax) {
         const BoolResultXY is_invalid_id = FminmaxCheck(block, inst_it, meta);
         const uint32_t bool_type = type_manager_.GetTypeBool().Id();
         const uint32_t vector_size = meta.result_type->VectorSize();
@@ -307,7 +307,7 @@ uint32_t SanitizerPass::CreateFunctionCall(BasicBlock& block, InstructionIt* ins
                                 {bool_type, function_result, function_def, is_invalid_id.x, is_invalid_id.y, inst_position_id,
                                  vector_size_id, glsl_opcode_id},
                                 inst_it);
-    } else if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_CoopMatAlignment) {
+    } else if (meta.sub_code == shader::kErrorSubCode_Sanitizer_CoopMatAlignment) {
         const bool is_load = meta.target_instruction->Opcode() == spv::OpCooperativeMatrixLoadKHR;
         const uint32_t stride_id = is_load ? meta.target_instruction->Word(5) : meta.target_instruction->Word(4);
         const uint32_t pointer_id = is_load ? meta.target_instruction->Word(3) : meta.target_instruction->Word(1);
@@ -326,7 +326,7 @@ uint32_t SanitizerPass::CreateFunctionCall(BasicBlock& block, InstructionIt* ins
                                 {bool_type, function_result, function_def, stride_uint_id, element_size_id, alignment_id,
                                  pointer_address_id, element_index_id, inst_position_id, opcode_id},
                                 inst_it);
-    } else if (meta.sub_code == glsl::kErrorSubCode_Sanitizer_CopyMemorySizedSize) {
+    } else if (meta.sub_code == shader::kErrorSubCode_Sanitizer_CopyMemorySizedSize) {
         const uint32_t size_id = CastToUint32(meta.target_instruction->Word(3), block, inst_it);
         const uint32_t bool_type = type_manager_.GetTypeBool().Id();
         const uint32_t required_multiple_id = type_manager_.CreateConstantUInt32(meta.constant_value).Id();
@@ -466,7 +466,7 @@ bool SanitizerPass::RequiresInstrumentation(const Function& function, const Inst
         }
 
         meta.result_type = type_manager_.FindTypeById(inst.TypeId());
-        meta.sub_code = glsl::kErrorSubCode_Sanitizer_DivideZero;
+        meta.sub_code = shader::kErrorSubCode_Sanitizer_DivideZero;
         return true;
     } else if (opcode == spv::OpImageGather) {
         // 04664 requires this to be a constant
@@ -474,7 +474,7 @@ bool SanitizerPass::RequiresInstrumentation(const Function& function, const Inst
             const uint32_t constant_value = constant->GetValueUint32();
             assert(!constant->is_spec_constant_);
             if (constant_value > 3) {
-                meta.sub_code = glsl::kErrorSubCode_Sanitizer_ImageGather;
+                meta.sub_code = shader::kErrorSubCode_Sanitizer_ImageGather;
                 meta.skip_safe_mode = true;
                 meta.constant_value = constant_value;
                 return true;
@@ -483,11 +483,11 @@ bool SanitizerPass::RequiresInstrumentation(const Function& function, const Inst
     } else if (opcode == spv::OpExtInst && inst.Word(3) == glsl_std450_id_) {
         uint32_t glsl_opcode = inst.Word(4);
         if (glsl_opcode == GLSLstd450Pow) {
-            meta.sub_code = glsl::kErrorSubCode_Sanitizer_Pow;
+            meta.sub_code = shader::kErrorSubCode_Sanitizer_Pow;
         } else if (glsl_opcode == GLSLstd450Atan2) {
-            meta.sub_code = glsl::kErrorSubCode_Sanitizer_Atan2;
+            meta.sub_code = shader::kErrorSubCode_Sanitizer_Atan2;
         } else if (glsl_opcode == GLSLstd450FMin || glsl_opcode == GLSLstd450FMax) {
-            meta.sub_code = glsl::kErrorSubCode_Sanitizer_Fminmax;
+            meta.sub_code = shader::kErrorSubCode_Sanitizer_Fminmax;
             meta.glsl_opcode = glsl_opcode;
         } else {
             return false;
@@ -505,7 +505,7 @@ bool SanitizerPass::RequiresInstrumentation(const Function& function, const Inst
             return false;
         }
 
-        meta.sub_code = glsl::kErrorSubCode_Sanitizer_CoopMatAlignment;
+        meta.sub_code = shader::kErrorSubCode_Sanitizer_CoopMatAlignment;
         meta.constant_value = required_alignment;
         meta.element_size = cma.element_size;
         meta.skip_safe_mode = true;
@@ -525,7 +525,7 @@ bool SanitizerPass::RequiresInstrumentation(const Function& function, const Inst
         if (required_multiple == 1) {
             return false;
         }
-        meta.sub_code = glsl::kErrorSubCode_Sanitizer_CopyMemorySizedSize;
+        meta.sub_code = shader::kErrorSubCode_Sanitizer_CopyMemorySizedSize;
         meta.constant_value = required_multiple;
         meta.storage_classes = uint32_t(target_sc) | (uint32_t(source_sc) << 16);
         return true;

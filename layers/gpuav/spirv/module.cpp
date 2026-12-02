@@ -771,11 +771,11 @@ void Module::LinkFunctions(const LinkInfo& info) {
                 new_op_constant[1] = new_inst->Word(1);
                 new_op_constant[2] = new_inst->Word(2);
                 const uint32_t value = new_inst->Word(3);
-                if (value == glsl::kLinkShaderId) {
+                if (value == shader::kLinkShaderId) {
                     new_op_constant[3] = interface_.unique_shader_id;
-                } else if (value == glsl::kInstErrorBufferLengthId) {
+                } else if (value == shader::kInstErrorBufferLengthId) {
                     new_op_constant[3] = settings_.error_buffer_data_length;
-                } else if (value == glsl::kDescriptorHashingCapacity) {
+                } else if (value == shader::kDescriptorHashingCapacity) {
                     new_op_constant[3] = settings_.descriptor_hashing_total_descriptors;
                 }
                 new_inst.reset(new Instruction(new_op_constant, kLinkedInstruction));

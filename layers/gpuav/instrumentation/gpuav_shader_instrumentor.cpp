@@ -125,8 +125,8 @@ void GpuShaderInstrumentor::SetupDescriptorBuffers(const Location& loc) {
 
     // We don't use dynamic offset in descriptor buffer, instead we just map the offset each call
     // This isn't ideal to set like this, will not be a problem when we get Root Node working
-    instrumentation_bindings_[glsl::kBindingInstActionIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    instrumentation_bindings_[glsl::kBindingInstCmdResourceIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    instrumentation_bindings_[shader::kBindingInstActionIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+    instrumentation_bindings_[shader::kBindingInstCmdResourceIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
 
     const VkDescriptorSetLayoutCreateInfo descriptor_buffer_dsl_info = {
         VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, nullptr, VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT,
@@ -175,15 +175,15 @@ void GpuShaderInstrumentor::SetupDescriptorBuffers(const Location& loc) {
     DispatchGetDescriptorSetLayoutSizeEXT(device, instrumentation_desc_layout_[vvl::DescriptorModeBuffer],
                                           &resource_descriptor_buffer_stride_);
 
-    resource_descriptor_buffer_offsets_.resize(glsl::kTotalBindings);
-    for (uint32_t i = 0; i < glsl::kTotalBindings; i++) {
+    resource_descriptor_buffer_offsets_.resize(shader::kTotalBindings);
+    for (uint32_t i = 0; i < shader::kTotalBindings; i++) {
         DispatchGetDescriptorSetLayoutBindingOffsetEXT(device, instrumentation_desc_layout_[vvl::DescriptorModeBuffer], i,
                                                        &resource_descriptor_buffer_offsets_[i]);
     }
 
     // Revert, because classic needs for fixing disturbed pipelines
-    instrumentation_bindings_[glsl::kBindingInstActionIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
-    instrumentation_bindings_[glsl::kBindingInstCmdResourceIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
+    instrumentation_bindings_[shader::kBindingInstActionIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
+    instrumentation_bindings_[shader::kBindingInstCmdResourceIndex].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC;
 }
 
 void GpuShaderInstrumentor::SetupDescriptorHeap(const Location& loc) {
@@ -191,7 +191,7 @@ void GpuShaderInstrumentor::SetupDescriptorHeap(const Location& loc) {
         return;
     }
 
-    heap_indirect_buffer_stride_ = sizeof(VkDeviceAddress) * glsl::kTotalBindings;
+    heap_indirect_buffer_stride_ = sizeof(VkDeviceAddress) * shader::kTotalBindings;
 
     const VkPhysicalDeviceDescriptorHeapPropertiesEXT& descriptor_heap_props = phys_dev_ext_props.descriptor_heap_props;
     push_data_offset_ = static_cast<uint32_t>(descriptor_heap_props.maxPushDataSize) - 8u;
@@ -266,7 +266,7 @@ void GpuShaderInstrumentor::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateI
     instrumentation_device_settings_.disable_dontinline = gpuav_settings.debug_disable_dontinline;
     instrumentation_device_settings_.support_non_semantic_info =
         IsExtEnabled(extensions.vk_khr_shader_non_semantic_info) && !IsExtEnabled(extensions.vk_khr_portability_subset);
-    instrumentation_device_settings_.error_buffer_data_length = glsl::kErrorBufferDataLength;
+    instrumentation_device_settings_.error_buffer_data_length = shader::kErrorBufferDataLength;
     instrumentation_device_settings_.debug_printf_buffer_size = gpuav_settings.debug_printf_buffer_size;
     instrumentation_device_settings_.descriptor_hashing = global_settings.descriptor_hashing;
     instrumentation_device_settings_.descriptor_hashing_total_descriptors = global_settings.descriptor_hashing_total_descriptors;
@@ -1428,7 +1428,7 @@ void GpuShaderInstrumentor::AddDescriptorHeapMappings(VkBaseOutStructure* create
         reinterpret_cast<const vku::safe_VkShaderDescriptorSetAndBindingMappingInfoEXT*>(
             vku::FindStructInPNextChain<VkShaderDescriptorSetAndBindingMappingInfoEXT>(create_info->pNext));
 
-    uint32_t mapping_count = glsl::kTotalBindings;
+    uint32_t mapping_count = shader::kTotalBindings;
     uint32_t app_mapping_count = 0;
     if (mapping_info) {
         app_mapping_count = mapping_info->mappingCount;
@@ -1442,7 +1442,7 @@ void GpuShaderInstrumentor::AddDescriptorHeapMappings(VkBaseOutStructure* create
         }
     }
 
-    for (uint32_t i = 0; i < glsl::kTotalBindings; i++) {
+    for (uint32_t i = 0; i < shader::kTotalBindings; i++) {
         vku::safe_VkDescriptorSetAndBindingMappingEXT& mapping = new_mappings[app_mapping_count + i];
         mapping = vku::safe_VkDescriptorSetAndBindingMappingEXT();
         mapping.descriptorSet = instrumentation_desc_set_bind_index_;
@@ -1936,10 +1936,10 @@ void GpuShaderInstrumentor::InstrumentShader(const vvl::span<const uint32_t>& in
         return;
     }
 
-    if (interface.unique_shader_id >= glsl::kMaxInstrumentedShaders) {
+    if (interface.unique_shader_id >= shader::kMaxInstrumentedShaders) {
         InternalWarning(device, interface.loc, "kMaxInstrumentedShaders limit has been hit, no shaders can be instrumented.");
         return;
-    } else if ((input_spirv.size() * sizeof(uint32_t)) > (1 << glsl::kStageId_Shift)) {
+    } else if ((input_spirv.size() * sizeof(uint32_t)) > (1 << shader::kStageId_Shift)) {
         // If we are hitting this, will need to rethink limit (if someone hits this, please raise an issue!)
         InternalWarning(
             device, interface.loc,
@@ -2058,7 +2058,7 @@ void GpuShaderInstrumentor::InstrumentShader(const vvl::span<const uint32_t>& in
     // 2. We might want to debug the above passes and want to inject our own debug printf calls
     if (gpuav_settings.debug_printf_enabled) {
         // binding slot allows debug printf to be slotted in the same set as GPU-AV if needed
-        spirv::DebugPrintfPass pass(module, internal_only_debug_printf_, glsl::kBindingInstDebugPrintf);
+        spirv::DebugPrintfPass pass(module, internal_only_debug_printf_, shader::kBindingInstDebugPrintf);
         out_status.host.has_debug_printf = pass.Run();
         modified |= out_status.host.has_debug_printf;
     }
@@ -2162,26 +2162,26 @@ static std::string LookupDebugUtilsNameNoLock(const DebugReport* debug_report, c
 
 // Generate the stage-specific part of the message.
 static void GenerateStageMessage(std::ostringstream& ss, const uint32_t* error_record, const std::vector<uint32_t>& instructions) {
-    const uint32_t stage_id = error_record[glsl::kHeader_StageInstructionIdOffset] >> glsl::kStageId_Shift;
-    const uint32_t stage_info_0 = error_record[glsl::kHeader_StageInfoOffset_0];
-    const uint32_t stage_info_1 = error_record[glsl::kHeader_StageInfoOffset_1];
-    const uint32_t stage_info_2 = error_record[glsl::kHeader_StageInfoOffset_2];
+    const uint32_t stage_id = error_record[shader::kHeader_StageInstructionIdOffset] >> shader::kStageId_Shift;
+    const uint32_t stage_info_0 = error_record[shader::kHeader_StageInfoOffset_0];
+    const uint32_t stage_info_1 = error_record[shader::kHeader_StageInfoOffset_1];
+    const uint32_t stage_info_2 = error_record[shader::kHeader_StageInfoOffset_2];
 
     switch (stage_id) {
-        case glsl::kExecutionModel_Vertex: {
+        case shader::kExecutionModel_Vertex: {
             ss << "Stage = Vertex. Vertex Index = " << stage_info_0 << " Instance Index = " << stage_info_1 << ". ";
         } break;
-        case glsl::kExecutionModel_TessellationControl: {
+        case shader::kExecutionModel_TessellationControl: {
             ss << "Stage = Tessellation Control.  Invocation ID = " << stage_info_0 << ", Primitive ID = " << stage_info_1;
         } break;
-        case glsl::kExecutionModel_TessellationEvaluation: {
+        case shader::kExecutionModel_TessellationEvaluation: {
             ss << "Stage = Tessellation Eval.  Primitive ID = " << stage_info_0 << ", TessCoord (u, v) = (" << stage_info_1 << ", "
                << stage_info_2 << "). ";
         } break;
-        case glsl::kExecutionModel_Geometry: {
+        case shader::kExecutionModel_Geometry: {
             ss << "Stage = Geometry.  Primitive ID = " << stage_info_0 << " Invocation ID = " << stage_info_1 << ". ";
         } break;
-        case glsl::kExecutionModel_Fragment: {
+        case shader::kExecutionModel_Fragment: {
             // Should use std::bit_cast but requires c++20
             // need memcpy or -Wstrict-aliasing will yell
             float x_coord;
@@ -2190,47 +2190,47 @@ static void GenerateStageMessage(std::ostringstream& ss, const uint32_t* error_r
             std::memcpy(&y_coord, &stage_info_1, sizeof(float));
             ss << "Stage = Fragment.  Fragment coord (x,y) = (" << x_coord << ", " << y_coord << "). ";
         } break;
-        case glsl::kExecutionModel_GLCompute: {
+        case shader::kExecutionModel_GLCompute: {
             ss << "Stage = Compute.  Global invocation ID (x, y, z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << ")";
         } break;
-        case glsl::kExecutionModel_RayGenerationKHR: {
+        case shader::kExecutionModel_RayGenerationKHR: {
             ss << "Stage = Ray Generation.  Global Launch ID (x,y,z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << "). ";
         } break;
-        case glsl::kExecutionModel_IntersectionKHR: {
+        case shader::kExecutionModel_IntersectionKHR: {
             ss << "Stage = Intersection.  Global Launch ID (x,y,z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << "). ";
         } break;
-        case glsl::kExecutionModel_AnyHitKHR: {
+        case shader::kExecutionModel_AnyHitKHR: {
             ss << "Stage = Any Hit.  Global Launch ID (x,y,z) = (" << stage_info_0 << ", " << stage_info_1 << ", " << stage_info_2
                << "). ";
         } break;
-        case glsl::kExecutionModel_ClosestHitKHR: {
+        case shader::kExecutionModel_ClosestHitKHR: {
             ss << "Stage = Closest Hit.  Global Launch ID (x,y,z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << "). ";
         } break;
-        case glsl::kExecutionModel_MissKHR: {
+        case shader::kExecutionModel_MissKHR: {
             ss << "Stage = Miss.  Global Launch ID (x,y,z) = (" << stage_info_0 << ", " << stage_info_1 << ", " << stage_info_2
                << "). ";
         } break;
-        case glsl::kExecutionModel_CallableKHR: {
+        case shader::kExecutionModel_CallableKHR: {
             ss << "Stage = Callable.  Global Launch ID (x,y,z) = (" << stage_info_0 << ", " << stage_info_1 << ", " << stage_info_2
                << "). ";
         } break;
-        case glsl::kExecutionModel_TaskEXT: {
+        case shader::kExecutionModel_TaskEXT: {
             ss << "Stage = TaskEXT. Global invocation ID (x, y, z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << ")";
         } break;
-        case glsl::kExecutionModel_MeshEXT: {
+        case shader::kExecutionModel_MeshEXT: {
             ss << "Stage = MeshEXT. Global invocation ID (x, y, z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << ")";
         } break;
-        case glsl::kExecutionModel_TaskNV: {
+        case shader::kExecutionModel_TaskNV: {
             ss << "Stage = TaskNV. Global invocation ID (x, y, z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << ")";
         } break;
-        case glsl::kExecutionModel_MeshNV: {
+        case shader::kExecutionModel_MeshNV: {
             ss << "Stage = MeshNV. Global invocation ID (x, y, z) = (" << stage_info_0 << ", " << stage_info_1 << ", "
                << stage_info_2 << ")";
         } break;
@@ -2289,7 +2289,7 @@ std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer comm
         }
         ss << std::hex << std::noshowbase;
 
-        const uint32_t unique_shader_id = error_record[glsl::kHeader_ShaderIdErrorOffset] & glsl::kShaderIdMask;
+        const uint32_t unique_shader_id = error_record[shader::kHeader_ShaderIdErrorOffset] & shader::kShaderIdMask;
         if (instrumented_shader->shader_module == VK_NULL_HANDLE) {
             ss << "Shader Object " << LookupDebugUtilsNameNoLock(debug_report, HandleToUint64(instrumented_shader->shader_object))
                << "(0x" << HandleToUint64(instrumented_shader->shader_object) << ") (internal ID " << std::dec << unique_shader_id
@@ -2308,7 +2308,8 @@ std::string GpuShaderInstrumentor::GenerateDebugInfoMessage(VkCommandBuffer comm
     }
     ss << std::dec << std::noshowbase;
 
-    const uint32_t instruction_position_offset = error_record[glsl::kHeader_StageInstructionIdOffset] & glsl::kInstructionId_Mask;
+    const uint32_t instruction_position_offset =
+        error_record[shader::kHeader_StageInstructionIdOffset] & shader::kInstructionId_Mask;
     ::spirv::FindShaderSource(ss, instrumented_shader->original_spirv, instruction_position_offset,
                               gpuav_settings.debug_printf_only);
 

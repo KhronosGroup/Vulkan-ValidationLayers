@@ -145,7 +145,7 @@ bool DescriptorClassTexelBufferPass::RequiresInstrumentation(const Function& fun
         meta.descriptor_var = type_manager_.FindVariableById(var_inst->ResultId());
     }
 
-    if (meta.descriptor_var->interface_.set >= glsl::kDebugInputBindlessMaxDescSets) {
+    if (meta.descriptor_var->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return false;
     }

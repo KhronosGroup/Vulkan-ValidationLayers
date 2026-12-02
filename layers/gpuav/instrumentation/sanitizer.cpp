@@ -67,7 +67,7 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
         CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
             [](Validator& gpuav, const Location& loc, const uint32_t* error_record, const InstrumentedShader*,
                InstrumentationError& out_error) {
-                using namespace glsl;
+                using namespace shader;
                 bool error_found = false;
                 if (GetErrorGroup(error_record) != kErrorGroup_InstSanitizer) {
                     return error_found;

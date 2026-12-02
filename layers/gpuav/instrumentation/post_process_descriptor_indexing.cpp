@@ -42,7 +42,7 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
             PostProcessingCbState& pp_cb_state = cb.shared_resources_cache.GetOrCreate<PostProcessingCbState>();
 
             pp_cb_state.last_desc_set_binding_to_post_process_buffers_lut =
-                cb.gpu_resources_manager.GetDeviceLocalBufferRange(sizeof(glsl::PostProcessSSBO));
+                cb.gpu_resources_manager.GetDeviceLocalBufferRange(sizeof(shader::PostProcessSSBO));
 
             desc_binding_cmd.desc_set_binding_to_post_process_buffers_lut =
                 pp_cb_state.last_desc_set_binding_to_post_process_buffers_lut;
@@ -74,7 +74,7 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                 out_update.address = dummy_buffer_range.offset_address;
             }
 
-            out_update.binding = glsl::kBindingInstPostProcess;
+            out_update.binding = shader::kBindingInstPostProcess;
         });
 
     cb.on_pre_cb_submission_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,
@@ -115,7 +115,7 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                     // But the lock was only guarding against GPU-AV sub state, not the base state, so
                     // base.GetNonInlineDescriptorCount() access were not fully protected
                     const VkDeviceSize pp_buffer_size =
-                        desc_set_state.base.GetNonInlineDescriptorCount() * sizeof(glsl::PostProcessDescriptorIndexSlot);
+                        desc_set_state.base.GetNonInlineDescriptorCount() * sizeof(shader::PostProcessDescriptorIndexSlot);
 
                     if (pp_buffer_size == 0) {
                         continue;
@@ -179,17 +179,17 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
             using DescriptorAccessMap = vvl::unordered_map<uint32_t, std::vector<DescriptorAccess>>;
             DescriptorAccessMap descriptor_access_map;
             {
-                auto slot_ptr = (glsl::PostProcessDescriptorIndexSlot*)staging_buffer.GetHostBufferPtr();
+                auto slot_ptr = (shader::PostProcessDescriptorIndexSlot*)staging_buffer.GetHostBufferPtr();
 
                 const std::vector<gpuav::spirv::BindingLayout>& binding_layouts = SubState(*desc_set).GetBindingLayouts();
                 for (uint32_t binding = 0; binding < binding_layouts.size(); binding++) {
                     const gpuav::spirv::BindingLayout& binding_layout = binding_layouts[binding];
                     for (uint32_t descriptor_i = 0; descriptor_i < binding_layout.count; descriptor_i++) {
-                        const glsl::PostProcessDescriptorIndexSlot slot = slot_ptr[binding_layout.start + descriptor_i];
-                        if (slot.meta_data & glsl::kPostProcessMetaMaskAccessed) {
-                            const uint32_t unique_shader_id = slot.meta_data & glsl::kShaderIdMask;
-                            const uint32_t error_logger_i = (slot.meta_data & glsl::kPostProcessMetaMaskErrorLoggerIndex) >>
-                                                            glsl::kPostProcessMetaShiftErrorLoggerIndex;
+                        const shader::PostProcessDescriptorIndexSlot slot = slot_ptr[binding_layout.start + descriptor_i];
+                        if (slot.meta_data & shader::kPostProcessMetaMaskAccessed) {
+                            const uint32_t unique_shader_id = slot.meta_data & shader::kShaderIdMask;
+                            const uint32_t error_logger_i = (slot.meta_data & shader::kPostProcessMetaMaskErrorLoggerIndex) >>
+                                                            shader::kPostProcessMetaShiftErrorLoggerIndex;
                             descriptor_access_map[unique_shader_id].emplace_back(DescriptorAccess{
                                 binding, descriptor_i, slot.variable_id, slot.instruction_position_offset, error_logger_i});
                         }
