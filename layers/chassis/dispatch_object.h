@@ -182,8 +182,6 @@ DispatchDevice* GetDispatchDevice(VkCommandBuffer);
 DispatchDevice* GetDispatchDevice(VkExternalComputeQueueNV);
 void FreeDispatchDevice(void* key);
 
-void FreeAllDispatchObjects();
-
 struct TemplateState {
     VkDescriptorUpdateTemplate desc_update_template;
     vku::safe_VkDescriptorUpdateTemplateCreateInfo create_info;
@@ -268,7 +266,7 @@ class HandleWrapper : public Logger {
     void UnwrapShaderObjectCreateInfoHandles(vku::safe_VkShaderCreateInfoEXT& safe_ci);
 
     static std::atomic<uint64_t> global_unique_id;
-    static vvl::concurrent_unordered_map<uint64_t, uint64_t, 4, HashedUint64> unique_id_mapping;
+    static vvl::concurrent_unordered_map<uint64_t, uint64_t, 4, HashedUint64>& unique_id_mapping;
     static bool wrap_handles;
 
     // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13329

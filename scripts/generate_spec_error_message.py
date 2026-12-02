@@ -328,14 +328,17 @@ const VuidEntry kVuidEntries[] = {
 }  // namespace
 
 const vvl::unordered_map<std::string_view, vuid_info>& GetVuidMap() {
-    static const vvl::unordered_map<std::string_view, vuid_info> vuid_map = [] {
-        vvl::unordered_map<std::string_view, vuid_info> map;
+    // Intentionally leaked. An app can call Vulkan from an atexit() handler or a global destructor that runs after our static
+    // destructors, and a message reported then still looks up the spec text. A destroyed map is undefined behavior to read.
+    static const vvl::unordered_map<std::string_view, vuid_info>& vuid_map = *[] {
+        auto* map_ptr = new vvl::unordered_map<std::string_view, vuid_info>();
+        auto& map = *map_ptr;
         map.reserve(std::size(kVuidEntries));
         for (const VuidEntry& entry : kVuidEntries) {
             map.emplace(std::string_view(entry.vuid, entry.vuid_length),
                         vuid_info{std::string_view(entry.spec_text, entry.spec_text_length), kVuidPages[entry.page]});
         }
-        return map;
+        return map_ptr;
     }();
     return vuid_map;
 }

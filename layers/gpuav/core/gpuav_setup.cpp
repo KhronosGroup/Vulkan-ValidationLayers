@@ -510,8 +510,8 @@ void Validator::DestroySubstate() {
 
 // In normal operation, the substate are already removed from tracked objects by the time
 // we get here, because Validator::DestroySubstate() is called during DestroyDevice().
-// However, if the DeviceDispatch is destroyed during exit, by FreeAllDispatchObjects(), then DestroyDevice()
-// is never called.
+// However, if the app destroys its VkInstance without destroying the VkDevice, the DeviceDispatch is destroyed when the
+// layer is unloaded, and DestroyDevice() is never called.
 // We end up in a situation where GPUAV substates would survive the Validator, only to be later freed as
 // the states themselves are destroyed.
 // We can't let it happen in this order since some substates keep a reference to the validator to run cleanup code,

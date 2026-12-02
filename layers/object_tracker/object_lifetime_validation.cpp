@@ -26,8 +26,17 @@
 
 namespace object_lifetimes {
 
-static std::shared_mutex lifetime_set_mutex;
-static vvl::unordered_set<Tracker*> lifetime_set;
+// Heap allocated for the same reason as the dispatch maps, see DispatchMapsCleanup
+static auto& lifetime_set_mutex = *new std::shared_mutex();
+static auto& lifetime_set = *new vvl::unordered_set<Tracker*>();
+static struct LifetimeSetCleanup {
+    ~LifetimeSetCleanup() {
+        if (lifetime_set.empty()) {
+            delete &lifetime_set;
+            delete &lifetime_set_mutex;
+        }
+    }
+} lifetime_set_cleanup;
 
 Instance::Instance(vvl::DispatchInstance* dispatch)
     : BaseInstance(dispatch, LayerObjectTypeObjectTracker), tracker(debug_report) {
