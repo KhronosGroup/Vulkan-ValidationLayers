@@ -1704,7 +1704,7 @@ bool CoreChecks::ValidateCmdExecuteCommandsDynamicRenderingSecondary(const vvl::
     bool skip = false;
     const LogObjectList objlist(cb_state.Handle(), secondary_cb_state.Handle(), secondary_rp_state.Handle());
     if (const auto* location_info =
-            vku::FindStructInPNextChain<VkRenderingAttachmentLocationInfo>(secondary_rp_state.inheritance_rendering_info.pNext)) {
+            vku::FindStructInPNextChain<VkRenderingAttachmentLocationInfo>(secondary_cb_state.inheritance_info.pNext)) {
         skip |= ValidateRenderingAttachmentLocations(*location_info, objlist, secondary_cb_loc.dot(Field::pNext));
 
         const bool cmd_set = cb_state.rendering_attachments.set_color_locations;
@@ -1734,7 +1734,7 @@ bool CoreChecks::ValidateCmdExecuteCommandsDynamicRenderingSecondary(const vvl::
     }
 
     if (const auto* index_info =
-            vku::FindStructInPNextChain<VkRenderingInputAttachmentIndexInfo>(secondary_rp_state.inheritance_rendering_info.pNext)) {
+            vku::FindStructInPNextChain<VkRenderingInputAttachmentIndexInfo>(secondary_cb_state.inheritance_info.pNext)) {
         skip |= ValidateRenderingInputAttachmentIndices(*index_info, objlist, secondary_cb_loc.dot(Field::pNext));
 
         const bool cmd_set = cb_state.rendering_attachments.set_color_indexes;

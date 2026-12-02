@@ -1809,6 +1809,69 @@ TEST_F(NegativeDynamicRenderingLocalRead, RenderingInputAttachmentIndexInfoMisma
     begin_record_and_verify_cmd_buffers(secondary_cmd_buffer_begin_info);
 }
 
+TEST_F(NegativeDynamicRenderingLocalRead, ExecuteCommandsMismatchInheritanceChainOrder) {
+    RETURN_IF_SKIP(InitBasicDynamicRenderingLocalRead());
+    InitDynamicRenderTarget();
+
+    const VkFormat format = m_renderTargets[0]->Format();
+    const uint32_t unused = VK_ATTACHMENT_UNUSED;
+    uint32_t primary_locations[1] = {0};
+    uint32_t primary_indices[1] = {1};
+    uint32_t secondary_locations[1] = {1};
+    uint32_t secondary_indices[1] = {0};
+
+    VkRenderingAttachmentLocationInfo primary_location_info = vku::InitStructHelper();
+    primary_location_info.colorAttachmentCount = 1;
+    primary_location_info.pColorAttachmentLocations = primary_locations;
+    VkRenderingInputAttachmentIndexInfo primary_index_info = vku::InitStructHelper();
+    primary_index_info.colorAttachmentCount = 1;
+    primary_index_info.pColorAttachmentInputIndices = primary_indices;
+    primary_index_info.pDepthInputAttachmentIndex = &unused;
+    primary_index_info.pStencilInputAttachmentIndex = &unused;
+
+    VkCommandBufferInheritanceRenderingInfo inheritance_rendering_info = vku::InitStructHelper();
+    inheritance_rendering_info.colorAttachmentCount = 1;
+    inheritance_rendering_info.pColorAttachmentFormats = &format;
+    inheritance_rendering_info.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+    VkRenderingInputAttachmentIndexInfo secondary_index_info = vku::InitStructHelper(&inheritance_rendering_info);
+    secondary_index_info.colorAttachmentCount = 1;
+    secondary_index_info.pColorAttachmentInputIndices = secondary_indices;
+    secondary_index_info.pDepthInputAttachmentIndex = &unused;
+    secondary_index_info.pStencilInputAttachmentIndex = &unused;
+    VkRenderingAttachmentLocationInfo secondary_location_info = vku::InitStructHelper(&secondary_index_info);
+    secondary_location_info.colorAttachmentCount = 1;
+    secondary_location_info.pColorAttachmentLocations = secondary_locations;
+    VkCommandBufferInheritanceInfo inheritance_info = vku::InitStructHelper(&secondary_location_info);
+
+    VkCommandBufferBeginInfo begin_info = vku::InitStructHelper();
+    begin_info.flags = VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
+    begin_info.pInheritanceInfo = &inheritance_info;
+    vkt::CommandBuffer secondary(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary.Begin(&begin_info);
+    secondary.End();
+
+    VkRenderingAttachmentInfo color_attachment = vku::InitStructHelper();
+    color_attachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color_attachment.imageView = GetDynamicRenderTarget();
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.flags = VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT;
+    rendering_info.renderArea = GetRenderTargetArea();
+    rendering_info.layerCount = 1;
+    rendering_info.colorAttachmentCount = 1;
+    rendering_info.pColorAttachments = &color_attachment;
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRendering(rendering_info);
+    vk::CmdSetRenderingAttachmentLocationsKHR(m_command_buffer, &primary_location_info);
+    vk::CmdSetRenderingInputAttachmentIndicesKHR(m_command_buffer, &primary_index_info);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdExecuteCommands-pCommandBuffers-09504");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdExecuteCommands-pCommandBuffers-09505");
+    vk::CmdExecuteCommands(m_command_buffer, 1, &secondary.handle());
+    m_errorMonitor->VerifyFound();
+    m_command_buffer.EndRendering();
+    m_command_buffer.End();
+}
+
 TEST_F(NegativeDynamicRenderingLocalRead, CmdDrawColorIndexESOEnabled) {
     TEST_DESCRIPTION(
         "Validate that mapping is not applied in CmdDraw call if rendering is not started by vkCmdBeginRendering (when "
