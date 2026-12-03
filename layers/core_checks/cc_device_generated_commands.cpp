@@ -182,7 +182,7 @@ bool CoreChecks::PreCallValidateCreateIndirectCommandsLayoutEXT(VkDevice device,
             } else {
                 skip |= LogError("VUID-VkIndirectCommandsLayoutCreateInfoEXT-pTokens-11094", device, token_loc.dot(Field::type),
                                  "is VK_INDIRECT_COMMANDS_TOKEN_TYPE_INDEX_BUFFER_EXT but also was pTokens[%" PRIu32
-                                 "] (can only list token once).",
+                                 "] (can only list index buffer token once).",
                                  index_buffer_token_index);
             }
         } else if (token.type == VK_INDIRECT_COMMANDS_TOKEN_TYPE_SEQUENCE_INDEX_EXT ||
@@ -191,9 +191,9 @@ bool CoreChecks::PreCallValidateCreateIndirectCommandsLayoutEXT(VkDevice device,
                 sequence_index_token_index = i;
             } else {
                 skip |= LogError("VUID-VkIndirectCommandsLayoutCreateInfoEXT-pTokens-11145", device, token_loc.dot(Field::type),
-                                 "is %s and pTokens[%" PRIu32 "] is %s (can only list token once).",
+                                 "is %s and pTokens[%" PRIu32 "] is %s (can only list sequence token once).",
                                  string_VkIndirectCommandsTokenTypeEXT(token.type), sequence_index_token_index,
-                                 string_VkIndirectCommandsTokenTypeEXT(token.type));
+                                 string_VkIndirectCommandsTokenTypeEXT(pCreateInfo->pTokens[sequence_index_token_index].type));
             }
         } else if (token.type == VK_INDIRECT_COMMANDS_TOKEN_TYPE_VERTEX_BUFFER_EXT) {
             vertex_buffer_token_index = i;
@@ -426,7 +426,7 @@ bool CoreChecks::ValidateIndirectExecutionSetShaderInfo(const VkIndirectExecutio
                         const LogObjectList objlist(shader_handle, ies_dsl->Handle());
                         skip |=
                             LogError("VUID-VkIndirectExecutionSetShaderLayoutInfoEXT-pSetLayouts-11024", objlist,
-                                     shader_info_loc.dot(Field::pSetLayoutInfos).dot(Field::pSetLayouts, layout_i),
+                                     shader_info_loc.dot(Field::pSetLayoutInfos, i).dot(Field::pSetLayouts, layout_i),
                                      "was created with binding %" PRIu32
                                      " having a VkDescriptorType of %s in VkDescriptorSetLayoutCreateInfo::pBindings[%" PRIu32 "].",
                                      bindings[k].binding, string_VkDescriptorType(bindings[k].descriptorType), k);
