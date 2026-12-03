@@ -715,7 +715,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                        const vvl::RenderPass& rp_state, const Location& loc) const;
     bool ValidateDrawPipelineRasterizationState(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
                                                 const Location& loc) const;
-    bool ValidateMultisampledRenderToSingleSampleView(VkCommandBuffer commandBuffer, const vvl::ImageView& image_view_state,
+    bool ValidateMultisampledRenderToSingleSampleView(const LogObjectList& objlist, const vvl::ImageView& image_view_state,
                                                       const VkMultisampledRenderToSingleSampledInfoEXT& msrtss_info,
                                                       const Location& attachment_loc, const Location& rendering_info_loc) const;
 
@@ -1775,21 +1775,21 @@ class CoreChecks : public vvl::DeviceProxy {
                                                                    const Location& inheritance_loc) const;
     bool ValidateRenderingInfoAttachment(const vvl::ImageView& image_view_state, const VkRenderingInfo& rendering_info,
                                          const LogObjectList& objlist, const Location& attachment_loc) const;
-    bool ValidateBeginRenderingFragmentDensityMap(VkCommandBuffer commandBuffer,
+    bool ValidateBeginRenderingFragmentDensityMap(const LogObjectList& objlist,
                                                   const VkRenderingFragmentDensityMapAttachmentInfoEXT& fdm_attachment_info,
                                                   const VkRenderingInfo& rendering_info, const Location& rendering_info_loc) const;
-    bool ValidateBeginRenderingFragmentShadingRate(VkCommandBuffer commandBuffer,
+    bool ValidateBeginRenderingFragmentShadingRate(const LogObjectList& objlist,
                                                    const VkRenderingFragmentShadingRateAttachmentInfoKHR& fsr_attachment_info,
                                                    const VkRenderingInfo& rendering_info, const Location& rendering_info_loc) const;
     bool ValidateBeginRenderingFragmentShadingRateRenderArea(
-        VkCommandBuffer commandBuffer, const vvl::ImageView& view_state,
+        const LogObjectList& objlist, const vvl::ImageView& view_state,
         const VkRenderingFragmentShadingRateAttachmentInfoKHR& fsr_attachment_info, const VkRenderingInfo& rendering_info,
         const Location& rendering_info_loc) const;
-    bool ValidateBeginRenderingSampleCount(VkCommandBuffer commandBuffer, const VkRenderingInfo& rendering_info,
+    bool ValidateBeginRenderingSampleCount(const LogObjectList& objlist, const VkRenderingInfo& rendering_info,
                                            const Location& rendering_info_loc) const;
-    bool ValidateBeginRenderingDeviceGroup(VkCommandBuffer commandBuffer, const VkRenderingInfo& rendering_info,
+    bool ValidateBeginRenderingDeviceGroup(const LogObjectList& objlist, const VkRenderingInfo& rendering_info,
                                            const Location& rendering_info_loc) const;
-    bool ValidateBeginRenderingMultisampledRenderToSingleSampled(VkCommandBuffer commandBuffer,
+    bool ValidateBeginRenderingMultisampledRenderToSingleSampled(const LogObjectList& objlist,
                                                                  const VkRenderingInfo& rendering_info,
                                                                  const Location& rendering_info_loc) const;
     bool ValidateSuspendResumeMismatch(const char* vuid, const LogObjectList& objlist, const VkRenderingInfo& rendering_info,
@@ -2179,11 +2179,9 @@ class CoreChecks : public vvl::DeviceProxy {
     bool PreCallValidateCmdBeginRenderPass2(VkCommandBuffer commandBuffer, const VkRenderPassBeginInfo* pRenderPassBegin,
                                             const VkSubpassBeginInfo* pSubpassBeginInfo,
                                             const ErrorObject& error_obj) const override;
-    bool ValidateRenderPassPerformanceCountersByRegionBeginInfo(VkCommandBuffer commandBuffer,
-                                                                const VkRenderPassPerformanceCountersByRegionBeginInfoARM &counters_begin_info,
-                                                                const LogObjectList& objlist, uint32_t subpass_count,
-                                                                uint32_t layer_or_view_count, VkRect2D render_area,
-                                                                const Location& begin_loc) const;
+    bool ValidateRenderPassPerformanceCountersByRegionBeginInfo(
+        const VkRenderPassPerformanceCountersByRegionBeginInfoARM& counters_begin_info, const LogObjectList& objlist,
+        uint32_t subpass_count, uint32_t layer_or_view_count, VkRect2D render_area, const Location& begin_loc) const;
     bool PreCallValidateCmdNextSubpass(VkCommandBuffer commandBuffer, VkSubpassContents contents,
                                        const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdNextSubpass2KHR(VkCommandBuffer commandBuffer, const VkSubpassBeginInfo* pSubpassBeginInfo,
