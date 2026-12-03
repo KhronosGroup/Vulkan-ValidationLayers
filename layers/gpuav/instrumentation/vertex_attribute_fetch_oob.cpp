@@ -352,9 +352,12 @@ void RegisterVertexAttributeFetchOobValidation(Validator& gpuav, CommandBufferSu
     };
 
     cb.on_instrumentation_common_desc_update_functions.emplace_back(
-        [&gpuav, get_vertex_attribute_fetch_limits_buffer_range](CommandBufferSubState& cb, const LastBound&, const Location& loc,
-                                                                 CommonDescriptorUpdate& out_update) {
-            if (!vvl::IsCommandDrawVertex(loc.function)) {
+        [&gpuav, get_vertex_attribute_fetch_limits_buffer_range](CommandBufferSubState& cb, const LastBound& last_bound,
+                                                                 const Location& loc, CommonDescriptorUpdate& out_update) {
+            // Use bind point instead of a IsCommandDrawVertex() to handle vkCmdExecuteGeneratedCommandsEXT
+            // For Mesh draws, it will just get the "off" buffer below... this should be harmless since only vertex shaders are
+            // instrumented to read this binding.
+            if (last_bound.bind_point != VK_PIPELINE_BIND_POINT_GRAPHICS) {
                 return;
             }
 

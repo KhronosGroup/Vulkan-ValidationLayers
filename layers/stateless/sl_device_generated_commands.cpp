@@ -309,9 +309,11 @@ bool Device::ValidateIndirectCommandsLayoutToken(const Context& context, const V
     const auto& props = phys_dev_ext_props.device_generated_commands_props;
     if (IsMeshCommand(token.type)) {
         if (!enabled_features.meshShader || !enabled_features.taskShader) {
-            skip |= LogError("VUID-VkIndirectCommandsLayoutTokenEXT-meshShader-11126", device, token_loc.dot(Field::type),
-                             "is %s, but the meshShader and taskShader features were not enabled.",
-                             string_VkIndirectCommandsTokenTypeEXT(token.type));
+            skip |= LogError(
+                "VUID-VkIndirectCommandsLayoutTokenEXT-meshShader-11126", device, token_loc.dot(Field::type),
+                "is %s, but the meshShader and taskShader features were not enabled.%s",
+                string_VkIndirectCommandsTokenTypeEXT(token.type),
+                enabled_features.meshShader ? "\nHint: Even if task shaders are not used, there is no mesh only token." : "");
         } else if (!props.deviceGeneratedCommandsMultiDrawIndirectCount) {
             if (token.type == VK_INDIRECT_COMMANDS_TOKEN_TYPE_DRAW_MESH_TASKS_COUNT_EXT) {
                 skip |= LogError("VUID-VkIndirectCommandsLayoutTokenEXT-deviceGeneratedCommandsMultiDrawIndirectCount-11130",

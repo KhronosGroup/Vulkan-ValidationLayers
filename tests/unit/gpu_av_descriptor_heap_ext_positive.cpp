@@ -2320,3 +2320,128 @@ TEST_F(PositiveGpuAVDescriptorHeapEXT, ConstantSizeOfArrayLength) {
     ASSERT_EQ(44u, *static_cast<uint32_t*>(buffer_b.Memory().Map()));
     ASSERT_EQ(45u, *static_cast<uint32_t*>(buffer_c.Memory().Map()));
 }
+
+TEST_F(PositiveGpuAVDescriptorHeapEXT, DeviceGeneratedCommandsDrawIndexed) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13704");
+    AddRequiredExtensions(VK_EXT_DEVICE_GENERATED_COMMANDS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::deviceGeneratedCommands);
+    RETURN_IF_SKIP(InitGpuAVDescriptorHeap({}, false));
+    InitRenderTarget();
+
+    char const* vs_source = R"glsl(
+        #version 450
+        void main() {
+            gl_Position = vec4(float(gl_VertexIndex), 0.0f, 0.0f, 1.0f);
+            gl_PointSize = 1.0f;
+        }
+    )glsl";
+    VkShaderObj vs(*m_device, vs_source, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderObj fs(*m_device, kFragmentMinimalGlsl, VK_SHADER_STAGE_FRAGMENT_BIT);
+    vkt::HeapGraphicsPipelineEXT pipe(*this, vs.GetStageCreateInfo(), fs.GetStageCreateInfo());
+
+    vkt::DescriptorHeapEXT desc_heap(*this);
+    desc_heap.CreateResourceHeap(heap_props.bufferDescriptorSize);
+
+    const VkShaderStageFlags stages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkt::IndirectCommandsToken tokens;
+    tokens.IndexBuffer();
+    tokens.Action(VK_INDIRECT_COMMANDS_TOKEN_TYPE_DRAW_INDEXED_EXT);
+    vkt::IndirectCommandsLayout command_layout(*m_device, tokens, stages);
+
+    struct Sequence {
+        VkBindIndexBufferIndirectCommandEXT index;
+        VkDrawIndexedIndirectCommand draw;
+    };
+    vkt::Buffer index_buffer(*m_device, 3 * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, vkt::device_address);
+    auto* indices = static_cast<uint32_t*>(index_buffer.Memory().Map());
+    indices[0] = 0;
+    indices[1] = 1;
+    indices[2] = 2;
+    vkt::Buffer indirect_buffer(*m_device, sizeof(Sequence), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, vkt::device_address);
+    auto* sequence = static_cast<Sequence*>(indirect_buffer.Memory().Map());
+    sequence->index = {index_buffer.Address(), 3 * sizeof(uint32_t), VK_INDEX_TYPE_UINT32};
+    sequence->draw = {3, 1, 0, 0, 0};
+
+    VkGeneratedCommandsPipelineInfoEXT pipeline_info = vku::InitStructHelper();
+    pipeline_info.pipeline = pipe;
+    VkGeneratedCommandsInfoEXT generated_commands_info = vku::InitStructHelper(&pipeline_info);
+    generated_commands_info.shaderStages = stages;
+    generated_commands_info.indirectCommandsLayout = command_layout;
+    generated_commands_info.indirectAddress = indirect_buffer.Address();
+    generated_commands_info.indirectAddressSize = sizeof(Sequence);
+    generated_commands_info.maxSequenceCount = 1;
+    generated_commands_info.maxDrawCount = 1;
+    vkt::PreprocessBuffer preprocess_buffer(*m_device, generated_commands_info);
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderPass(m_renderPassBeginInfo);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    desc_heap.BindResourceHeap(m_command_buffer);
+    vk::CmdExecuteGeneratedCommandsEXT(m_command_buffer, VK_FALSE, &generated_commands_info);
+    m_command_buffer.EndRenderPass();
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVDescriptorHeapEXT, DeviceGeneratedCommandsDrawMeshTasks) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13704");
+    AddRequiredExtensions(VK_EXT_DEVICE_GENERATED_COMMANDS_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance4);
+    AddRequiredFeature(vkt::Feature::deviceGeneratedCommands);
+    AddRequiredFeature(vkt::Feature::taskShader);
+    AddRequiredFeature(vkt::Feature::meshShader);
+    RETURN_IF_SKIP(InitGpuAVDescriptorHeap({}, false));
+    InitRenderTarget();
+
+    char const* ms_source = R"glsl(
+        #version 460
+        #extension GL_EXT_mesh_shader : require
+        layout(local_size_x = 1) in;
+        layout(max_vertices = 3, max_primitives = 1) out;
+        layout(triangles) out;
+        void main() {
+            SetMeshOutputsEXT(3, 1);
+            gl_MeshVerticesEXT[0].gl_Position = vec4(-1.0f, -1.0f, 0.0f, 1.0f);
+            gl_MeshVerticesEXT[1].gl_Position = vec4(3.0f, -1.0f, 0.0f, 1.0f);
+            gl_MeshVerticesEXT[2].gl_Position = vec4(-1.0f, 3.0f, 0.0f, 1.0f);
+            gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0, 1, 2);
+        }
+    )glsl";
+    VkShaderObj ms(*m_device, ms_source, VK_SHADER_STAGE_MESH_BIT_EXT, SPV_ENV_VULKAN_1_3);
+    VkShaderObj fs(*m_device, kFragmentMinimalGlsl, VK_SHADER_STAGE_FRAGMENT_BIT);
+    vkt::HeapGraphicsPipelineEXT pipe(*this, ms.GetStageCreateInfo(), fs.GetStageCreateInfo());
+
+    vkt::DescriptorHeapEXT desc_heap(*this);
+    desc_heap.CreateResourceHeap(heap_props.bufferDescriptorSize);
+
+    const VkShaderStageFlags stages = VK_SHADER_STAGE_MESH_BIT_EXT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkt::IndirectCommandsToken tokens;
+    tokens.Action(VK_INDIRECT_COMMANDS_TOKEN_TYPE_DRAW_MESH_TASKS_EXT);
+    vkt::IndirectCommandsLayout command_layout(*m_device, tokens, stages);
+
+    vkt::Buffer indirect_buffer(*m_device, sizeof(VkDrawMeshTasksIndirectCommandEXT), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+                                vkt::device_address);
+    auto* draw = static_cast<VkDrawMeshTasksIndirectCommandEXT*>(indirect_buffer.Memory().Map());
+    *draw = {1, 1, 1};
+
+    VkGeneratedCommandsPipelineInfoEXT pipeline_info = vku::InitStructHelper();
+    pipeline_info.pipeline = pipe;
+    VkGeneratedCommandsInfoEXT generated_commands_info = vku::InitStructHelper(&pipeline_info);
+    generated_commands_info.shaderStages = stages;
+    generated_commands_info.indirectCommandsLayout = command_layout;
+    generated_commands_info.indirectAddress = indirect_buffer.Address();
+    generated_commands_info.indirectAddressSize = sizeof(VkDrawMeshTasksIndirectCommandEXT);
+    generated_commands_info.maxSequenceCount = 1;
+    generated_commands_info.maxDrawCount = 1;
+    vkt::PreprocessBuffer preprocess_buffer(*m_device, generated_commands_info);
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderPass(m_renderPassBeginInfo);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    desc_heap.BindResourceHeap(m_command_buffer);
+    vk::CmdExecuteGeneratedCommandsEXT(m_command_buffer, VK_FALSE, &generated_commands_info);
+    m_command_buffer.EndRenderPass();
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
