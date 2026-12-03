@@ -365,6 +365,8 @@ class VideoConfig {
         sps.bit_depth_chroma_minus8 = static_cast<uint8_t>(log2(profile_.chromaBitDepth));
         sps.pic_width_in_mbs_minus1 = (caps_.minCodedExtent.width + 15) / 16 - 1;
         sps.pic_height_in_map_units_minus1 = (caps_.minCodedExtent.height + 15) / 16 - 1;
+        // Must cover every reference picture the tests use, drivers size their reference list from it
+        sps.max_num_ref_frames = 16;
 
         return sps;
     }
@@ -386,6 +388,14 @@ class VideoConfig {
         StdVideoH265SequenceParameterSet sps{};
         sps.sps_video_parameter_set_id = vps_id;
         sps.sps_seq_parameter_set_id = sps_id;
+        // Must cover every reference picture the tests use, drivers size their reference list from it.
+        // Static because the SPS is shallow-copied into long-lived session parameter structures.
+        static const StdVideoH265DecPicBufMgr dec_pic_buf_mgr = [] {
+            StdVideoH265DecPicBufMgr mgr{};
+            mgr.max_dec_pic_buffering_minus1[0] = 15;
+            return mgr;
+        }();
+        sps.pDecPicBufMgr = &dec_pic_buf_mgr;
         return sps;
     }
 
