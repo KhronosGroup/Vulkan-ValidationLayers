@@ -46,6 +46,9 @@ class SyncValidator : public vvl::DeviceProxy {
     SyncValidator(vvl::DispatchDevice* dev, syncval::Instance* instance_vo);
     ~SyncValidator();
 
+    ReadLockGuard ReadLock() const override { return ReadLockGuard(validation_object_mutex, std::defer_lock); }
+    WriteLockGuard WriteLock() override { return WriteLockGuard(validation_object_mutex, std::defer_lock); }
+
     ErrorMessages error_messages_;
 
     // Stats object must be the first member of this class:
@@ -62,6 +65,8 @@ class SyncValidator : public vvl::DeviceProxy {
     std::vector<QueueState> queue_states_;
     QueueId queue_id_limit_ = 0;
 
+    // Protects queue states, signal/host-sync registries, swapchain presentation state, and queue commands.
+    // Lock order: acquired before vvl::CommandBuffer locks (never while holding one).
     mutable std::mutex queue_mutex_;
 
     // Semaphore signal registry
@@ -116,6 +121,7 @@ class SyncValidator : public vvl::DeviceProxy {
     void WaitForFence(VkFence fence);
     void WaitForSemaphore(VkSemaphore semaphore, uint64_t value, bool imported);
 
+    // The caller holds queue_mutex_ while processing the command
     template <typename Command>
     bool ProcessQueueCommand(Command&& command) {
         // Submit-time processing
@@ -148,7 +154,7 @@ class SyncValidator : public vvl::DeviceProxy {
         return false;
     }
 
-    // Requires the validation-object write lock, or its read lock together with queue_mutex_
+    // Requires queue_mutex_
     void ExecuteQueueCommandsUntilBlocked();
 
     // In ordinary mode, skip cancels the API call, so its state updates are discarded.

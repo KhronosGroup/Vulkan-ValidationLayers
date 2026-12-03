@@ -58,7 +58,7 @@ void QueueSubState::PreSubmit(std::vector<vvl::QueueSubmission>& submissions) {
     if (!pending_submit) {
         return;
     }
-    auto lock = validator_.WriteLock();
+    std::lock_guard lock(validator_.queue_mutex_);
 
     // Update last_batch_seq of the QueueSubmitCommand added in the validation phase
     pending_submit->last_batch_seq = submissions.back().seq;
@@ -97,7 +97,7 @@ void QueueSubState::Retire(vvl::QueueSubmission& submission) {
     if (IsValueIn(function, {vvl::Func::vkQueueSubmit, vvl::Func::vkQueueSubmit2, vvl::Func::vkQueueSubmit2KHR,
                              vvl::Func::vkQueueBindSparse})) {
         // When enabled, GPU-AV's Retire callback processes the results before this callback runs
-        auto lock = validator_.WriteLock();
+        std::lock_guard lock(validator_.queue_mutex_);
         for (QueueCommand& command : validator_.queue_commands_) {
             auto* submit = std::get_if<QueueSubmitCommand>(&command);
             if (submit && submit->queue_id == queue_id_ && submit->last_batch_seq == submission.seq) {
@@ -130,7 +130,10 @@ SyncValidator::~SyncValidator() {
 // Location to add per-queue submit debug info if built with -D DEBUG_CAPTURE_KEYBOARD=ON.
 void SyncValidator::DebugCapture() {
     if (report_stats_) {
-        stats.UpdateAccessStats(*this);
+        {
+            std::lock_guard lock(queue_mutex_);
+            stats.UpdateAccessStats(*this);
+        }
 
         // NOTE: mimalloc stats are not updated here - mostly because they are tracked
         // per thread and updating stats only for current thread feels a bit unbalanced.
@@ -419,9 +422,7 @@ void SyncValidator::Created(vvl::CommandBuffer& cb_state) {
 void SyncValidator::Created(vvl::Swapchain& swapchain_state) {
     swapchain_state.SetSubState(container_type, std::make_unique<SwapchainSubState>(swapchain_state));
 
-    // The state tracker calls this without holding syncval's validation object mutex.
-    // Lock here to protect swapchains_ from concurrent syncval access
-    auto lock = WriteLock();
+    std::lock_guard lock(queue_mutex_);
     swapchains_.push_back(swapchain_state.shared_from_this());
 }
 
@@ -438,6 +439,7 @@ void SyncValidator::PreCallRecordDestroyBuffer(VkDevice device, VkBuffer buffer,
     if (const auto buffer_state = Get<vvl::Buffer>(buffer)) {
         const VkDeviceSize base_address = ResourceBaseAddress(*buffer_state);
         const AccessRange buffer_range(base_address, base_address + buffer_state->GetSize());
+        std::lock_guard lock(queue_mutex_);
         ProcessQueueCommand(ResourceDestroyedCommand{{buffer_range}});
     }
 }
@@ -450,6 +452,7 @@ void SyncValidator::PreCallRecordDestroyImage(VkDevice device, VkImage image, co
         for (; range_gen->non_empty(); ++range_gen) {
             command.ranges.emplace_back(*range_gen);
         }
+        std::lock_guard lock(queue_mutex_);
         ProcessQueueCommand(std::move(command));
     }
 }
@@ -460,6 +463,7 @@ void SyncValidator::PreCallRecordDestroySwapchainKHR(VkDevice device, VkSwapchai
     if (!swapchain_state) {
         return;
     }
+    std::lock_guard lock(queue_mutex_);
     ProcessQueueCommand(SwapchainDestroyedCommand{std::move(swapchain_state)});
 }
 
@@ -474,7 +478,7 @@ bool SyncValidator::PreCallValidateCmdCopyBuffer(VkCommandBuffer commandBuffer, 
     if (!src_buffer || !dst_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     small_vector<BufferCopyRegion, 1> regions;
@@ -499,7 +503,7 @@ bool SyncValidator::PreCallValidateCmdCopyBuffer2(VkCommandBuffer commandBuffer,
     if (!src_buffer || !dst_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     small_vector<BufferCopyRegion, 1> regions;
@@ -527,7 +531,7 @@ bool SyncValidator::PreCallValidateCmdCopyImage(VkCommandBuffer commandBuffer, V
     if (!src_image || !dst_image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const ImageCopyCommand command{*src_image, *dst_image, vvl::make_span(pRegions, regionCount)};
@@ -547,7 +551,7 @@ bool SyncValidator::PreCallValidateCmdCopyImage2(VkCommandBuffer commandBuffer, 
     if (!src_image || !dst_image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     small_vector<VkImageCopy, 1> regions;
@@ -573,7 +577,7 @@ bool SyncValidator::PreCallValidateCmdPipelineBarrier(
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -621,7 +625,7 @@ void SyncValidator::PostCallRecordCmdPipelineBarrier(
     VkDependencyFlags dependencyFlags, uint32_t memoryBarrierCount, const VkMemoryBarrier* pMemoryBarriers,
     uint32_t bufferMemoryBarrierCount, const VkBufferMemoryBarrier* pBufferMemoryBarriers, uint32_t imageMemoryBarrierCount,
     const VkImageMemoryBarrier* pImageMemoryBarriers, const RecordObject& record_obj) {
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
@@ -646,7 +650,7 @@ bool SyncValidator::PreCallValidateCmdPipelineBarrier2(VkCommandBuffer commandBu
     if (!pDependencyInfo) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -668,7 +672,7 @@ void SyncValidator::PostCallRecordCmdPipelineBarrier2(VkCommandBuffer commandBuf
     if (!pDependencyInfo) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
     BarrierSet barrier_set(*this, queue_flags, *pDependencyInfo);
@@ -714,6 +718,7 @@ void SyncValidator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, con
 
 void SyncValidator::PreCallRecordDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAllocator,
                                                const RecordObject& record_obj) {
+    std::lock_guard lock(queue_mutex_);
     queue_commands_.clear();
     queue_states_.clear();
     binary_signals_.clear();
@@ -731,6 +736,7 @@ void SyncValidator::PostCallRecordCreateSemaphore(VkDevice device, const VkSemap
         return;
     }
     if (auto sem_state = Get<vvl::Semaphore>(*pSemaphore); sem_state && sem_state->type == VK_SEMAPHORE_TYPE_TIMELINE) {
+        std::lock_guard lock(queue_mutex_);
         if (defer_full_validation_) {
             recorded_timeline_wait_values_[*pSemaphore] = sem_state->initial_value;
         }
@@ -741,6 +747,7 @@ void SyncValidator::PostCallRecordCreateSemaphore(VkDevice device, const VkSemap
 void SyncValidator::PreCallRecordDestroySemaphore(VkDevice device, VkSemaphore semaphore, const VkAllocationCallbacks* pAllocator,
                                                   const RecordObject& record_obj) {
     if (auto sem_state = Get<vvl::Semaphore>(semaphore); sem_state && sem_state->type == VK_SEMAPHORE_TYPE_TIMELINE) {
+        std::lock_guard lock(queue_mutex_);
         if (defer_full_validation_) {
             recorded_timeline_wait_values_.erase(semaphore);
         }
@@ -768,7 +775,7 @@ bool SyncValidator::ValidateBeginRenderPass(VkCommandBuffer commandBuffer, const
     if (attachments.empty()) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const uint32_t render_pass_instance_id = cb_context.GetCurrentRenderPassInstanceId();
 
@@ -781,7 +788,7 @@ bool SyncValidator::ValidateCmdNextSubpass(VkCommandBuffer commandBuffer, const 
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     NextSubpassCommand command{};
     return command.Validate(cb_context, error_obj.location);
@@ -791,7 +798,7 @@ bool SyncValidator::ValidateCmdEndRenderPass(VkCommandBuffer commandBuffer, cons
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     EndRenderPassCommand command{};
     return command.Validate(cb_context, error_obj.location);
@@ -863,7 +870,7 @@ bool SyncValidator::PreCallValidateCmdBeginRendering(VkCommandBuffer commandBuff
     if (!pRenderingInfo) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto attachments = CollectAttachments(*this, *pRenderingInfo);
@@ -887,7 +894,7 @@ void SyncValidator::PostCallRecordCmdBeginRendering(VkCommandBuffer commandBuffe
     if (!pRenderingInfo) {
         return;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -908,7 +915,7 @@ bool SyncValidator::PreCallValidateCmdEndRendering(VkCommandBuffer commandBuffer
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const RenderingInstance* rendering_instance = cb_context.GetRenderingInstance();
@@ -924,7 +931,7 @@ void SyncValidator::PreCallRecordCmdEndRenderingKHR(VkCommandBuffer commandBuffe
 }
 
 void SyncValidator::PreCallRecordCmdEndRendering(VkCommandBuffer commandBuffer, const RecordObject& record_obj) {
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const RenderingInstance* rendering_instance = cb_context.GetRenderingInstance();
@@ -952,7 +959,7 @@ bool SyncValidator::PreCallValidateCmdCopyBufferToImage(VkCommandBuffer commandB
     if (!buffer || !image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const BufferImageCopyCommand command{
@@ -977,7 +984,7 @@ bool SyncValidator::PreCallValidateCmdCopyBufferToImage2(VkCommandBuffer command
     if (!buffer || !image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto regions =
@@ -998,7 +1005,7 @@ bool SyncValidator::PreCallValidateCmdCopyImageToBuffer(VkCommandBuffer commandB
     if (!buffer || !image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const BufferImageCopyCommand command{
@@ -1023,7 +1030,7 @@ bool SyncValidator::PreCallValidateCmdCopyImageToBuffer2(VkCommandBuffer command
     if (!buffer || !image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto regions =
@@ -1044,7 +1051,7 @@ bool SyncValidator::PreCallValidateCmdBlitImage(VkCommandBuffer commandBuffer, V
     if (!src_image || !dst_image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ImageBlitCommand command{*src_image, *dst_image, {pRegions, regionCount}};
     return command.Validate(cb_context, error_obj.location);
@@ -1065,7 +1072,7 @@ bool SyncValidator::PreCallValidateCmdBlitImage2(VkCommandBuffer commandBuffer, 
     if (!src_image || !dst_image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const auto regions = ImageBlitCommand::MakeRegions({pBlitImageInfo->pRegions, pBlitImageInfo->regionCount});
     const ImageBlitCommand command{*src_image, *dst_image, regions};
@@ -1076,7 +1083,7 @@ bool SyncValidator::ValidateDispatch(VkCommandBuffer commandBuffer, const Locati
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_COMPUTE);
     const ShaderAccessCommand command = descriptor_accesses.MakeCommand();
@@ -1084,7 +1091,7 @@ bool SyncValidator::ValidateDispatch(VkCommandBuffer commandBuffer, const Locati
 }
 
 void SyncValidator::RecordDispatch(VkCommandBuffer commandBuffer, const Location& loc) {
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(loc.function);
     auto descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_COMPUTE);
@@ -1136,7 +1143,7 @@ bool SyncValidator::PreCallValidateCmdDispatchIndirect(VkCommandBuffer commandBu
     if (!indirect_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_COMPUTE);
@@ -1155,7 +1162,7 @@ void SyncValidator::PostCallRecordCmdDispatchIndirect(VkCommandBuffer commandBuf
     if (!indirect_buffer) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
     auto indirect_buffer_tag_ex = cb_context.AddCommandHandle(tag, indirect_buffer->Handle());
@@ -1181,7 +1188,7 @@ bool SyncValidator::PreCallValidateCmdDraw(VkCommandBuffer commandBuffer, uint32
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1194,7 +1201,7 @@ bool SyncValidator::PreCallValidateCmdDraw(VkCommandBuffer commandBuffer, uint32
 
 void SyncValidator::PostCallRecordCmdDraw(VkCommandBuffer commandBuffer, uint32_t vertexCount, uint32_t instanceCount,
                                           uint32_t firstVertex, uint32_t firstInstance, const RecordObject& record_obj) {
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -1217,7 +1224,7 @@ bool SyncValidator::PreCallValidateCmdDrawIndexed(VkCommandBuffer commandBuffer,
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1231,7 +1238,7 @@ bool SyncValidator::PreCallValidateCmdDrawIndexed(VkCommandBuffer commandBuffer,
 void SyncValidator::PostCallRecordCmdDrawIndexed(VkCommandBuffer commandBuffer, uint32_t indexCount, uint32_t instanceCount,
                                                  uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance,
                                                  const RecordObject& record_obj) {
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -1351,7 +1358,7 @@ bool SyncValidator::PreCallValidateCmdDrawMeshTasksEXT(VkCommandBuffer commandBu
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1361,7 +1368,7 @@ bool SyncValidator::PreCallValidateCmdDrawMeshTasksEXT(VkCommandBuffer commandBu
 
 void SyncValidator::PostCallRecordCmdDrawMeshTasksEXT(VkCommandBuffer commandBuffer, uint32_t groupCountX, uint32_t groupCountY,
                                                       uint32_t groupCountZ, const RecordObject& record_obj) {
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -1395,7 +1402,7 @@ bool SyncValidator::PreCallValidateCmdDrawMultiIndexedEXT(VkCommandBuffer comman
     if (!syncval_settings.record_time_validation || !pIndexInfo) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1413,7 +1420,7 @@ void SyncValidator::PostCallRecordCmdDrawMultiIndexedEXT(VkCommandBuffer command
     if (!pIndexInfo) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -1436,7 +1443,7 @@ bool SyncValidator::PreCallValidateCmdDrawMultiEXT(VkCommandBuffer commandBuffer
     if (!syncval_settings.record_time_validation || !pVertexInfo) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1453,7 +1460,7 @@ void SyncValidator::PostCallRecordCmdDrawMultiEXT(VkCommandBuffer commandBuffer,
     if (!pVertexInfo) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -1479,7 +1486,7 @@ bool SyncValidator::ValidateDrawIndirect(VkCommandBuffer commandBuffer, VkBuffer
     if (!buffer_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1499,7 +1506,7 @@ void SyncValidator::RecordDrawIndirect(VkCommandBuffer commandBuffer, VkBuffer b
     if (!buffer_state) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(loc.function);
 
@@ -1529,7 +1536,7 @@ bool SyncValidator::ValidateDrawIndirectCount(VkCommandBuffer commandBuffer, VkB
     if (!count_buffer || !indirect_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -1550,7 +1557,7 @@ void SyncValidator::RecordDrawIndirectCount(VkCommandBuffer commandBuffer, VkBuf
     if (!count_buffer || !indirect_buffer) {
         return;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(loc.function);
 
@@ -1622,7 +1629,7 @@ bool SyncValidator::PreCallValidateCmdClearColorImage(VkCommandBuffer commandBuf
     if (!image_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ImageClearCommand command{*image_state, {pRanges, rangeCount}};
     return command.Validate(cb_context, error_obj.location);
@@ -1640,7 +1647,7 @@ bool SyncValidator::PreCallValidateCmdClearDepthStencilImage(VkCommandBuffer com
     if (!image_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ImageClearCommand command{*image_state, {pRanges, rangeCount}};
     return command.Validate(cb_context, error_obj.location);
@@ -1652,7 +1659,7 @@ bool SyncValidator::PreCallValidateCmdClearAttachments(VkCommandBuffer commandBu
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto attachments = cb_context.CollectClearAttachments({pAttachments, attachmentCount});
@@ -1679,7 +1686,7 @@ bool SyncValidator::PreCallValidateCmdCopyQueryPoolResults(VkCommandBuffer comma
     if (!dst_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const uint32_t query_size = (flags & VK_QUERY_RESULT_64_BIT) ? 8 : 4;
@@ -1701,7 +1708,7 @@ bool SyncValidator::PreCallValidateCmdResolveImage(VkCommandBuffer commandBuffer
     if (!src_image || !dst_image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ImageResolveCommand command{*src_image, *dst_image, {pRegions, regionCount}};
     return command.Validate(cb_context, error_obj.location);
@@ -1717,7 +1724,7 @@ bool SyncValidator::PreCallValidateCmdResolveImage2(VkCommandBuffer commandBuffe
     if (!src_image || !dst_image) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const auto regions = ImageResolveCommand::MakeRegions({pResolveImageInfo->pRegions, pResolveImageInfo->regionCount});
     const ImageResolveCommand command{*src_image, *dst_image, regions};
@@ -1739,7 +1746,7 @@ bool SyncValidator::PreCallValidateCmdFillBuffer(VkCommandBuffer commandBuffer, 
     if (!dst_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const AccessRange range = MakeRange(*dst_buffer, dstOffset, size);
@@ -1756,7 +1763,7 @@ bool SyncValidator::PreCallValidateCmdUpdateBuffer(VkCommandBuffer commandBuffer
     if (!dst_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const AccessRange range = MakeRange(dstOffset, dataSize);  // VK_WHOLE_SIZE not allowed
@@ -1773,7 +1780,7 @@ bool SyncValidator::ValidateBufferMarkerAMD(VkCommandBuffer commandBuffer, VkBuf
     if (!dst_buffer) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const AccessRange range = MakeRange(dstOffset, 4);
@@ -1787,7 +1794,7 @@ void SyncValidator::RecordBufferMarkerAMD(VkCommandBuffer commandBuffer, VkBuffe
     if (!dst_buffer) {
         return;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const ResourceUsageTag tag = cb_context.NextCommandTag(loc.function);
@@ -1909,7 +1916,7 @@ bool SyncValidator::PreCallValidateCmdDecodeVideoKHR(VkCommandBuffer commandBuff
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto* video_session = cb_state->bound_video_session.get();
@@ -1931,7 +1938,7 @@ bool SyncValidator::PreCallValidateCmdEncodeVideoKHR(VkCommandBuffer commandBuff
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto* video_session = cb_state->bound_video_session.get();
@@ -1956,6 +1963,7 @@ void SyncValidator::PostCallRecordResetEvent(VkDevice device, VkEvent event, con
     if (!event_state) {
         return;
     }
+    std::lock_guard lock(queue_mutex_);
     ProcessQueueCommand(HostResetEventCommand{std::move(event_state)});
 }
 
@@ -1968,7 +1976,7 @@ bool SyncValidator::PreCallValidateCmdSetEvent(VkCommandBuffer commandBuffer, Vk
     if (!event_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const SyncExecScope src_exec_scope = SyncExecScope::MakeSrc(cb_state->GetQueueFlags(), stageMask);
@@ -1994,7 +2002,7 @@ void SyncValidator::PostCallRecordCmdSetEvent(VkCommandBuffer commandBuffer, VkE
     if (!event_state) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2019,7 +2027,7 @@ bool SyncValidator::PreCallValidateCmdSetEvent2(VkCommandBuffer commandBuffer, V
     if (!event_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2042,7 +2050,7 @@ void SyncValidator::PostCallRecordCmdSetEvent2(VkCommandBuffer commandBuffer, Vk
     if (!event_state) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2059,7 +2067,7 @@ bool SyncValidator::PreCallValidateCmdResetEvent(VkCommandBuffer commandBuffer, 
     if (!event_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const SyncExecScope exec_scope = SyncExecScope::MakeSrc(cb_state->GetQueueFlags(), stageMask);
@@ -2083,7 +2091,7 @@ void SyncValidator::PostCallRecordCmdResetEvent(VkCommandBuffer commandBuffer, V
     if (!event_state) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2100,7 +2108,7 @@ bool SyncValidator::PreCallValidateCmdResetEvent2(VkCommandBuffer commandBuffer,
     if (!event_state) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const SyncExecScope exec_scope = SyncExecScope::MakeSrc(cb_state->GetQueueFlags(), stageMask);
@@ -2124,7 +2132,7 @@ void SyncValidator::PostCallRecordCmdResetEvent2(VkCommandBuffer commandBuffer, 
     if (!event_state) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2142,7 +2150,7 @@ bool SyncValidator::PreCallValidateCmdWaitEvents(VkCommandBuffer commandBuffer, 
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2194,7 +2202,7 @@ void SyncValidator::PostCallRecordCmdWaitEvents(VkCommandBuffer commandBuffer, u
                                                 const VkBufferMemoryBarrier* pBufferMemoryBarriers,
                                                 uint32_t imageMemoryBarrierCount, const VkImageMemoryBarrier* pImageMemoryBarriers,
                                                 const RecordObject& record_obj) {
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2231,7 +2239,7 @@ bool SyncValidator::PreCallValidateCmdWaitEvents2(VkCommandBuffer commandBuffer,
     if (!pDependencyInfos) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2253,7 +2261,7 @@ void SyncValidator::PostCallRecordCmdWaitEvents2(VkCommandBuffer commandBuffer, 
     if (!pDependencyInfos) {
         return;
     }
-    auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const VkQueueFlags queue_flags = cb_state->GetQueueFlags();
 
@@ -2275,13 +2283,13 @@ bool SyncValidator::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuf
     }
     std::vector<CommandBufferRecordingPtr> recordings(commandBufferCount);
     for (uint32_t i = 0; i < commandBufferCount; ++i) {
-        if (const auto secondary = Get<vvl::CommandBuffer>(pCommandBuffers[i])) {
+        if (const auto secondary = GetRead<vvl::CommandBuffer>(pCommandBuffers[i])) {
             recordings[i] = GetCommandBufferContext(*secondary).GetRecordingShared();
         }
     }
 
     bool skip = false;
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     // Heavyweight, but we need a proxy copy of the active command buffer access context
@@ -2332,10 +2340,12 @@ void SyncValidator::PostCallRecordQueueWaitIdle(VkQueue queue, const RecordObjec
     if (record_obj.result != VK_SUCCESS || queue == VK_NULL_HANDLE) {
         return;
     }
+    std::lock_guard lock(queue_mutex_);
     ProcessQueueCommand(QueueWaitIdleCommand{queue});
 }
 
 void SyncValidator::PostCallRecordDeviceWaitIdle(VkDevice device, const RecordObject& record_obj) {
+    std::lock_guard lock(queue_mutex_);
     ProcessQueueCommand(DeviceWaitIdleCommand{});
 }
 
@@ -2399,6 +2409,7 @@ void SyncValidator::RecordAcquireNextImageState(VkSwapchainKHR swapchain, VkSema
 
     AcquireNextImageCommand command{std::move(swapchain_state),   std::move(image), *pImageIndex,
                                     record_obj.location.function, semaphore,        fence};
+    std::lock_guard lock(queue_mutex_);
     ProcessQueueCommand(std::move(command));
 }
 
@@ -2557,6 +2568,7 @@ void SyncValidator::PostCallRecordGetFenceStatus(VkDevice device, VkFence fence,
     }
     if (record_obj.result == VK_SUCCESS) {
         // fence is signalled, mark it as waited for
+        std::lock_guard lock(queue_mutex_);
         ProcessQueueCommand(WaitForFenceCommand{fence});
     }
 }
@@ -2568,6 +2580,7 @@ void SyncValidator::PostCallRecordWaitForFences(VkDevice device, uint32_t fenceC
     }
     if ((record_obj.result == VK_SUCCESS) && ((VK_TRUE == waitAll) || (1 == fenceCount))) {
         // We can only know the pFences have signal if we waited for all of them, or there was only one of them
+        std::lock_guard lock(queue_mutex_);
         for (uint32_t i = 0; i < fenceCount; i++) {
             ProcessQueueCommand(WaitForFenceCommand{pFences[i]});
         }
@@ -2583,10 +2596,8 @@ bool SyncValidator::PreCallValidateSignalSemaphore(VkDevice device, const VkSema
     if (!Get<vvl::Semaphore>(pSignalInfo->semaphore)) {
         return skip;
     }
-    // Although SignalSemaphore does not run on the queue, the signalling can resolve
-    // previously submitted batches that are waiting for this signal, and this will
-    // initiate validation that touches queue state. That's why queue mutex is used here
-    std::lock_guard lock_guard(queue_mutex_);
+    // A host signal can resolve queues waiting on the timeline semaphore
+    std::lock_guard lock(queue_mutex_);
     SignalSemaphoreCommand command{pSignalInfo->semaphore, pSignalInfo->value};
     skip |= const_cast<SyncValidator*>(this)->ProcessQueueCommand(std::move(command));
     return skip;
@@ -2604,6 +2615,7 @@ void SyncValidator::PostCallRecordWaitSemaphores(VkDevice device, const VkSemaph
     }
     const bool wait_all = pWaitInfo->semaphoreCount == 1 || (pWaitInfo->flags & VK_SEMAPHORE_WAIT_ANY_BIT) == 0;
     if (record_obj.result == VK_SUCCESS && wait_all) {
+        std::lock_guard lock(queue_mutex_);
         for (uint32_t i = 0; i < pWaitInfo->semaphoreCount; i++) {
             const auto semaphore_state = Get<vvl::Semaphore>(pWaitInfo->pSemaphores[i]);
             const bool imported = semaphore_state && semaphore_state->ImportedHandleType().has_value();
@@ -2625,6 +2637,7 @@ void SyncValidator::PostCallRecordGetSemaphoreCounterValue(VkDevice device, VkSe
     if (record_obj.result == VK_SUCCESS) {
         const auto semaphore_state = Get<vvl::Semaphore>(semaphore);
         const bool imported = semaphore_state && semaphore_state->ImportedHandleType().has_value();
+        std::lock_guard lock(queue_mutex_);
         ProcessQueueCommand(WaitForSemaphoreCommand{semaphore, *pValue, imported});
     }
 }
@@ -2812,7 +2825,7 @@ bool SyncValidator::PreCallValidateCmdBuildAccelerationStructuresKHR(
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const auto accesses = CollectAccelerationStructureBuildAccesses(infoCount, pInfos, ppBuildRangeInfos);
@@ -2823,7 +2836,7 @@ bool SyncValidator::PreCallValidateCmdBuildAccelerationStructuresKHR(
 void SyncValidator::PostCallRecordCmdBuildAccelerationStructuresKHR(
     VkCommandBuffer commandBuffer, uint32_t infoCount, const VkAccelerationStructureBuildGeometryInfoKHR* pInfos,
     const VkAccelerationStructureBuildRangeInfoKHR* const* ppBuildRangeInfos, const RecordObject& record_obj) {
-    const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+    const auto cb_state = GetWrite<vvl::CommandBuffer>(commandBuffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(record_obj.location.function);
 
@@ -2860,7 +2873,7 @@ bool SyncValidator::ValidateCopyAccelerationStructure(VkCommandBuffer command_bu
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(command_buffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(command_buffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const auto command = MakeAccelerationStructureCopyCommand(src, dst);
     return command.Validate(cb_context, loc);
@@ -2868,7 +2881,7 @@ bool SyncValidator::ValidateCopyAccelerationStructure(VkCommandBuffer command_bu
 
 void SyncValidator::RecordCopyAccelerationStructure(VkCommandBuffer command_buffer, VkAccelerationStructureKHR src,
                                                     VkAccelerationStructureKHR dst, const Location& loc) {
-    const auto cb_state = Get<vvl::CommandBuffer>(command_buffer);
+    const auto cb_state = GetWrite<vvl::CommandBuffer>(command_buffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(loc.function);
 
@@ -2968,7 +2981,7 @@ bool SyncValidator::ValidateTraceRays(VkCommandBuffer command_buffer,
     if (!syncval_settings.record_time_validation) {
         return false;
     }
-    const auto cb_state = Get<vvl::CommandBuffer>(command_buffer);
+    const auto cb_state = GetRead<vvl::CommandBuffer>(command_buffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
 
     const DescriptorAccesses descriptor_accesses = cb_context.CollectDescriptorAccesses(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR);
@@ -2981,7 +2994,7 @@ bool SyncValidator::ValidateTraceRays(VkCommandBuffer command_buffer,
 void SyncValidator::RecordTraceRays(VkCommandBuffer command_buffer,
                                     vvl::span<const VkStridedDeviceAddressRegionKHR* const> shader_binding_tables,
                                     VkDeviceAddress indirect_address, VkDeviceSize indirect_size, const Location& loc) {
-    auto cb_state = Get<vvl::CommandBuffer>(command_buffer);
+    auto cb_state = GetWrite<vvl::CommandBuffer>(command_buffer);
     CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
     const ResourceUsageTag tag = cb_context.NextCommandTag(loc.function);
 
