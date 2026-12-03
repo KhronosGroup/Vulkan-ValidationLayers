@@ -330,6 +330,9 @@ static void InitRenderPassState(vvl::RenderPass& render_pass) {
         attachment_tracker.Update(subpass_index, subpass.viewMask, subpass.pDepthStencilAttachment, 1);
         attachment_tracker.Update(subpass_index, subpass.viewMask, subpass.pInputAttachments, subpass.inputAttachmentCount);
         attachment_tracker.Update(subpass_index, subpass.pPreserveAttachments, subpass.preserveAttachmentCount);
+        if (const auto* ds_resolve = vku::FindStructInPNextChain<VkSubpassDescriptionDepthStencilResolve>(subpass.pNext)) {
+            attachment_tracker.Update(subpass_index, subpass.viewMask, ds_resolve->pDepthStencilResolveAttachment, 1);
+        }
     }
     attachment_tracker.FinalTransitions();
 }
