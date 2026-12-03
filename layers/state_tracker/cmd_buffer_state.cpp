@@ -473,6 +473,15 @@ void CommandBuffer::NotifyInvalidate(const StateObject::NodeList& invalid_nodes,
                         linked_command_buffers.erase(static_cast<CommandBuffer*>(obj.get()));
                     }
                     break;
+                case kVulkanObjectTypePipeline:
+                    if (unlink) {
+                        for (LastBound& last_bound : lastBound) {
+                            if (last_bound.pipeline_state == obj.get()) {
+                                last_bound.pipeline_state = nullptr;
+                            }
+                        }
+                    }
+                    break;
                 case kVulkanObjectTypeImage:
                     if (unlink) {
                         image_layout_registry.erase(obj->Handle().Cast<VkImage>());
