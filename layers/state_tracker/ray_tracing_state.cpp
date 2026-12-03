@@ -47,7 +47,9 @@ AccelerationStructureKHR::AccelerationStructureKHR(vvl::DeviceState& device_stat
     : StateObject(handle, kVulkanObjectTypeAccelerationStructureKHR),
       device_state(device_state),
       create_info(std::in_place_type<vku::safe_VkAccelerationStructureCreateInfo2KHR>, pCreateInfo),
-      device_address_range(pCreateInfo->addressRange) {}
+      device_address_range(pCreateInfo->addressRange) {
+    SetAccelerationStructureAddress(pCreateInfo->addressRange.address);
+}
 
 AccelerationStructureKHR::~AccelerationStructureKHR() {
     if (!Destroyed()) {
@@ -164,9 +166,9 @@ std::string AccelerationStructureKHR::Describe(const Logger& dev_data) const {
                << ", deviceAddress: 0x" << std::hex << ci_1->ci.deviceAddress;
             const VkDeviceAddress address = GetAccelerationStructureAddress();
             if (address != 0) {
-                ss << ", vkGetAccelerationStructureDeviceAddressKHR: 0x" << std::hex << address << std::dec;
+                ss << ", acceleration structure device address: 0x" << std::hex << address << std::dec;
             } else {
-                ss << ", vkGetAccelerationStructureDeviceAddressKHR: <unknown>";
+                ss << ", acceleration structure device address: <unknown>";
             }
         }
     } else if (UsesCreateInfo2()) {
@@ -177,9 +179,9 @@ std::string AccelerationStructureKHR::Describe(const Logger& dev_data) const {
            << ", type: " << string_VkAccelerationStructureTypeKHR(ci_2.type);
         const VkDeviceAddress address = GetAccelerationStructureAddress();
         if (address != 0) {
-            ss << ", vkGetAccelerationStructureDeviceAddressKHR: 0x" << std::hex << address << std::dec;
+            ss << ", acceleration structure device address: 0x" << std::hex << address << std::dec;
         } else {
-            ss << ", vkGetAccelerationStructureDeviceAddressKHR: <unknown>";
+            ss << ", acceleration structure device address: <unknown>";
         }
     }
 
