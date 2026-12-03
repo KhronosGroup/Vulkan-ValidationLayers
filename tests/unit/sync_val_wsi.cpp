@@ -16,6 +16,8 @@
  */
 
 #include "sync_val_tests.h"
+#include <algorithm>
+#include <vulkan/utility/vk_format_utils.h>
 
 struct NegativeSyncValWsi : public VkSyncValTest {};
 
@@ -241,6 +243,62 @@ TEST_F(NegativeSyncValWsi, PresentDoesNotWaitForSubmit) {
     m_default_queue->Present(m_swapchain, image_index, vkt::no_semaphore);
     m_errorMonitor->VerifyFound();
     m_device->Wait();
+}
+
+TEST_F(NegativeSyncValWsi, DestroyUnboundSwapchainImagePreservesBufferAccess) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddSurfaceExtension();
+    RETURN_IF_SKIP(InitSyncVal());
+
+    vkt::Buffer buffer(*m_device, 4096, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    SurfaceContext window;
+    vkt::Surface surface;
+
+    const VkExtent2D requested_extent = {1024, 1024};
+    if (CreateSurface(window, surface, VK_NULL_HANDLE, requested_extent) != VK_SUCCESS) {
+        GTEST_SKIP() << "Failed to create surface";
+    }
+
+    const SurfaceInformation surface_info = GetSwapchainInfo(surface);
+    VkSwapchainCreateInfoKHR swapchain_ci = GetDefaultSwapchainCreateInfo(surface, surface_info);
+    const VkSurfaceCapabilitiesKHR& caps = surface_info.surface_capabilities;
+
+    // The default extent can be too small on Mock and Wayland.
+    // Choose the supported extent closest to the requested size
+    VkExtent2D& extent = swapchain_ci.imageExtent;
+    extent.width = std::clamp(requested_extent.width, caps.minImageExtent.width, caps.maxImageExtent.width);
+    extent.height = std::clamp(requested_extent.height, caps.minImageExtent.height, caps.maxImageExtent.height);
+
+    // The buffer is SyncVal's first fake allocation, at 1 MiB.
+    // Reproducing the bug requires the image range to cover the whole buffer
+    const VkDeviceSize image_size = VkDeviceSize{extent.width} * extent.height * vkuFormatTexelBlockSize(swapchain_ci.imageFormat);
+    if (image_size < (1u << 20) + buffer.CreateInfo().size) {
+        GTEST_SKIP() << "Surface image is too small to cover the buffer's access range";
+    }
+    vkt::Swapchain swapchain(*m_device, swapchain_ci);
+
+    // Create swapchain image without binding its memory, so syncval does not allocate a range
+    VkImageSwapchainCreateInfoKHR swapchain_image = vku::InitStructHelper();
+    swapchain_image.swapchain = swapchain;
+    VkImageCreateInfo image_ci =
+        vkt::Image::ImageCreateInfo2D(extent.width, extent.height, 1, 1, swapchain_ci.imageFormat, swapchain_ci.imageUsage);
+    image_ci.pNext = &swapchain_image;
+    vkt::Image image(*m_device, image_ci, vkt::no_mem);
+
+    m_command_buffer.Begin(VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT);
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, VK_WHOLE_SIZE, 0);
+    m_command_buffer.End();
+
+    m_default_queue->Submit(m_command_buffer);
+
+    // Since image was not bound deletion should not alter access map
+    // and we get the expected hazard between two buffer writes
+    image.Destroy();
+
+    m_errorMonitor->SetDesiredError("SYNC-HAZARD-WRITE-AFTER-WRITE");
+    m_default_queue->Submit(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+    m_default_queue->Wait();
 }
 
 TEST_F(NegativeSyncValWsi, LayoutTransitionDoesNotWaitForAcquire) {
