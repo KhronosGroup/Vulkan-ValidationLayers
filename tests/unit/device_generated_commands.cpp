@@ -3500,3 +3500,46 @@ TEST_F(NegativeDeviceGeneratedCommands, IndirectBindableXfbExecutionModeEXT) {
     vk::CreateShadersEXT(*m_device, 1u, &create_info, nullptr, &shader);
     m_errorMonitor->VerifyFound();
 }
+
+TEST_F(NegativeDeviceGeneratedCommands, DestroyInUse) {
+    RETURN_IF_SKIP(InitBasicDeviceGeneratedCommands());
+
+    vkt::PipelineLayout layout = vkt::PipelineLayout(*m_device);
+    vkt::IndirectCommandsToken tokens;
+    tokens.ExecutionSetPipeline(VK_SHADER_STAGE_COMPUTE_BIT);
+    tokens.Action(VK_INDIRECT_COMMANDS_TOKEN_TYPE_DISPATCH_EXT);
+    vkt::IndirectCommandsLayout command_layout(*m_device, tokens, VK_SHADER_STAGE_COMPUTE_BIT, layout);
+
+    VkPipelineCreateFlags2CreateInfo pipe_flags2 = vku::InitStructHelper();
+    pipe_flags2.flags = VK_PIPELINE_CREATE_2_INDIRECT_BINDABLE_BIT_EXT;
+    CreateComputePipelineHelper pipe(*this, &pipe_flags2);
+    pipe.CreateComputePipeline();
+    vkt::IndirectExecutionSet exe_set(*m_device, pipe, 1);
+
+    vkt::Buffer block_buffer(*m_device, 64, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, vkt::device_address);
+
+    VkGeneratedCommandsInfoEXT generated_commands_info = vku::InitStructHelper();
+    generated_commands_info.shaderStages = VK_SHADER_STAGE_COMPUTE_BIT;
+    generated_commands_info.indirectExecutionSet = exe_set;
+    generated_commands_info.indirectCommandsLayout = command_layout;
+    generated_commands_info.indirectAddressSize = 64;
+    generated_commands_info.indirectAddress = block_buffer.Address();
+    generated_commands_info.maxSequenceCount = 1;
+    SetPreProcessBuffer(generated_commands_info);
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdExecuteGeneratedCommandsEXT(m_command_buffer, false, &generated_commands_info);
+    m_command_buffer.End();
+    m_default_queue->Submit(m_command_buffer);
+
+    m_errorMonitor->SetDesiredError("VUID-vkDestroyIndirectExecutionSetEXT-indirectExecutionSet-11025");
+    vk::DestroyIndirectExecutionSetEXT(device(), exe_set, nullptr);
+    m_errorMonitor->VerifyFound();
+
+    m_errorMonitor->SetDesiredError("VUID-vkDestroyIndirectCommandsLayoutEXT-indirectCommandsLayout-11114");
+    vk::DestroyIndirectCommandsLayoutEXT(device(), command_layout, nullptr);
+    m_errorMonitor->VerifyFound();
+
+    m_default_queue->Wait();
+}

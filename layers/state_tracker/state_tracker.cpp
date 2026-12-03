@@ -5900,6 +5900,26 @@ void DeviceState::PostCallRecordCmdExecuteGeneratedCommandsEXT(VkCommandBuffer c
 
     TrackDeviceAddressRange(*cb_state, pGeneratedCommandsInfo->indirectAddress, pGeneratedCommandsInfo->indirectAddressSize,
                             VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT_KHR);
+
+    if (auto indirect_commands_layout = Get<IndirectCommandsLayout>(pGeneratedCommandsInfo->indirectCommandsLayout)) {
+        cb_state->AddChild(indirect_commands_layout);
+    }
+    if (auto indirect_execution_set = Get<IndirectExecutionSet>(pGeneratedCommandsInfo->indirectExecutionSet)) {
+        cb_state->AddChild(indirect_execution_set);
+    }
+}
+
+void DeviceState::PostCallRecordCmdPreprocessGeneratedCommandsEXT(VkCommandBuffer commandBuffer,
+                                                                  const VkGeneratedCommandsInfoEXT* pGeneratedCommandsInfo,
+                                                                  VkCommandBuffer stateCommandBuffer,
+                                                                  const RecordObject& record_obj) {
+    auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
+    if (auto indirect_commands_layout = Get<IndirectCommandsLayout>(pGeneratedCommandsInfo->indirectCommandsLayout)) {
+        cb_state->AddChild(indirect_commands_layout);
+    }
+    if (auto indirect_execution_set = Get<IndirectExecutionSet>(pGeneratedCommandsInfo->indirectExecutionSet)) {
+        cb_state->AddChild(indirect_execution_set);
+    }
 }
 
 void DeviceState::PreCallRecordCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo* pCreateInfo,
