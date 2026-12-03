@@ -5793,7 +5793,8 @@ bool CoreChecks::ValidateReservedRangeOverlap(const vvl::CommandBuffer& cb_state
 
             for (const vvl::CommandBuffer* cmd_buffer : enum_ops.buffers) {
                 const vvl::range<VkDeviceAddress>& cmd_buffer_address_range =
-                    is_sampler ? cmd_buffer->descriptor_heap.sampler_reserved : cmd_buffer->descriptor_heap.resource_reserved;
+                    is_sampler ? cmd_buffer->descriptor_heap.registered_sampler_reserved
+                               : cmd_buffer->descriptor_heap.registered_resource_reserved;
                 if (!cmd_buffer_address_range.non_empty()) {
                     continue;
                 }

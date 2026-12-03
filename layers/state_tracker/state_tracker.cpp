@@ -7059,7 +7059,6 @@ struct CommandBufferReservedAddressRemoveOps {
 };
 
 void DeviceState::UpdateCommandBufferHeapReservedAddressMap(vvl::CommandBuffer* cb_state,
-                                                            const vvl::range<VkDeviceAddress>& old_range,
                                                             const vvl::range<VkDeviceAddress>& new_range, bool is_sampler) {
     assert(cb_state != nullptr);
 
@@ -7067,11 +7066,14 @@ void DeviceState::UpdateCommandBufferHeapReservedAddressMap(vvl::CommandBuffer* 
 
     DescriptorHeapReservedAddress::RangeMap& cmd_buffer_map =
         is_sampler ? descriptor_heap_reserved_address.sampler_map : descriptor_heap_reserved_address.resource_map;
+    vvl::range<VkDeviceAddress>& registered_range =
+        is_sampler ? cb_state->descriptor_heap.registered_sampler_reserved : cb_state->descriptor_heap.registered_resource_reserved;
 
-    if (old_range.non_empty()) {
+    if (registered_range.non_empty()) {
         CommandBufferReservedAddressRemoveOps remove_ops{cb_state};
-        cmd_buffer_map.erase_range_or_touch(old_range, remove_ops);
+        cmd_buffer_map.erase_range_or_touch(registered_range, remove_ops);
     }
+    registered_range = new_range;
 
     if (new_range.non_empty()) {
         CommandBufferReservedAddressInfillUpdateOps update_ops{{cb_state}};
@@ -7084,16 +7086,18 @@ void DeviceState::RemoveCommandBufferHeapReservedAddressMap(vvl::CommandBuffer* 
 
     WriteLockGuard guard(descriptor_heap_reserved_address.lock);
 
-    const vvl::range<VkDeviceAddress>& resource_existing_range = cb_state->descriptor_heap.resource_reserved;
+    vvl::range<VkDeviceAddress>& resource_existing_range = cb_state->descriptor_heap.registered_resource_reserved;
     if (resource_existing_range.non_empty()) {
         CommandBufferReservedAddressRemoveOps remove_ops{cb_state};
         descriptor_heap_reserved_address.resource_map.erase_range_or_touch(resource_existing_range, remove_ops);
+        resource_existing_range = {};
     }
 
-    const vvl::range<VkDeviceAddress>& sampler_existing_range = cb_state->descriptor_heap.sampler_reserved;
+    vvl::range<VkDeviceAddress>& sampler_existing_range = cb_state->descriptor_heap.registered_sampler_reserved;
     if (sampler_existing_range.non_empty()) {
         CommandBufferReservedAddressRemoveOps remove_ops{cb_state};
         descriptor_heap_reserved_address.sampler_map.erase_range_or_touch(sampler_existing_range, remove_ops);
+        sampler_existing_range = {};
     }
 }
 
