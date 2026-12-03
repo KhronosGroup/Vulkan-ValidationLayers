@@ -2536,13 +2536,11 @@ void CommandBuffer::RecordBindResourceHeap(vvl::DeviceState& device_state, const
                                            const Location& loc) {
     RecordCommand(loc);
 
-    vvl::range<VkDeviceAddress> old_reserved = descriptor_heap.resource_reserved;
-
     // need to do first as the substate expects this to be set
     descriptor_heap.Update(bind_info, false);
 
-    if (descriptor_heap.resource_reserved != old_reserved) {
-        device_state.UpdateCommandBufferHeapReservedAddressMap(this, old_reserved, descriptor_heap.resource_reserved, false);
+    if (descriptor_heap.resource_reserved != descriptor_heap.registered_resource_reserved) {
+        device_state.UpdateCommandBufferHeapReservedAddressMap(this, descriptor_heap.resource_reserved, false);
     }
 
     SetDescriptorMode(DescriptorModeHeap, loc.function);
@@ -2556,13 +2554,11 @@ void CommandBuffer::RecordBindResourceHeap(vvl::DeviceState& device_state, const
 void CommandBuffer::RecordBindSamplerHeap(vvl::DeviceState& device_state, const VkBindHeapInfoEXT& bind_info, const Location& loc) {
     RecordCommand(loc);
 
-    vvl::range<VkDeviceAddress> old_reserved = descriptor_heap.sampler_reserved;
-
     // need to do first as the substate expects this to be set
     descriptor_heap.Update(bind_info, true);
 
-    if (descriptor_heap.sampler_reserved != old_reserved) {
-        device_state.UpdateCommandBufferHeapReservedAddressMap(this, old_reserved, descriptor_heap.sampler_reserved, true);
+    if (descriptor_heap.sampler_reserved != descriptor_heap.registered_sampler_reserved) {
+        device_state.UpdateCommandBufferHeapReservedAddressMap(this, descriptor_heap.sampler_reserved, true);
     }
 
     SetDescriptorMode(DescriptorModeHeap, loc.function);

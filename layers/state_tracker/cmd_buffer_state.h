@@ -584,6 +584,10 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
         // Heap buffer area and for-implementation-reserved-area currently bound by vkCmdBindResourceHeapEXT
         vvl::range<VkDeviceAddress> resource_range;
         vvl::range<VkDeviceAddress> resource_reserved;
+        // The reserved ranges as registered in DeviceState::descriptor_heap_reserved_address
+        // Other threads read these, so they are only written under its lock
+        vvl::range<VkDeviceAddress> registered_sampler_reserved;
+        vvl::range<VkDeviceAddress> registered_resource_reserved;
 
         void Reset() {
             sampler_bound = false;
