@@ -3002,11 +3002,11 @@ void DeviceState::PostCallRecordCreateAccelerationStructure2KHR(VkDevice device,
         return;
     }
     auto as_state = std::make_shared<AccelerationStructureKHR>(*this, pCreateInfo, *pAccelerationStructure);
-    Add(as_state);
     if (as_state->GetAccelerationStructureAddress() != 0) {
         WriteLockGuard lock(as_with_addresses.array_mutex);
         as_with_addresses.array.emplace_back(as_state.get());
     }
+    Add(std::move(as_state));
 }
 
 // helper method for device side acceleration structure builds
