@@ -532,7 +532,10 @@ TEST_F(NegativeVideo, BindVideoSessionMemory) {
     for (uint32_t i = 0; i < mem_req_count; ++i) {
         uint32_t mem_type_bits = mem_reqs[i].memoryRequirements.memoryTypeBits;
         for (uint32_t mem_type_index = 0; mem_type_index < mem_props.memoryTypeCount; ++mem_type_index) {
-            if ((mem_type_bits & (1 << mem_type_index)) == 0) {
+            // Device coherent memory can't be allocated without the deviceCoherentMemory feature
+            const bool device_coherent =
+                (mem_props.memoryTypes[mem_type_index].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD) != 0;
+            if ((mem_type_bits & (1 << mem_type_index)) == 0 && !device_coherent) {
                 invalid_mem_type_index = mem_type_index;
                 invalid_mem_type_req_index = i;
                 break;
