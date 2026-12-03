@@ -5168,6 +5168,37 @@ TEST_F(PositiveSyncVal, EventScopeFromPriorSubmission) {
     m_default_queue->SubmitAndWait(wait_cb);
 }
 
+TEST_F(PositiveSyncVal, EventSetInSecondaryCommandBuffer) {
+    TEST_DESCRIPTION("An event set in a secondary command buffer synchronizes two writes in the primary");
+    RETURN_IF_SKIP(InitSyncVal());
+
+    vkt::Event event(*m_device);
+    vkt::Buffer buffer(*m_device, 8, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+
+    VkMemoryBarrier barrier = vku::InitStructHelper();
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+
+    vkt::CommandBuffer secondary(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary.Begin();
+    secondary.SetEvent(event, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    secondary.End();
+
+    m_command_buffer.Begin();
+    // NOTE (implementation details): the reset gives the primary its
+    // own event state before it executes the secondary
+    m_command_buffer.ResetEvent(event, VK_PIPELINE_STAGE_TRANSFER_BIT);
+
+    m_command_buffer.ExecutionBarrier(VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, VK_WHOLE_SIZE, 1);
+
+    m_command_buffer.ExecuteCommands(secondary);
+    m_command_buffer.WaitEvent(event, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, barrier);
+
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, VK_WHOLE_SIZE, 2);
+    m_command_buffer.End();
+}
+
 TEST_F(PositiveSyncVal, WaitEvents2SeparateBufferBarriers) {
     TEST_DESCRIPTION("Each event uses its own buffer barrier in WaitEvents2");
     SetTargetApiVersion(VK_API_VERSION_1_3);
