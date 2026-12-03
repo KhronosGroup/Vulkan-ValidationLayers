@@ -279,7 +279,7 @@ QueueSubmitCommand::QueueSubmitCommand(const SyncValidator& validator, QueueId q
 
         batch.recordings.reserve(submit.commandBufferInfoCount);
         for (const auto& cb_info : vvl::make_span(submit.pCommandBufferInfos, submit.commandBufferInfoCount)) {
-            const auto cb = validator.Get<vvl::CommandBuffer>(cb_info.commandBuffer);
+            const auto cb = validator.GetRead<vvl::CommandBuffer>(cb_info.commandBuffer);
             // Append even a null lookup result so later command buffers are reported at their original indices
             batch.recordings.emplace_back(cb ? SubState(*cb).cb_context.GetRecordingShared() : nullptr);
         }

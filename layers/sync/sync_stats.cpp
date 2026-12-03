@@ -128,7 +128,12 @@ void AccessStats::Update(SyncValidator& validator) {
     queue_access_stats = {};
     subpass_access_stats = {};
 
-    validator.device_state->ForEachShared<vvl::CommandBuffer>([this](std::shared_ptr<vvl::CommandBuffer> cb) {
+    validator.device_state->ForEachShared<vvl::CommandBuffer>([this, &validator](std::shared_ptr<vvl::CommandBuffer> cb) {
+        auto guard = cb->ReadLock();
+        // Skip if freed (or handle reused) since the snapshot
+        if (validator.Get<vvl::CommandBuffer>(cb->VkHandle()) != cb) {
+            return;
+        }
         const CommandBufferContext& cb_context = GetCommandBufferContext(*cb);
         cb_context.UpdateStats(*this);
     });
