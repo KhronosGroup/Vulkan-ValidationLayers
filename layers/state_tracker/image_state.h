@@ -217,6 +217,7 @@ class Image : public Bindable, public SubStateManager<ImageSubState> {
     }
 
     void SetSwapchain(std::shared_ptr<vvl::Swapchain> &swapchain, uint32_t swapchain_index);
+    void NotifyMemoryBound(DeviceState& device_state);
 
     void Destroy() override;
 
@@ -295,9 +296,8 @@ class ImageSubState {
     virtual ~ImageSubState() {}
     virtual void Destroy() {}
     virtual void NotifyInvalidate(const StateObject::NodeList &invalid_nodes, bool unlink) {}
-
-    // Called by Image::SetSwapchain when image gets associated with swapchain
-    virtual void SetSwapchain(vvl::Swapchain &swapchain) {}
+    // Called after each non-sparse memory binding (per plane for disjoint images) or swapchain binding
+    virtual void NotifyMemoryBound(DeviceState& device_state) {}
 
     Image &base;
 };

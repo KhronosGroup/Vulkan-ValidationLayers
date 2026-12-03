@@ -4143,6 +4143,7 @@ void DeviceState::UpdateBindImageMemoryState(const VkBindImageMemoryInfo& bind_i
             image_state->BindMemory(
                 image_state.get(), mem_info, bind_info.memoryOffset, plane_index,
                 image_state->requirements[static_cast<decltype(image_state->requirements)::size_type>(plane_index)].size);
+            image_state->NotifyMemoryBound(*this);
         }
     }
 }

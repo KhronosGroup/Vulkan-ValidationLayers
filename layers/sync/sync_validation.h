@@ -116,8 +116,6 @@ class SyncValidator : public vvl::DeviceProxy {
     void WaitForFence(VkFence fence);
     void WaitForSemaphore(VkSemaphore semaphore, uint64_t value, bool imported);
 
-    void UpdateSyncImageMemoryBindState(uint32_t count, const VkBindImageMemoryInfo* infos);
-
     template <typename Command>
     bool ProcessQueueCommand(Command&& command) {
         // Submit-time processing
@@ -536,12 +534,6 @@ class SyncValidator : public vvl::DeviceProxy {
                                       const VkDependencyInfo* pDependencyInfos, const RecordObject& record_obj) override;
     bool PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuffer, uint32_t commandBufferCount,
                                            const VkCommandBuffer* pCommandBuffers, const ErrorObject& error_obj) const override;
-    void PostCallRecordBindImageMemory(VkDevice device, VkImage image, VkDeviceMemory mem, VkDeviceSize memoryOffset,
-                                       const RecordObject& record_obj) override;
-    void PostCallRecordBindImageMemory2(VkDevice device, uint32_t bindInfoCount, const VkBindImageMemoryInfo* pBindInfos,
-                                        const RecordObject& record_obj) override;
-    void PostCallRecordBindImageMemory2KHR(VkDevice device, uint32_t bindInfoCount, const VkBindImageMemoryInfo* pBindInfos,
-                                           const RecordObject& record_obj) override;
     void PostCallRecordQueueWaitIdle(VkQueue queue, const RecordObject& record_obj) override;
     void PostCallRecordDeviceWaitIdle(VkDevice device, const RecordObject& record_obj) override;
 

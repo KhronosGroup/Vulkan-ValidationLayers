@@ -764,7 +764,11 @@ void SurfaceContext::Resize(uint32_t width, uint32_t height) {
 }
 #endif  // VK_USE_PLATFORM_WIN32_KHR
 
-VkResult VkRenderFramework::CreateSurface(SurfaceContext& surface_context, vkt::Surface& surface, VkInstance custom_instance) {
+VkResult VkRenderFramework::CreateSurface(SurfaceContext& surface_context, vkt::Surface& surface, VkInstance custom_instance,
+                                          VkExtent2D window_extent) {
+    if (window_extent.width == 0 && window_extent.height == 0) {
+        window_extent = {m_width, m_height};
+    }
     const VkInstance surface_instance = (custom_instance != VK_NULL_HANDLE) ? custom_instance : instance();
     (void)surface_instance;
     (void)surface_context;
@@ -778,8 +782,8 @@ VkResult VkRenderFramework::CreateSurface(SurfaceContext& surface_context, vkt::
         wc.hInstance = window_instance;
         wc.lpszClassName = class_name;
         RegisterClass(&wc);
-        HWND window =
-            CreateWindowEx(0, class_name, nullptr, 0, 0, 0, (int)m_width, (int)m_height, NULL, NULL, window_instance, NULL);
+        HWND window = CreateWindowEx(0, class_name, nullptr, 0, 0, 0, (int)window_extent.width, (int)window_extent.height, NULL,
+                                     NULL, window_instance, NULL);
         surface_context.m_win32Window = window;
         ShowWindow(window, SW_HIDE);
 
@@ -811,9 +815,10 @@ VkResult VkRenderFramework::CreateSurface(SurfaceContext& surface_context, vkt::
         surface_context.m_surface_dpy = XOpenDisplay(nullptr);
         if (surface_context.m_surface_dpy) {
             int s = DefaultScreen(surface_context.m_surface_dpy);
-            surface_context.m_surface_window = XCreateSimpleWindow(
-                surface_context.m_surface_dpy, RootWindow(surface_context.m_surface_dpy, s), 0, 0, (int)m_width, (int)m_height, 1,
-                BlackPixel(surface_context.m_surface_dpy, s), WhitePixel(surface_context.m_surface_dpy, s));
+            surface_context.m_surface_window =
+                XCreateSimpleWindow(surface_context.m_surface_dpy, RootWindow(surface_context.m_surface_dpy, s), 0, 0,
+                                    window_extent.width, window_extent.height, 1, BlackPixel(surface_context.m_surface_dpy, s),
+                                    WhitePixel(surface_context.m_surface_dpy, s));
             VkXlibSurfaceCreateInfoKHR surface_create_info = vku::InitStructHelper();
             surface_create_info.dpy = surface_context.m_surface_dpy;
             surface_create_info.window = surface_context.m_surface_window;

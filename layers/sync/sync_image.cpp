@@ -23,27 +23,28 @@ namespace syncval {
 
 ImageSubState::ImageSubState(vvl::Image& image) : vvl::ImageSubState(image), fragment_encoder(image) {}
 
-void ImageSubState::SetSwapchain(vvl::Swapchain& swapchain) { SetOpaqueBaseAddress(swapchain.dev_data); }
-
 bool ImageSubState::IsSimplyBound() const {
-    bool simple = SimpleBinding(base) || base.IsSwapchainImage() || base.bind_swapchain;
-    return simple;
+    if (base.IsSwapchainImage()) {
+        // An image created for a swapchain gets its opaque address when it is bound to a specific swapchain image
+        return opaque_base_address_ != 0;
+    }
+    return SimpleBinding(base);
 }
 
-void ImageSubState::SetOpaqueBaseAddress(vvl::DeviceState& dev_data) {
-    // This is safe to call if already called to simplify caller logic
-    // NOTE: Not asserting IsTiled, as there could in future be other reasons for opaque representations
+void ImageSubState::NotifyMemoryBound(vvl::DeviceState& device_state) {
+    if (!base.bind_swapchain && (!IsTiled() || !base.HasBeenBound())) {
+        return;
+    }
     if (opaque_base_address_) {
         return;
     }
 
     VkDeviceSize opaque_base = 0U;  // Fakespace Allocator starts > 0
     auto get_opaque_base = [&opaque_base](const vvl::Image& other) {
-        const auto& other_sync = SubState(other);
-        opaque_base = other_sync.opaque_base_address_;
-        return true;
+        opaque_base = SubState(other).opaque_base_address_;
+        return opaque_base != 0;
     };
-    if (base.IsSwapchainImage()) {
+    if (base.bind_swapchain) {
         base.AnyAliasBindingOf(base.bind_swapchain->ObjectBindings(), get_opaque_base);
     } else {
         base.AnyImageAliasOf(get_opaque_base);
@@ -52,7 +53,7 @@ void ImageSubState::SetOpaqueBaseAddress(vvl::DeviceState& dev_data) {
         // The size of the opaque range is based on the SyncVal *internal* representation of the tiled resource, unrelated
         // to the acutal size of the resource in device memory. If differing representations become possible, the allocated
         // size would need to be changed to those representation's size requirements.
-        opaque_base = dev_data.AllocFakeMemory(fragment_encoder.TotalSize());
+        opaque_base = device_state.AllocFakeMemory(fragment_encoder.TotalSize());
     }
     opaque_base_address_ = opaque_base;
 }

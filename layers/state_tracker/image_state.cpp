@@ -550,9 +550,12 @@ void Image::SetSwapchain(std::shared_ptr<vvl::Swapchain>& swapchain, uint32_t sw
     bind_swapchain = swapchain;
     swapchain_image_index = swapchain_index;
     bind_swapchain->AddParent(this);
+    NotifyMemoryBound(swapchain->dev_data);
+}
 
+void Image::NotifyMemoryBound(DeviceState& device_state) {
     for (auto& item : sub_states_) {
-        item.second->SetSwapchain(*swapchain);
+        item.second->NotifyMemoryBound(device_state);
     }
 }
 

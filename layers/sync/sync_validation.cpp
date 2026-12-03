@@ -373,21 +373,6 @@ void SyncValidator::WaitForSemaphore(VkSemaphore semaphore, uint64_t value, bool
     sync_points.erase(sync_points.begin(), sync_point_it + 1 /* include resolving sync point too*/);
 }
 
-void SyncValidator::UpdateSyncImageMemoryBindState(uint32_t count, const VkBindImageMemoryInfo* infos) {
-    for (const auto& info : vvl::make_span(infos, count)) {
-        if (VK_NULL_HANDLE == info.image) continue;
-        auto image_state = Get<vvl::Image>(info.image);
-
-        // Need to protect if some VkBindMemoryStatus are not VK_SUCCESS
-        if (!image_state->HasBeenBound()) continue;
-
-        auto& sub_state = SubState(*image_state);
-        if (sub_state.IsTiled()) {
-            sub_state.SetOpaqueBaseAddress(*device_state);
-        }
-    }
-}
-
 void SyncValidator::ExecuteQueueCommandsUntilBlocked() {
     while (!queue_commands_.empty()) {
         const auto* submit = std::get_if<QueueSubmitCommand>(&queue_commands_.front());
@@ -2332,29 +2317,6 @@ bool SyncValidator::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuf
     }
     proxy_label_commands.clear();
     return skip;
-}
-
-void SyncValidator::PostCallRecordBindImageMemory(VkDevice device, VkImage image, VkDeviceMemory memory, VkDeviceSize memoryOffset,
-                                                  const RecordObject& record_obj) {
-    if (record_obj.result != VK_SUCCESS) {
-        return;
-    }
-    VkBindImageMemoryInfo bind_info = vku::InitStructHelper();
-    bind_info.image = image;
-    bind_info.memory = memory;
-    bind_info.memoryOffset = memoryOffset;
-    UpdateSyncImageMemoryBindState(1, &bind_info);
-}
-
-void SyncValidator::PostCallRecordBindImageMemory2(VkDevice device, uint32_t bindInfoCount, const VkBindImageMemoryInfo* pBindInfos,
-                                                   const RecordObject& record_obj) {
-    // Don't check |record_obj.result| as some binds might still be valid
-    UpdateSyncImageMemoryBindState(bindInfoCount, pBindInfos);
-}
-
-void SyncValidator::PostCallRecordBindImageMemory2KHR(VkDevice device, uint32_t bindInfoCount,
-                                                      const VkBindImageMemoryInfo* pBindInfos, const RecordObject& record_obj) {
-    PostCallRecordBindImageMemory2(device, bindInfoCount, pBindInfos, record_obj);
 }
 
 void SyncValidator::PostCallRecordQueueWaitIdle(VkQueue queue, const RecordObject& record_obj) {

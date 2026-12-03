@@ -107,7 +107,8 @@ class VkRenderFramework : public VkTestFramework {
     void DestroySwapchain();
 
     // Functions to create surfaces and swapchains that *aren't* member variables of VkRenderFramework
-    VkResult CreateSurface(SurfaceContext &surface_context, vkt::Surface &surface, VkInstance custom_instance = VK_NULL_HANDLE);
+    VkResult CreateSurface(SurfaceContext &surface_context, vkt::Surface &surface, VkInstance custom_instance = VK_NULL_HANDLE,
+                           VkExtent2D window_extent = {});
     VkResult CreateSurfaceFromSameWindow(const SurfaceContext& surface_context, vkt::Surface& surface);
     SurfaceInformation GetSwapchainInfo(const VkSurfaceKHR surface);
     static VkExtent2D GetSwapchainExtent(const VkSurfaceCapabilitiesKHR& surface_caps);
