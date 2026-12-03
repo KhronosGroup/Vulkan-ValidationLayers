@@ -632,6 +632,24 @@ void GpuShaderInstrumentor::PreCallRecordGetShaderBinaryDataEXT(VkDevice device,
     chassis_state.modified_shader_handle = sub_state.original_handle;
 }
 
+static bool ResolveBufferRobustness(bool device_robust_buffer_access, const void* pipeline_pnext, const void* stage_pnext) {
+    if (!device_robust_buffer_access) {
+        return false;
+    }
+    // VK_EXT_pipeline_robustness can disable robustness for a pipeline even when the robustBufferAccess device feature is on
+    // Stage take precedence over the pipeline
+    const auto* robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_pnext);
+    if (!robustness_info) {
+        robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pipeline_pnext);
+    }
+    if (!robustness_info) {
+        return true;
+    }
+    // The pass checks both UBOs and SSBOs, so need to instrument if either is disabled
+    return robustness_info->uniformBuffers != VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED &&
+           robustness_info->storageBuffers != VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED;
+}
+
 bool GpuShaderInstrumentor::PreCallRecordShaderObjectInstrumentation(vku::safe_VkShaderCreateInfoEXT& modified_create_info,
                                                                      const Location& create_info_loc,
                                                                      chassis::ShaderObjectInstrumentationData& instrumentation_data,
@@ -646,6 +664,7 @@ bool GpuShaderInstrumentor::PreCallRecordShaderObjectInstrumentation(vku::safe_V
     interface.specialization_info = modified_create_info.pSpecializationInfo->ptr();
     interface.mapping_info = vku::FindStructInPNextChain<VkShaderDescriptorSetAndBindingMappingInfoEXT>(modified_create_info.pNext);
     interface.has_task_shader = (modified_create_info.flags & VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT) == 0;
+    interface.robust_buffer_access = modified_features.robustBufferAccess;
     interface.descriptor_mode = descriptor_mode;
 
     BuildDescriptorSetLayoutInfo(modified_create_info, interface.instrumentation_dsl);
@@ -1515,6 +1534,8 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentation(
         interface.specialization_info = stage_state.GetSpecializationInfo()->ptr();
         interface.mapping_info = vku::FindStructInPNextChain<VkShaderDescriptorSetAndBindingMappingInfoEXT>(stage_state.GetPNext());
         interface.has_task_shader = (pipeline_state.active_shaders & VK_SHADER_STAGE_TASK_BIT_EXT) != 0;
+        interface.robust_buffer_access = ResolveBufferRobustness(modified_features.robustBufferAccess,
+                                                                 pipeline_state.GetCreateInfoPNext(), stage_state.GetPNext());
         interface.pipeline_has_skip_aabbs_flag =
             (pipeline_state.create_flags & VK_PIPELINE_CREATE_RAY_TRACING_SKIP_AABBS_BIT_KHR) != 0;
         interface.pipeline_has_skip_triangles_flag =
@@ -1731,6 +1752,8 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentationGP
             interface.mapping_info =
                 vku::FindStructInPNextChain<VkShaderDescriptorSetAndBindingMappingInfoEXT>(modified_stage_state.GetPNext());
             interface.has_task_shader = (linked_pipeline_state.active_shaders & VK_SHADER_STAGE_TASK_BIT_EXT) != 0;
+            interface.robust_buffer_access = ResolveBufferRobustness(
+                modified_features.robustBufferAccess, linked_pipeline_state.GetCreateInfoPNext(), modified_stage_state.GetPNext());
             interface.pipeline_has_skip_aabbs_flag =
                 (linked_pipeline_state.create_flags & VK_PIPELINE_CREATE_RAY_TRACING_SKIP_AABBS_BIT_KHR) != 0;
             interface.pipeline_has_skip_triangles_flag =
@@ -1947,7 +1970,7 @@ void GpuShaderInstrumentor::InstrumentShader(const vvl::span<const uint32_t>& in
             modified |= oob_pass.Run();
 
             // Depending on the DescriptorClass, will add dedicated check
-            if (!modified_features.robustBufferAccess) {
+            if (!interface.robust_buffer_access) {
                 // This check is for catching OOB in a UBO/SSBO which is caught with robustBufferAccess
                 spirv::DescriptorClassGeneralBufferPass general_buffer_pass(module);
                 modified |= general_buffer_pass.Run();

@@ -92,6 +92,8 @@ struct InstrumentationInterface {
     // Used for MeshPass to know if a task will be used as well
     bool has_task_shader = false;
 
+    bool robust_buffer_access = false;
+
     // ray tracing validation
     bool pipeline_has_skip_aabbs_flag = false;
     bool pipeline_has_skip_triangles_flag = false;
