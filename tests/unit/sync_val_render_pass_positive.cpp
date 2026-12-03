@@ -1424,3 +1424,43 @@ TEST_F(PositiveSyncValRenderPass, ColorWriteEnableDisabled) {
     vk::CmdCopyImageToBuffer(m_command_buffer, image, VK_IMAGE_LAYOUT_GENERAL, buffer, 1, &region);
     m_command_buffer.End();
 }
+
+TEST_F(PositiveSyncValRenderPass, DepthStencilResolveLayoutTransition) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    RETURN_IF_SKIP(InitSyncVal());
+
+    VkPhysicalDeviceDepthStencilResolveProperties resolve_properties = vku::InitStructHelper();
+    GetPhysicalDeviceProperties2(resolve_properties);
+    if ((resolve_properties.supportedDepthResolveModes & VK_RESOLVE_MODE_MIN_BIT) == 0) {
+        GTEST_SKIP() << "VK_RESOLVE_MODE_MIN_BIT not supported";
+    }
+
+    const VkFormat depth_format = FindSupportedDepthOnlyFormat(Gpu());
+    auto depth_ci = vkt::Image::ImageCreateInfo2D(32, 32, 1, 1, depth_format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    depth_ci.samples = VK_SAMPLE_COUNT_4_BIT;
+    vkt::Image depth_image(*m_device, depth_ci);
+    vkt::ImageView depth_image_view = depth_image.CreateView(VK_IMAGE_ASPECT_DEPTH_BIT);
+
+    vkt::Image resolve_image(*m_device, 32, 32, depth_format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    vkt::ImageView resolve_image_view = resolve_image.CreateView(VK_IMAGE_ASPECT_DEPTH_BIT);
+
+    RenderPass2SingleSubpass rp(*this);
+    rp.AddAttachmentDescription(depth_format, VK_SAMPLE_COUNT_4_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                                VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
+    rp.AddAttachmentDescription(depth_format, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                                VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL);
+    rp.AddDepthStencilAttachment(0, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    rp.AddDepthStencilResolveAttachment(1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_RESOLVE_MODE_MIN_BIT,
+                                        VK_RESOLVE_MODE_NONE);
+    rp.CreateRenderPass();
+
+    const VkImageView attachments[2] = {depth_image_view, resolve_image_view};
+    vkt::Framebuffer framebuffer(*m_device, rp, 2, attachments);
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderPass(rp, framebuffer, 32, 32);
+    m_command_buffer.EndRenderPass();
+    m_command_buffer.BeginRenderPass(rp, framebuffer, 32, 32);
+    m_command_buffer.EndRenderPass();
+    m_command_buffer.End();
+}
