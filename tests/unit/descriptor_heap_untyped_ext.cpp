@@ -530,7 +530,7 @@ TEST_F(NegativeDescriptorHeapUntypedEXT, GlslStructuredBadSize) {
         }
     )glsl";
     m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-bufferDescriptorAlignment-11478");
-    vkt::HeapComputePipelineEXT pipe(*m_device, cs_source.c_str(), SPV_ENV_VULKAN_1_2);
+    VkShaderObj::CreateFromGLSL(this, cs_source.c_str(), VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2);
     m_errorMonitor->VerifyFound();
 }
 
