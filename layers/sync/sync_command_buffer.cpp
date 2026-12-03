@@ -433,7 +433,7 @@ CommandBufferContext::CommandBufferContext(const CommandBufferContext& from, AsP
     // The proxy has flatten the current render pass context (if any), but the async contexts are needed for hazard detection
     cb_access_context_.ImportAsyncContexts(from_context);
 
-    events_context_.DeepCopy(from.events_context_);
+    events_context_ = from.events_context_;
 
     // The proxy uses the flattened access context instead of owning a render-pass context.
     sync_state_.stats.AddCommandBufferContext();

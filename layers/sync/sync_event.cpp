@@ -190,18 +190,15 @@ static SyncBarrier RestrictToEvent(const SyncBarrier& barrier, const SyncEventSt
 SyncEventState& SyncEventsContext::GetOrCreate(const vvl::Event& event) {
     const auto find_it = map_.find(&event);
     if (find_it != map_.end()) {
-        return *find_it->second;
+        return find_it->second;
     }
     auto event_state = std::static_pointer_cast<const vvl::Event>(event.shared_from_this());
-    auto sync_state = std::make_shared<SyncEventState>(event_state);
-    return *map_.emplace(&event, std::move(sync_state)).first->second;
+    return map_.try_emplace(&event, std::move(event_state)).first->second;
 }
 
 void SyncEventsContext::ApplyBarrier(const SyncExecScope& src, const SyncExecScope& dst, ResourceUsageTag tag) {
     const bool all_commands_bit = 0 != (src.stage_mask & VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
-    for (auto& event_pair : map_) {
-        assert(event_pair.second);  // Shouldn't be storing empty
-        auto& sync_event = *event_pair.second;
+    for (auto& [_, sync_event] : map_) {
         // Events don't happen at a stage, so we need to check and store the unexpanded ALL_COMMANDS if set for inter-event-calls
         // But only if occuring before the tag
         if (((sync_event.barriers & src.exec_scope) || all_commands_bit) && (sync_event.last_command_tag <= tag)) {
@@ -218,24 +215,13 @@ void SyncEventsContext::ApplyTaggedWait(VkQueueFlags queue_flags, ResourceUsageT
     ApplyBarrier(src_scope, dst_scope, tag);
 }
 
-SyncEventsContext& SyncEventsContext::DeepCopy(const SyncEventsContext& from) {
-    // We need a deep copy of the const context to update during validation phase
-    for (const auto& event : from.map_) {
-        map_.emplace(event.first, std::make_shared<SyncEventState>(*event.second));
-    }
-    return *this;
-}
-
 void SyncEventsContext::AddReferencedTags(ResourceUsageTagSet& referenced) const {
-    for (const auto& event : map_) {
-        const std::shared_ptr<const SyncEventState>& event_state = event.second;
-        if (event_state) {
-            event_state->AddReferencedTags(referenced);
-        }
+    for (const auto& [_, event_state] : map_) {
+        event_state.AddReferencedTags(referenced);
     }
 }
 
-SyncEventState::SyncEventState(const SyncEventState::EventPointer& event_state) : SyncEventState() { event = event_state; }
+SyncEventState::SyncEventState(EventPointer event_state) : SyncEventState() { event = std::move(event_state); }
 
 void SyncEventState::ResetFirstScope() {
     first_scope.reset();

@@ -56,10 +56,7 @@ struct SyncEventState {
           scope(),
           first_scope_tag() {}
 
-    SyncEventState(const SyncEventState&) = default;
-    SyncEventState(SyncEventState&&) = default;
-
-    SyncEventState(const SyncEventState::EventPointer& event_state);
+    SyncEventState(EventPointer event_state);
 
     void ResetFirstScope();
     const AccessContext::ScopeMap& FirstScope() const { return first_scope->GetAccessMap(); }
@@ -69,9 +66,7 @@ struct SyncEventState {
 
 class SyncEventsContext {
   public:
-    using Map = vvl::unordered_map<const vvl::Event*, std::shared_ptr<SyncEventState>>;
-    using iterator = Map::iterator;
-    using const_iterator = Map::const_iterator;
+    using Map = vvl::unordered_map<const vvl::Event*, SyncEventState>;
 
     SyncEventState& GetOrCreate(const vvl::Event& event);
 
@@ -84,7 +79,7 @@ class SyncEventsContext {
         if (find_it == map_.end()) {
             return nullptr;
         }
-        return find_it->second.get();
+        return &find_it->second;
     }
 
     const SyncEventState* Get(const SyncEventState::EventPointer& event_state) const {
@@ -101,8 +96,8 @@ class SyncEventsContext {
         }
     }
     void Clear() { map_.clear(); }
+    bool Empty() const { return map_.empty(); }
 
-    SyncEventsContext& DeepCopy(const SyncEventsContext& from);
     void AddReferencedTags(ResourceUsageTagSet& referenced) const;
 
   private:
