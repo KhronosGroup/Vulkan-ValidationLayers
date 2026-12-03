@@ -492,8 +492,9 @@ void QueueBatchContext::ResolveLastBatch(BatchContextPtr last_batch, std::vector
         return;
     }
 
-    // Copy in the event state from the previous batch (on this queue)
-    events_context_.DeepCopy(last_batch->events_context_);
+    // NOTE: a non-empty context would need a merge instead of assignment
+    assert(events_context_.Empty());
+    events_context_ = last_batch->events_context_;
 
     // If there are no semaphores to the previous batch, make sure a "submit order" non-barriered import is done
     auto noop_action = [](AccessState* access) {};
