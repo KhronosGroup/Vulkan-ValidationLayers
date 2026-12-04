@@ -366,21 +366,6 @@ bool Device::manual_PreCallValidateCreateImage(VkDevice device, const VkImageCre
                          PrintPNextChain(Struct::VkImageCreateInfo, pCreateInfo->pNext).c_str());
     }
 
-    // Check compatibility with VK_KHR_portability_subset
-    if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-        if (VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT & create_flags && VK_FALSE == enabled_features.imageView2DOn3DImage) {
-            skip |= LogError("VUID-VkImageCreateInfo-imageView2DOn3DImage-04459", device, create_info_loc,
-                             "(portability error) VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT is not supported.");
-        }
-        if ((VK_SAMPLE_COUNT_1_BIT != pCreateInfo->samples) && (1 != pCreateInfo->arrayLayers) &&
-            (VK_FALSE == enabled_features.multisampleArrayImage)) {
-            skip |= LogError("VUID-VkImageCreateInfo-multisampleArrayImage-04460", device, create_info_loc,
-                             "(portability error) samples (%s) is more than one and arrayLayers (%" PRIu32
-                             ") is not 1, but the multisampleArrayImage feature was not enabled.",
-                             string_VkSampleCountFlagBits(pCreateInfo->samples), pCreateInfo->arrayLayers);
-        }
-    }
-
     // If Chroma subsampled format ( _420_ or _422_ )
     if (vkuFormatIsXChromaSubsampled(image_format) && !IsIntegerMultipleOf(pCreateInfo->extent.width, 2)) {
         skip |=

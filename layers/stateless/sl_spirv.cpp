@@ -1130,8 +1130,6 @@ bool SpirvValidator::ValidateShaderStageInputOutputLimits(const spirv::Module& m
 
     const uint32_t num_vertices = entrypoint.execution_mode.output_vertices;
     const uint32_t num_primitives = entrypoint.execution_mode.output_primitives;
-    const bool is_iso_lines = entrypoint.execution_mode.Has(spirv::ExecutionModeSet::subdivision_iso_lines_bit);
-    const bool is_point_mode = entrypoint.execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit);
 
     // The max is a combiniation of both the user defined variables largest values
     // and
@@ -1211,21 +1209,6 @@ bool SpirvValidator::ValidateShaderStageInputOutputLimits(const spirv::Module& m
                                  "exceeds component limit maxTessellationEvaluationOutputComponents (%" PRIu32 ").",
                                  entrypoint.Describe().c_str(), max_output_slot.Describe().c_str(),
                                  limits.maxTessellationEvaluationOutputComponents);
-            }
-            // Portability validation
-            if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-                if (is_iso_lines && (VK_FALSE == enabled_features.tessellationIsolines)) {
-                    skip |= LogError("VUID-RuntimeSpirv-tessellationShader-06326", module_state.handle(), loc,
-                                     "(portability error) shader %s"
-                                     " is using abstract patch type IsoLines, but this is not supported on this platform.",
-                                     entrypoint.Describe().c_str());
-                }
-                if (is_point_mode && (VK_FALSE == enabled_features.tessellationPointMode)) {
-                    skip |= LogError("VUID-RuntimeSpirv-tessellationShader-06327", module_state.handle(), loc,
-                                     "(portability error) shader %s"
-                                     " is using abstract patch type PointMode, but this is not supported on this platform.",
-                                     entrypoint.Describe().c_str());
-                }
             }
             break;
 

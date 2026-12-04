@@ -844,23 +844,6 @@
                     "workgroupMemoryExplicitLayout8BitAccess": true,
                     "workgroupMemoryExplicitLayout16BitAccess": true
                 },
-                "VkPhysicalDevicePortabilitySubsetFeaturesKHR": {
-                    "constantAlphaColorBlendFactors": true,
-                    "events": true,
-                    "imageViewFormatReinterpretation": true,
-                    "imageViewFormatSwizzle": true,
-                    "imageView2DOn3DImage": true,
-                    "multisampleArrayImage": true,
-                    "mutableComparisonSamplers": true,
-                    "pointPolygons": true,
-                    "samplerMipLodBias": true,
-                    "separateStencilMaskRef": true,
-                    "shaderSampleRateInterpolationFunctions": true,
-                    "tessellationIsolines": true,
-                    "tessellationPointMode": true,
-                    "triangleFans": true,
-                    "vertexAttributeAccessBeyondStride": true
-                },
                 "VkPhysicalDevice4444FormatsFeaturesEXT": {
                     "formatA4R4G4B4": true,
                     "formatA4B4G4R4": true
@@ -2259,7 +2242,6 @@
                     "tensorCaptureReplayOpaqueDataSize": 8
                 },
                 "VkPhysicalDeviceRobustness2PropertiesEXT": {},
-                "VkPhysicalDevicePortabilitySubsetPropertiesKHR": {},
                 "VkPhysicalDeviceFragmentShadingRatePropertiesKHR": {
                     "minFragmentShadingRateAttachmentTexelSize": {
                         "width": 16,

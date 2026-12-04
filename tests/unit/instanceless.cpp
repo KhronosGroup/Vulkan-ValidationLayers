@@ -305,7 +305,6 @@ TEST_F(NegativeInstanceless, ExtensionStructsWithoutExtensions) {
 
 #ifdef VK_USE_PLATFORM_METAL_EXT
     AddRequiredExtensions(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-    AddRequiredExtensions(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
 #endif
 
     VkInstanceCreateInfo ici = vku::InitStructHelper();
@@ -432,4 +431,31 @@ TEST_F(NegativeInstanceless, DestroyDeviceRace) {
 
     vk::DestroyDevice(device2, nullptr);
     vk::DestroyInstance(instance, nullptr);
+}
+
+TEST_F(NegativeInstanceless, InstanceCreateEnumerate) {
+    TEST_DESCRIPTION("Validate creating instances with VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR.");
+    std::vector<const char*> enabled_extensions = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
+                                                   VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME};
+
+#ifdef VK_USE_PLATFORM_ANDROID_KHR
+    GTEST_SKIP() << "Android doesn't support Debug Utils";
+#endif
+
+    auto ici = GetInstanceCreateInfo();
+    ici.flags = VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    ici.enabledExtensionCount = 1;
+    ici.ppEnabledExtensionNames = enabled_extensions.data();
+
+    VkInstance local_instance;
+
+    m_errorMonitor->SetDesiredError("VUID-VkInstanceCreateInfo-flags-06559");
+    vk::CreateInstance(&ici, nullptr, &local_instance);
+    m_errorMonitor->VerifyFound();
+
+    if (InstanceExtensionSupported(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
+        ici.enabledExtensionCount = 2;
+        ASSERT_EQ(VK_SUCCESS, vk::CreateInstance(&ici, nullptr, &local_instance));
+        vk::DestroyInstance(local_instance, nullptr);
+    }
 }

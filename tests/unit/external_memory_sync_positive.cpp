@@ -376,10 +376,7 @@ TEST_F(PositiveExternalMemorySync, ExportMetalObjects) {
 
         RETURN_IF_SKIP(InitFramework(&metal_info));
 
-        VkPhysicalDevicePortabilitySubsetFeaturesKHR portability_features = vku::InitStructHelper();
-        auto features2 = GetPhysicalDeviceFeatures2(portability_features);
-
-        RETURN_IF_SKIP(InitState(nullptr, &features2));
+        RETURN_IF_SKIP(InitState());
     }
 
     const VkDevice device = this->device();

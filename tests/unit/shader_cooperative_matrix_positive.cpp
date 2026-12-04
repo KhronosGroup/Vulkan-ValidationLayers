@@ -36,7 +36,6 @@ TEST_F(PositiveShaderCooperativeMatrix, MaxDimensionsWithoutFlexibleDimensions) 
     TEST_DESCRIPTION("Flexible-dimension maximum does not apply when cooperativeMatrixFlexibleDimensions is disabled");
     SetTargetApiVersion(VK_API_VERSION_1_3);
     AddRequiredExtensions(VK_NV_COOPERATIVE_MATRIX_2_EXTENSION_NAME);
-    AddOptionalExtensions(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
     RETURN_IF_SKIP(InitCooperativeMatrixKHR());
     CooperativeMatrixHelper helper(*this);
 

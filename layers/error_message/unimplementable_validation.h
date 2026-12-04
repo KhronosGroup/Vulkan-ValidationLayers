@@ -651,7 +651,6 @@ const char* unimplementable_validation[] = {
     "VUID-VkPhysicalDevicePipelineBinaryPropertiesKHR-sType-sType",
     "VUID-VkPhysicalDevicePipelineRobustnessProperties-sType-sType",
     "VUID-VkPhysicalDevicePointClippingProperties-sType-sType",
-    "VUID-VkPhysicalDevicePortabilitySubsetPropertiesKHR-sType-sType",
     "VUID-VkPhysicalDeviceProtectedMemoryProperties-sType-sType",
     "VUID-VkPhysicalDeviceProvokingVertexPropertiesEXT-sType-sType",
     "VUID-VkPhysicalDevicePushDescriptorProperties-sType-sType",
@@ -852,9 +851,6 @@ const char* not_going_to_do[] = {
 
     // We would require to add obj-c files and a dependency to Metal
     "VUID-VkMemoryAllocateInfo-pNext-10396",
-
-    // VK_KHR_portability_subset  is dead and no one is supporting it
-    "VUID-VkVertexInputAttributeDescription2EXT-vertexAttributeAccessBeyondStride-04806",
 
     // Not going to add full ASTC software decoding
     "VUID-VkImageViewASTCDecodeModeEXT-decodeMode-02232",

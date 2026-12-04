@@ -108,13 +108,6 @@ bool CoreChecks::ValidateGraphicsPipeline(const vvl::Pipeline& pipeline, const v
                                                  subpass_desc->viewMask, false);
             }
         }
-
-        // Check for portability errors
-        // Issue raised in https://gitlab.khronos.org/vulkan/vulkan/-/issues/3436
-        // The combination of GPL/DynamicRendering and Portability has spec issues that need to be clarified
-        if (IsExtEnabled(extensions.vk_khr_portability_subset) && !pipeline.IsGraphicsLibrary()) {
-            skip |= ValidateGraphicsPipelinePortability(pipeline, create_info_loc);
-        }
     }
 
     // Special case that doesn't fit into dynamic vs non-dynamic rendering because how it loops ALL subpass viewMasks
@@ -196,106 +189,6 @@ bool CoreChecks::ValidateGraphicsPipeline(const vvl::Pipeline& pipeline, const v
                 " but the VkPhysicalDeviceFragmentDensityMapLayeredPropertiesVALVE::maxFragmentDensityMapLayers is %" PRIu32 ".",
                 fragment_density_map_layered->maxFragmentDensityMapLayers,
                 phys_dev_ext_props.fragment_density_map_layered_props.maxFragmentDensityMapLayers);
-        }
-    }
-
-    return skip;
-}
-
-bool CoreChecks::ValidateGraphicsPipelinePortability(const vvl::Pipeline& pipeline, const Location& create_info_loc) const {
-    bool skip = false;
-    if (!enabled_features.triangleFans && (pipeline.topology_at_rasterizer == VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN)) {
-        skip |= LogError("VUID-VkPipelineInputAssemblyStateCreateInfo-triangleFans-04452", device, create_info_loc,
-                         "(portability error): VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN is not supported.");
-    }
-
-    if (!pipeline.IsDynamic(CB_DYNAMIC_STATE_VERTEX_INPUT_EXT) &&
-        !pipeline.IsDynamic(CB_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE)) {
-        // Validate vertex inputs
-        for (const auto& state : pipeline.vertex_input_state->bindings) {
-            const auto& desc = state.second.desc;
-            const uint32_t min_alignment = phys_dev_ext_props.portability_props.minVertexInputBindingStrideAlignment;
-            if (min_alignment != 0 && !IsIntegerMultipleOf(desc.stride, min_alignment)) {
-                skip |= LogError(
-                    "VUID-VkVertexInputBindingDescription-stride-04456", device, create_info_loc,
-                    "(portability error): Vertex input stride (%" PRIu32
-                    ") must be at least as large as and a "
-                    "multiple of VkPhysicalDevicePortabilitySubsetPropertiesKHR::minVertexInputBindingStrideAlignment (%" PRIu32
-                    ").",
-                    desc.stride, min_alignment);
-            }
-        }
-
-        // Validate vertex attributes
-        if (!enabled_features.vertexAttributeAccessBeyondStride) {
-            for (const auto& binding_state : pipeline.vertex_input_state->bindings) {
-                for (const auto& attrib_state : binding_state.second.locations) {
-                    const auto& attrib = attrib_state.second.desc;
-                    const auto& desc = binding_state.second.desc;
-                    if ((attrib.offset + GetVertexInputFormatSize(attrib.format)) > desc.stride) {
-                        skip |= LogError("VUID-VkVertexInputAttributeDescription-vertexAttributeAccessBeyondStride-04457", device,
-                                         create_info_loc,
-                                         "(portability error): attribute.offset (%" PRIu32
-                                         ") + "
-                                         "sizeof(vertex_description.format) (%" PRIu32
-                                         ") is larger than the vertex stride (%" PRIu32 ").",
-                                         attrib.offset, GetVertexInputFormatSize(attrib.format), desc.stride);
-                    }
-                }
-            }
-        }
-    }
-
-    if (const auto raster_state_ci = pipeline.RasterizationState()) {
-        // Validate polygon mode
-        if (!enabled_features.pointPolygons && !raster_state_ci->rasterizerDiscardEnable &&
-            (raster_state_ci->polygonMode == VK_POLYGON_MODE_POINT)) {
-            skip |= LogError("VUID-VkPipelineRasterizationStateCreateInfo-pointPolygons-04458", device, create_info_loc,
-                             "(portability error): point polygons are not supported.");
-        }
-
-        // Validate depth-stencil state
-        if (!enabled_features.separateStencilMaskRef && (raster_state_ci->cullMode == VK_CULL_MODE_NONE)) {
-            const auto ds_state = pipeline.DepthStencilState();
-            if (ds_state && ds_state->stencilTestEnable && (ds_state->front.reference != ds_state->back.reference)) {
-                skip |= LogError("VUID-VkPipelineDepthStencilStateCreateInfo-separateStencilMaskRef-04453", device, create_info_loc,
-                                 "(portability error): VkStencilOpState::reference must be the "
-                                 "same for front and back.");
-            }
-        }
-
-        // Validate color attachments
-        const uint32_t subpass = pipeline.Subpass();
-        auto render_pass = Get<vvl::RenderPass>(pipeline.GraphicsCreateInfo().renderPass);
-        ASSERT_AND_RETURN_SKIP(render_pass);
-        const bool ignore_color_blend_state =
-            raster_state_ci->rasterizerDiscardEnable ||
-            (pipeline.rendering_create_info ? (pipeline.rendering_create_info->colorAttachmentCount == 0)
-                                            : (render_pass->create_info.pSubpasses[subpass].colorAttachmentCount == 0));
-        const auto* color_blend_state = pipeline.ColorBlendState();
-        if (!enabled_features.constantAlphaColorBlendFactors && !ignore_color_blend_state && color_blend_state) {
-            const auto attachments = color_blend_state->pAttachments;
-            for (uint32_t color_attachment_index = 0; color_attachment_index < color_blend_state->attachmentCount;
-                 ++color_attachment_index) {
-                if ((attachments[color_attachment_index].srcColorBlendFactor == VK_BLEND_FACTOR_CONSTANT_ALPHA) ||
-                    (attachments[color_attachment_index].srcColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA)) {
-                    skip |= LogError("VUID-VkPipelineColorBlendAttachmentState-constantAlphaColorBlendFactors-04454", device,
-                                     create_info_loc,
-                                     "(portability error): srcColorBlendFactor for color attachment %" PRIu32
-                                     " must "
-                                     "not be VK_BLEND_FACTOR_CONSTANT_ALPHA or VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA",
-                                     color_attachment_index);
-                }
-                if ((attachments[color_attachment_index].dstColorBlendFactor == VK_BLEND_FACTOR_CONSTANT_ALPHA) ||
-                    (attachments[color_attachment_index].dstColorBlendFactor == VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA)) {
-                    skip |= LogError("VUID-VkPipelineColorBlendAttachmentState-constantAlphaColorBlendFactors-04455", device,
-                                     create_info_loc,
-                                     "(portability error): dstColorBlendFactor for color attachment %" PRIu32
-                                     " must "
-                                     "not be VK_BLEND_FACTOR_CONSTANT_ALPHA or VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA",
-                                     color_attachment_index);
-                }
-            }
         }
     }
 

@@ -2302,15 +2302,7 @@ bool CoreChecks::VerifyWriteUpdateContents(const vvl::DescriptorSet& dst_set, co
                                      FormatHandle(iv_state->Handle()).c_str(), FormatHandle(iv_state->sampler_conversion).c_str());
                     }
 
-                    if (auto sampler_state = Get<vvl::Sampler>(sampler)) {
-                        if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-                            if ((VK_FALSE == enabled_features.mutableComparisonSamplers) &&
-                                (VK_FALSE != sampler_state->create_info.compareEnable)) {
-                                skip |= LogError("VUID-VkDescriptorImageInfo-mutableComparisonSamplers-04450", device, write_loc,
-                                                 "(portability error): sampler comparison not available.");
-                            }
-                        }
-                    } else {
+                    if (!Get<vvl::Sampler>(sampler)) {
                         // This is to catch Template updates, normal updates can be caught in ObjectTracker
                         skip |=
                             LogError("VUID-VkWriteDescriptorSet-descriptorType-00325", device,
@@ -5392,13 +5384,6 @@ bool CoreChecks::ValidateSamplerCreateInfo(const VkSamplerCreateInfo& create_inf
                              "maxCustomBorderColorSamplers limit of %" PRIu32 ".",
                              string_VkBorderColor(create_info.borderColor),
                              phys_dev_ext_props.custom_border_color_props.maxCustomBorderColorSamplers);
-        }
-    }
-
-    if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-        if ((VK_FALSE == enabled_features.samplerMipLodBias) && create_info.mipLodBias != 0) {
-            skip |= LogError("VUID-VkSamplerCreateInfo-samplerMipLodBias-04467", device, create_info_loc.dot(Field::mipLodBias),
-                             "(portability error) is %f, but samplerMipLodBias not supported.", create_info.mipLodBias);
         }
     }
 

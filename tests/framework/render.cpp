@@ -205,19 +205,8 @@ void VkRenderFramework::InitFramework(void* instance_pnext) {
         }
     };
 
-    // Beginning with the 1.3.216 Vulkan SDK, the VK_KHR_PORTABILITY_subset extension is mandatory.
 #ifdef VK_USE_PLATFORM_METAL_EXT
     AddRequiredExtensions(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-    // VK_KHR_portability_subset requires VK_KHR_get_physical_device_properties2. We always request it since we don't know if we
-    // will be using KK or MoltenVK until device selection, so if we wouldn't enable it, we would have to recreate the instance...
-    if (InstanceExtensionSupported(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME))
-        AddRequiredExtensions(VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME);
-#else
-    // Note by default VK_KHRONOS_PROFILES_EMULATE_PORTABILITY is true.
-    if (auto str = GetEnvironment("VK_KHRONOS_PROFILES_EMULATE_PORTABILITY"); !str.empty() && str != "false") {
-        AddRequiredExtensions(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-        AddRequiredExtensions(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
-    }
 #endif
 
     vk::ResetAllExtensions();
@@ -328,11 +317,6 @@ void VkRenderFramework::InitFramework(void* instance_pnext) {
     if (used_version < m_target_api_version) {
         GTEST_SKIP() << "At least Vulkan version 1." << m_target_api_version.Minor() << " is required";
     }
-
-#ifdef VK_USE_PLATFORM_METAL_EXT
-    if (DeviceExtensionSupported(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME))
-        AddRequestedDeviceExtensions(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
-#endif
 
     for (const auto& ext : m_required_extensions) {
         AddRequestedDeviceExtensions(ext);

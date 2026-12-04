@@ -437,8 +437,6 @@ StatelessDeviceData::StatelessDeviceData(DispatchInstance* instance, VkPhysicalD
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_ext_custom_border_color,
                                              &phys_dev_ext_props.custom_border_color_props);
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_khr_multiview, &phys_dev_ext_props.multiview_props);
-    instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_khr_portability_subset,
-                                             &phys_dev_ext_props.portability_props);
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_khr_fragment_shading_rate,
                                              &phys_dev_ext_props.fragment_shading_rate_props);
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_ext_provoking_vertex,

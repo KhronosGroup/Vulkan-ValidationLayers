@@ -1940,36 +1940,6 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
 
     return skip;
 }
-// Returns whether two formats have identical components (compares the size and type of each component)
-// EX. (R8G8B8A8, B8G8R8A8) -> true
-bool FormatsEqualComponentBits(VkFormat format_a, VkFormat format_b) {
-    const VKU_FORMAT_INFO format_info_a = vkuGetFormatInfo(format_a);
-    const VKU_FORMAT_INFO format_info_b = vkuGetFormatInfo(format_b);
-    if (format_info_a.compatibility == VKU_FORMAT_COMPATIBILITY_CLASS_NONE ||
-        format_info_b.compatibility == VKU_FORMAT_COMPATIBILITY_CLASS_NONE) {
-        return false;
-    } else if (format_info_a.component_count != format_info_b.component_count) {
-        return false;
-    }
-    // Need to loop match each component type is found in both formats
-    // formats are maxed at 4 components, so the double loop is not going to scale
-    for (uint32_t i = 0; i < format_info_a.component_count; i++) {
-        const VKU_FORMAT_COMPONENT_INFO component_a = format_info_a.components[i];
-        bool component_match = false;
-        for (uint32_t j = 0; j < format_info_b.component_count; j++) {
-            const VKU_FORMAT_COMPONENT_INFO component_b = format_info_b.components[j];
-            if ((component_a.type == component_b.type) && (component_a.size == component_b.size)) {
-                component_match = true;
-                break;
-            }
-        }
-        if (!component_match) {
-            return false;
-        }
-    }
-    return true;
-}
-
 bool CoreChecks::ValidateImageViewSlicedCreateInfo(const VkImageViewCreateInfo& create_info, const vvl::Image& image_state,
                                                    const VkImageSubresourceRange& normalized_subresource_range,
                                                    const Location& create_info_loc) const {
@@ -2458,28 +2428,6 @@ bool CoreChecks::ValidateImageViewCreateInfo(const VkImageViewCreateInfo& create
             skip |= LogError("VUID-VkImageViewASTCDecodeModeEXT-decodeMode-02231", create_info.image,
                              create_info_loc.pNext(Struct::VkImageViewASTCDecodeModeEXT, Field::decodeMode),
                              "is VK_FORMAT_E5B9G9R9_UFLOAT_PACK32 but decodeModeSharedExponent feature is not enabled.");
-        }
-    }
-
-    if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-        // If swizzling is disabled, make sure it isn't used
-        // NOTE: as of spec version 1.2.183, VUID 04465 states: "all elements of components _must_ be
-        // VK_COMPONENT_SWIZZLE_IDENTITY."
-        //       However, issue https://github.com/KhronosGroup/Vulkan-Portability/issues/27 points out that the identity can
-        //       also be defined via R, G, B, A enums in the correct order.
-        //       Spec change is at https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/4600
-        if ((VK_FALSE == enabled_features.imageViewFormatSwizzle) && !IsIdentitySwizzle(create_info.components)) {
-            skip |= LogError("VUID-VkImageViewCreateInfo-imageViewFormatSwizzle-04465", create_info.image, create_info_loc,
-                             "(portability error): swizzle is disabled for this device.");
-        }
-
-        // Ensure ImageView's format has the same number of bits and components as Image's format if format reinterpretation is
-        // disabled
-        if (!enabled_features.imageViewFormatReinterpretation &&
-            !FormatsEqualComponentBits(create_info.format, image_state.GetFormat())) {
-            skip |= LogError("VUID-VkImageViewCreateInfo-imageViewFormatReinterpretation-04466", create_info.image, create_info_loc,
-                             "(portability error): ImageView format must have"
-                             " the same number of components and bits per component as the Image's format");
         }
     }
 
