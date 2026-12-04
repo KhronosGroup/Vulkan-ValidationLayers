@@ -1387,6 +1387,9 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
     const spirv::EntryPoint& entrypoint = *entrypoint_ptr;
 
     spirv::LocalSize local_size = module_state.FindLocalSize(entrypoint);
+    // Zero for stages without a workgroup.
+    // Ingore overflow because if a dimension is far above the per-dimension limits VU is caught already
+    const uint64_t invocations = uint64_t(local_size.x) * local_size.y * local_size.z;
 
     skip |= ValidateImageWrite(module_state, entrypoint, loc);
     skip |= ValidateShaderExecutionModes(module_state, entrypoint, stage, pipeline, loc);
@@ -1442,34 +1445,22 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
 
     // Only stages this matters to calculate workgroup shared memory size
     if (stage == VK_SHADER_STAGE_COMPUTE_BIT || stage == VK_SHADER_STAGE_TASK_BIT_EXT || stage == VK_SHADER_STAGE_MESH_BIT_EXT) {
-        bool fail = false;
-        const uint32_t limit = phys_dev_props.limits.maxComputeWorkGroupInvocations;
-        uint64_t invocations = static_cast<uint64_t>(local_size.x) * static_cast<uint64_t>(local_size.y);
-        // Prevent overflow, local_size of zero is validated in spirv-val
-        if (invocations > limit) {
-            fail = true;
-        }
-        invocations *= local_size.z;
-        if (invocations > limit) {
-            fail = true;
-        }
-
-        if (fail && stage == VK_SHADER_STAGE_COMPUTE_BIT) {
-            skip |= LogError("VUID-RuntimeSpirv-x-06432", module_state.handle(), loc,
-                             "shader %s LocalSize (%s) exceeds device limit maxComputeWorkGroupInvocations (%" PRIu32 ").",
-                             entrypoint.Describe().c_str(), local_size.ToString().c_str(),
-                             phys_dev_props.limits.maxComputeWorkGroupInvocations);
-        }
-
-        skip |= ValidateRequiredSubgroupSize(module_state, entrypoint, stage_state, invocations, local_size, loc);
         skip |= ValidateWorkgroupSharedMemory(module_state, entrypoint, stage, loc);
 
         if (stage == VK_SHADER_STAGE_COMPUTE_BIT) {
+            if (invocations > phys_dev_props.limits.maxComputeWorkGroupInvocations) {
+                skip |= LogError("VUID-RuntimeSpirv-x-06432", module_state.handle(), loc,
+                                 "shader %s LocalSize (%s) exceeds device limit maxComputeWorkGroupInvocations (%" PRIu32 ").",
+                                 entrypoint.Describe().c_str(), local_size.ToString().c_str(),
+                                 phys_dev_props.limits.maxComputeWorkGroupInvocations);
+            }
+
             skip |= ValidateComputeWorkGroupSizes(module_state, entrypoint, stage_state, local_size, loc);
-        } else if (stage == VK_SHADER_STAGE_TASK_BIT_EXT || stage == VK_SHADER_STAGE_MESH_BIT_EXT) {
-            skip |= ValidateTaskMeshWorkGroupSizes(module_state, entrypoint, local_size, loc);
+        } else {
+            skip |= ValidateTaskMeshWorkGroupSizes(module_state, entrypoint, local_size, invocations, loc);
         }
     }
+    skip |= ValidateRequiredSubgroupSize(module_state, entrypoint, stage_state, local_size, invocations, loc);
 
     for (const auto& variable : entrypoint.resource_interface_variables) {
         skip |= ValidateShaderInterfaceVariable(module_state, entrypoint, stage_state, variable, loc);
@@ -1652,61 +1643,81 @@ bool CoreChecks::PreCallValidateGetShaderModuleCreateInfoIdentifierEXT(VkDevice 
     return skip;
 }
 
+// VU being worked on https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/8822
 bool CoreChecks::ValidateRequiredSubgroupSize(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                              const ShaderStageState& stage_state, uint64_t invocations,
-                                              const spirv::LocalSize& local_size, const Location& loc) const {
+                                              const ShaderStageState& stage_state, const spirv::LocalSize& local_size,
+                                              uint64_t invocations, const Location& loc) const {
     bool skip = false;
 
     const auto* required_subgroup_size_ci =
         vku::FindStructInPNextChain<VkPipelineShaderStageRequiredSubgroupSizeCreateInfo>(stage_state.GetPNext());
-    if (!required_subgroup_size_ci) return skip;
-
-    const Location pNext_loc = loc.pNext(Struct::VkPipelineShaderStageRequiredSubgroupSizeCreateInfo);
+    if (!required_subgroup_size_ci) {
+        return skip;
+    }
 
     const uint32_t required_subgroup_size = required_subgroup_size_ci->requiredSubgroupSize;
+
     if (!enabled_features.subgroupSizeControl) {
-        skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-pNext-02755", module_state.handle(), pNext_loc,
-                         "the subgroupSizeControl feature was not enabled\n%s",
-                         PrintPNextChain(Struct::Empty, stage_state.GetPNext()).c_str());
+        const char* vuid = stage_state.HasPipeline() ? "VUID-VkPipelineShaderStageCreateInfo-pNext-02755"
+                                                     : "UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-subgroupSizeControl";
+        skip |= LogError(vuid, module_state.handle(),
+                         loc.pNext(Struct::VkPipelineShaderStageRequiredSubgroupSizeCreateInfo).dot(Field::requiredSubgroupSize),
+                         "(%" PRIu32
+                         ") is a required subgroup size, but the subgroupSizeControl feature was not enabled.\nHint: A required "
+                         "subgroup size always needs subgroupSizeControl, even with SPIR-V 1.6 where varying size and full "
+                         "subgroups need no feature.",
+                         required_subgroup_size);
     }
-    if ((phys_dev_props_core13.requiredSubgroupSizeStages & stage_state.GetStage()) == 0) {
-        skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-pNext-02755", module_state.handle(), loc,
-                         "%s is not in requiredSubgroupSizeStages (%s).", string_VkShaderStageFlagBits(stage_state.GetStage()),
+    if ((stage_state.GetStage() & phys_dev_props_core13.requiredSubgroupSizeStages) == 0) {
+        const char* vuid = stage_state.HasPipeline() ? "VUID-VkPipelineShaderStageCreateInfo-pNext-02755"
+                                                     : "UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-subgroupSizeControl";
+        skip |= LogError(vuid, module_state.handle(),
+                         loc.pNext(Struct::VkPipelineShaderStageRequiredSubgroupSizeCreateInfo).dot(Field::requiredSubgroupSize),
+                         "(%" PRIu32 ") is a required subgroup size, but %s is not in requiredSubgroupSizeStages (%s).",
+                         required_subgroup_size, string_VkShaderStageFlagBits(stage_state.GetStage()),
                          string_VkShaderStageFlags(phys_dev_props_core13.requiredSubgroupSizeStages).c_str());
     }
-    if ((invocations > required_subgroup_size * phys_dev_props_core13.maxComputeWorkgroupSubgroups)) {
-        skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-pNext-02756", module_state.handle(), loc,
-                         "shader %s local workgroup size (%s) is greater than requiredSubgroupSize (%" PRIu32
+
+    // invocations and local_size are zero for stages without a workgroup
+    if (invocations > uint64_t(required_subgroup_size) * phys_dev_props_core13.maxComputeWorkgroupSubgroups) {
+        const char* vuid = stage_state.HasPipeline()
+                               ? "VUID-VkPipelineShaderStageCreateInfo-pNext-02756"
+                               : "UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-maxComputeWorkgroupSubgroups";
+        skip |= LogError(vuid, module_state.handle(), loc,
+                         "shader %s local workgroup size (%s) is greater than the required subgroup size (%" PRIu32
                          ") * maxComputeWorkgroupSubgroups (%" PRIu32 ").",
                          entrypoint.Describe().c_str(), local_size.ToString().c_str(), required_subgroup_size,
                          phys_dev_props_core13.maxComputeWorkgroupSubgroups);
     }
-    if (stage_state.pipeline_create_info &&
-        (stage_state.pipeline_create_info->flags & VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT) > 0) {
-        if (!IsIntegerMultipleOf(local_size.x, required_subgroup_size)) {
-            skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-pNext-02757", module_state.handle(), loc,
-                             "shader %s local workgroup size x (%" PRIu32
-                             ") is not a multiple of "
-                             "requiredSubgroupSize (%" PRIu32 ").",
-                             entrypoint.Describe().c_str(), local_size.x, required_subgroup_size);
-        }
+    if (stage_state.RequiresFullSubgroup() && !IsIntegerMultipleOf(local_size.x, required_subgroup_size)) {
+        const char* vuid = stage_state.HasPipeline() ? "VUID-VkPipelineShaderStageCreateInfo-pNext-02757"
+                                                     : "UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-fullSubgroups";
+        skip |= LogError(vuid, module_state.handle(), loc,
+                         "shader %s local workgroup size x (%" PRIu32 ") is not a multiple of the required subgroup size (%" PRIu32
+                         ").\nHint: Only the X dimension counts. Pad X up to a multiple and have the extra invocations skip the "
+                         "work, see https://docs.vulkan.org/guide/latest/subgroups.html#subgroups-padding-the-workgroup",
+                         entrypoint.Describe().c_str(), local_size.x, required_subgroup_size);
     }
+
     if (!IsPowerOfTwo(required_subgroup_size)) {
         skip |=
             LogError("VUID-VkPipelineShaderStageRequiredSubgroupSizeCreateInfo-requiredSubgroupSize-02760", module_state.handle(),
-                     pNext_loc.dot(Field::requiredSubgroupSize), "(%" PRIu32 ") is not a power of 2.", required_subgroup_size);
+                     loc.pNext(Struct::VkPipelineShaderStageRequiredSubgroupSizeCreateInfo).dot(Field::requiredSubgroupSize),
+                     "(%" PRIu32 ") is not a power of 2.", required_subgroup_size);
     }
     if (required_subgroup_size < phys_dev_props_core13.minSubgroupSize) {
         skip |=
             LogError("VUID-VkPipelineShaderStageRequiredSubgroupSizeCreateInfo-requiredSubgroupSize-02761", module_state.handle(),
-                     pNext_loc.dot(Field::requiredSubgroupSize), "(%" PRIu32 ") is less than minSubgroupSize (%" PRIu32 ").",
-                     required_subgroup_size, phys_dev_props_core13.minSubgroupSize);
+                     loc.pNext(Struct::VkPipelineShaderStageRequiredSubgroupSizeCreateInfo).dot(Field::requiredSubgroupSize),
+                     "(%" PRIu32 ") is less than minSubgroupSize (%" PRIu32 ").", required_subgroup_size,
+                     phys_dev_props_core13.minSubgroupSize);
     }
     if (required_subgroup_size > phys_dev_props_core13.maxSubgroupSize) {
         skip |=
             LogError("VUID-VkPipelineShaderStageRequiredSubgroupSizeCreateInfo-requiredSubgroupSize-02762", module_state.handle(),
-                     pNext_loc.dot(Field::requiredSubgroupSize), "(%" PRIu32 ") is greater than maxSubgroupSize (%" PRIu32 ").",
-                     required_subgroup_size, phys_dev_props_core13.maxSubgroupSize);
+                     loc.pNext(Struct::VkPipelineShaderStageRequiredSubgroupSizeCreateInfo).dot(Field::requiredSubgroupSize),
+                     "(%" PRIu32 ") is greater than maxSubgroupSize (%" PRIu32 ").", required_subgroup_size,
+                     phys_dev_props_core13.maxSubgroupSize);
     }
 
     return skip;
@@ -1757,7 +1768,9 @@ bool CoreChecks::ValidateComputeWorkGroupSizes(const spirv::Module& module_state
                     skip |=
                         LogError("VUID-VkPipelineShaderStageCreateInfo-flags-02759", module_state.handle(), loc.dot(Field::flags),
                                  "(%s), but local workgroup size X dimension (%" PRIu32
-                                 ") is not a multiple of VkPhysicalDeviceVulkan11Properties::subgroupSize (%" PRIu32 ").",
+                                 ") is not a multiple of VkPhysicalDeviceVulkan11Properties::subgroupSize (%" PRIu32
+                                 ").\nHint: subgroupSize is only one of the sizes the device can pick. Add a required subgroup "
+                                 "size to choose the size X must be a multiple of.",
                                  string_VkPipelineShaderStageCreateFlags(stage_state.pipeline_create_info->flags).c_str(),
                                  local_size.x, phys_dev_props_core11.subgroupSize);
                 }
@@ -1780,11 +1793,14 @@ bool CoreChecks::ValidateComputeWorkGroupSizes(const spirv::Module& module_state
             }
         } else if (full && !varying) {
             if (!required_subgroup_size && !IsIntegerMultipleOf(local_size.x, phys_dev_props_core11.subgroupSize)) {
-                skip |= LogError("VUID-VkShaderCreateInfoEXT-flags-08417", module_state.handle(), loc.dot(Field::flags),
-                                 "(%s), but local workgroup size X dimension (%" PRIu32
-                                 ") is not a multiple of VkPhysicalDeviceVulkan11Properties::subgroupSize (%" PRIu32 ").",
-                                 string_VkPipelineShaderStageCreateFlags(stage_state.shader_object_create_info_ext->flags).c_str(),
-                                 local_size.x, phys_dev_props_core11.subgroupSize);
+                skip |=
+                    LogError("VUID-VkShaderCreateInfoEXT-flags-08417", module_state.handle(), loc.dot(Field::flags),
+                             "(%s), but local workgroup size X dimension (%" PRIu32
+                             ") is not a multiple of VkPhysicalDeviceVulkan11Properties::subgroupSize (%" PRIu32
+                             ").\nHint: subgroupSize is only one of the sizes the device can pick. Add a required subgroup size to "
+                             "choose the size X must be a multiple of.",
+                             string_VkPipelineShaderStageCreateFlags(stage_state.shader_object_create_info_ext->flags).c_str(),
+                             local_size.x, phys_dev_props_core11.subgroupSize);
             }
         }
     }
@@ -1792,7 +1808,8 @@ bool CoreChecks::ValidateComputeWorkGroupSizes(const spirv::Module& module_state
 }
 
 bool CoreChecks::ValidateTaskMeshWorkGroupSizes(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                                const spirv::LocalSize& local_size, const Location& loc) const {
+                                                const spirv::LocalSize& local_size, uint64_t invocations,
+                                                const Location& loc) const {
     bool skip = false;
 
     if (local_size.x == 0) {
@@ -1838,21 +1855,9 @@ bool CoreChecks::ValidateTaskMeshWorkGroupSizes(const spirv::Module& module_stat
                          entrypoint.Describe().c_str(), local_size.z, max_local_size.z);
     }
 
-    uint64_t invocations = static_cast<uint64_t>(local_size.x) * static_cast<uint64_t>(local_size.y);
-    // Prevent overflow, local_size of zero is validated in spirv-val
-    bool fail = false;
     const uint32_t max_workgroup_size = is_task ? phys_dev_ext_props.mesh_shader_props_ext.maxTaskWorkGroupInvocations
                                                 : phys_dev_ext_props.mesh_shader_props_ext.maxMeshWorkGroupInvocations;
-    if (invocations > vvl::kU32Max || invocations > max_workgroup_size) {
-        fail = true;
-    }
-    if (!fail) {
-        invocations *= local_size.z;
-        if (invocations > vvl::kU32Max || invocations > max_workgroup_size) {
-            fail = true;
-        }
-    }
-    if (fail) {
+    if (invocations > max_workgroup_size) {
         const char* vuid = is_task ? "VUID-RuntimeSpirv-TaskEXT-07294" : "VUID-RuntimeSpirv-MeshEXT-07298";
         skip |= LogError(vuid, module_state.handle(), loc,
                          "shader %s total invocation size of %" PRIu64

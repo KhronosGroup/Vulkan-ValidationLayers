@@ -8964,6 +8964,50 @@ TEST_F(NegativeShaderObjectEXT, NullPushConstantRangesWithCount) {
     m_errorMonitor->VerifyFound();
 }
 
+TEST_F(NegativeShaderObjectEXT, RequiredSubgroupSizeVaryingFlag) {
+    AddRequiredExtensions(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::subgroupSizeControl);
+    RETURN_IF_SKIP(InitBasicShaderObject());
+
+    VkPhysicalDeviceSubgroupSizeControlProperties subgroup_properties = vku::InitStructHelper();
+    GetPhysicalDeviceProperties2(subgroup_properties);
+
+    VkPipelineShaderStageRequiredSubgroupSizeCreateInfo subgroup_size_ci = vku::InitStructHelper();
+    subgroup_size_ci.requiredSubgroupSize = subgroup_properties.minSubgroupSize;
+
+    const auto spv = GLSLToSPV(VK_SHADER_STAGE_COMPUTE_BIT, kMinimalShaderGlsl);
+    VkShaderCreateInfoEXT create_info =
+        ShaderCreateInfoFlagEXT(spv, VK_SHADER_STAGE_COMPUTE_BIT, VK_SHADER_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT);
+    create_info.pNext = &subgroup_size_ci;
+    VkShaderEXT shader;
+    m_errorMonitor->SetDesiredError("UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-flags");
+    vk::CreateShadersEXT(*m_device, 1u, &create_info, nullptr, &shader);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeShaderObjectEXT, RequiredSubgroupSizeFeature) {
+    AddRequiredExtensions(VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME);
+    RETURN_IF_SKIP(InitBasicShaderObject());
+
+    VkPhysicalDeviceSubgroupSizeControlProperties subgroup_properties = vku::InitStructHelper();
+    GetPhysicalDeviceProperties2(subgroup_properties);
+
+    VkPipelineShaderStageRequiredSubgroupSizeCreateInfo subgroup_size_ci = vku::InitStructHelper();
+    subgroup_size_ci.requiredSubgroupSize = subgroup_properties.maxSubgroupSize;
+
+    // Not a compute stage, this was only checked for compute stages before
+    const auto spv = GLSLToSPV(VK_SHADER_STAGE_FRAGMENT_BIT, kFragmentMinimalGlsl);
+    VkShaderCreateInfoEXT create_info = ShaderCreateInfoEXT(spv, VK_SHADER_STAGE_FRAGMENT_BIT);
+    create_info.pNext = &subgroup_size_ci;
+    VkShaderEXT shader;
+    if ((subgroup_properties.requiredSubgroupSizeStages & VK_SHADER_STAGE_FRAGMENT_BIT) == 0) {
+        m_errorMonitor->SetDesiredError("UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-subgroupSizeControl");
+    }
+    m_errorMonitor->SetDesiredError("UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-subgroupSizeControl");
+    vk::CreateShadersEXT(*m_device, 1u, &create_info, nullptr, &shader);
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeShaderObjectEXT, UntypedPointerInHeapsWithNoFeature) {
     SetTargetApiVersion(VK_API_VERSION_1_3);
     AddRequiredExtensions(VK_EXT_SHADER_OBJECT_EXTENSION_NAME);
