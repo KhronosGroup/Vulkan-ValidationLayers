@@ -261,6 +261,12 @@ IGNORED_INCLUDES = {
     b'spirv/unified1/spirv.hpp11',
     # Behind #if defined(QAT_COMPRESSION_ENABLED) in third_party/zlib/deflate.c
     b'contrib/qat/deflate_qat.h',
+    # Vulkan-Headers 1.4.370 vulkan.hpp switched to quoted includes (Vulkan-Hpp #2749) but its BUILD.gn doesn't list them
+    b'vulkan/vulkan_enums.hpp',
+    b'vulkan/vulkan_funcs.hpp',
+    b'vulkan/vulkan_handles.hpp',
+    b'vulkan/vulkan_structs.hpp',
+    b'vulkan/vulkan_to_string.hpp',
     # Behind #if defined(TRACY_ENABLE) in third_party/vulkan-validation-layers/src/layers/vulkan/generated/chassis.cpp
     b'profiling/profiling.h',
 }
