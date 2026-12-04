@@ -29,6 +29,7 @@
 #include "gpuav/shaders/setup/descriptor_encoding_update.h"
 #include "state_tracker/bind_point.h"
 #include "state_tracker/descriptor_sets.h"
+#include "state_tracker/render_pass_state.h"
 #include "containers/limits.h"
 #include "utils/image_utils.h"
 #include "utils/assert_utils.h"
@@ -263,6 +264,33 @@ struct DescriptorEncodingUpdateShader {
     std::vector<VkWriteDescriptorSet> GetDescriptorWrites() const { return {}; }
 };
 
+// The GPU update is a dispatch, which can't be done inside a suspended or resumed render pass (no action commands are allowed
+// between them), and ending the render pass would lose attachment contents that are not stored
+// https://github.com/KhronosGroup/Vulkan-ValidationLayers/pull/13841#issuecomment-7436322021
+static bool CanUpdateOnGpu(const vvl::CommandBuffer& cb) {
+    if (!cb.active_render_pass || !cb.active_render_pass->use_dynamic_rendering) {
+        return true;
+    }
+    const vku::safe_VkRenderingInfo& info = cb.active_render_pass->dynamic_rendering_begin_rendering_info;
+    if (info.flags & (VK_RENDERING_SUSPENDING_BIT | VK_RENDERING_RESUMING_BIT)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < info.colorAttachmentCount; i++) {
+        if (info.pColorAttachments[i].imageView && info.pColorAttachments[i].storeOp != VK_ATTACHMENT_STORE_OP_STORE) {
+            return false;
+        }
+    }
+    if (info.pDepthAttachment && info.pDepthAttachment->imageView &&
+        info.pDepthAttachment->storeOp != VK_ATTACHMENT_STORE_OP_STORE) {
+        return false;
+    }
+    if (info.pStencilAttachment && info.pStencilAttachment->imageView &&
+        info.pStencilAttachment->storeOp != VK_ATTACHMENT_STORE_OP_STORE) {
+        return false;
+    }
+    return true;
+}
+
 void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb, uint32_t write_count,
                                                          const VkWriteDescriptorSet* write_descs) {
     gpuav::CommandBufferSubState& cb_sub_state = gpuav::SubState(cb);
@@ -272,6 +300,12 @@ void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb,
 
     std::lock_guard guard(state_lock_);
 
+    if (!CanUpdateOnGpu(cb)) {
+        // Draws can't be given the state of each push, so stop validating this set rather than report false positives
+        skip_validation_ = true;
+        return;
+    }
+
     valpipe::ComputePipeline<DescriptorEncodingUpdateShader>& descriptor_encoding_update_pipeline =
         cb_sub_state.gpuav_.shared_resources_cache.GetOrCreate<valpipe::ComputePipeline<DescriptorEncodingUpdateShader>>(
             cb_sub_state.gpuav_, Location(vvl::Func::Empty));
@@ -280,7 +314,7 @@ void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb,
         return;
     }
 
-    valpipe::RestorablePipelineState restorable_state(cb_sub_state, VK_PIPELINE_BIND_POINT_COMPUTE);
+    valpipe::RestorablePipelineState restorable_state(cb_sub_state, VK_PIPELINE_BIND_POINT_COMPUTE, true);
 
     if (!descriptor_encoding_update_pipeline.BindComputePipeline(cb)) {
         return;
@@ -347,9 +381,17 @@ VkDeviceAddress DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& 
 
     auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)descriptor_encodings_.GetMappedPtr();
 
-    uint32_t index = 0;
-    for (const auto& binding : base) {
-        GetBindingEncodingsHelper(binding.get(), desc_set_encodings_ptr, index);
+    if (skip_validation_) {
+        // Same encoding used to skip inline uniform blocks
+        const shader::DescriptorEncoding skip_encoding(DescriptorClass::InlineUniform, shader::kNullDescriptor, vvl::kNoIndex32);
+        for (uint32_t i = 0; i < descriptor_count_; i++) {
+            desc_set_encodings_ptr[i] = skip_encoding;
+        }
+    } else {
+        uint32_t index = 0;
+        for (const auto& binding : base) {
+            GetBindingEncodingsHelper(binding.get(), desc_set_encodings_ptr, index);
+        }
     }
 
     // Flush the descriptor encodings before unmapping so that they are visible to the GPU

@@ -63,6 +63,8 @@ class DescriptorSetSubState : public vvl::DescriptorSetSubState {
     std::atomic<uint32_t> current_version_{0};
     // Set when created the last used state
     uint32_t last_used_version_{0};
+    // Set when a push descriptor update could not be done on the GPU
+    bool skip_validation_ = false;
     vko::Buffer descriptor_encodings_;
 
     mutable std::mutex state_lock_;
