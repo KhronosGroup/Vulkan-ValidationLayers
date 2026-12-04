@@ -884,8 +884,11 @@ PFN_vkCmdBindShadersEXT CmdBindShadersEXT;
 PFN_vkCmdSetDepthClampRangeEXT CmdSetDepthClampRangeEXT;
 PFN_vkGetFramebufferTilePropertiesQCOM GetFramebufferTilePropertiesQCOM;
 PFN_vkGetDynamicRenderingTilePropertiesQCOM GetDynamicRenderingTilePropertiesQCOM;
+PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT GetPhysicalDeviceCooperativeVectorPropertiesEXT;
 PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesNV GetPhysicalDeviceCooperativeVectorPropertiesNV;
+PFN_vkConvertCooperativeVectorMatrixEXT ConvertCooperativeVectorMatrixEXT;
 PFN_vkConvertCooperativeVectorMatrixNV ConvertCooperativeVectorMatrixNV;
+PFN_vkCmdConvertCooperativeVectorMatrixEXT CmdConvertCooperativeVectorMatrixEXT;
 PFN_vkCmdConvertCooperativeVectorMatrixNV CmdConvertCooperativeVectorMatrixNV;
 PFN_vkSetLatencySleepModeNV SetLatencySleepModeNV;
 PFN_vkLatencySleepNV LatencySleepNV;
@@ -1503,6 +1506,10 @@ void InitExtensionFromCore(const char* extension_name) {
         },
         {
             "VK_NV_memory_decompression", []() {
+            }
+        },
+        {
+            "VK_NV_cooperative_vector", []() {
             }
         },
 
@@ -2968,6 +2975,13 @@ void InitDeviceExtension(VkInstance instance, VkDevice device, const char* exten
             }
         },
         {
+            "VK_EXT_cooperative_vector", [](VkInstance instance, VkDevice device) {
+                ConvertCooperativeVectorMatrixEXT = reinterpret_cast<PFN_vkConvertCooperativeVectorMatrixEXT>(GetDeviceProcAddr(device, "vkConvertCooperativeVectorMatrixEXT"));
+                CmdConvertCooperativeVectorMatrixEXT = reinterpret_cast<PFN_vkCmdConvertCooperativeVectorMatrixEXT>(GetDeviceProcAddr(device, "vkCmdConvertCooperativeVectorMatrixEXT"));
+                GetPhysicalDeviceCooperativeVectorPropertiesEXT = reinterpret_cast<PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT>(GetInstanceProcAddr(instance, "vkGetPhysicalDeviceCooperativeVectorPropertiesEXT"));
+            }
+        },
+        {
             "VK_KHR_acceleration_structure", [](VkInstance , VkDevice device) {
                 CreateAccelerationStructureKHR = reinterpret_cast<PFN_vkCreateAccelerationStructureKHR>(GetDeviceProcAddr(device, "vkCreateAccelerationStructureKHR"));
                 DestroyAccelerationStructureKHR = reinterpret_cast<PFN_vkDestroyAccelerationStructureKHR>(GetDeviceProcAddr(device, "vkDestroyAccelerationStructureKHR"));
@@ -3586,8 +3600,11 @@ void ResetAllExtensions() {
     CmdSetDepthClampRangeEXT = nullptr;
     GetFramebufferTilePropertiesQCOM = nullptr;
     GetDynamicRenderingTilePropertiesQCOM = nullptr;
+    GetPhysicalDeviceCooperativeVectorPropertiesEXT = nullptr;
     GetPhysicalDeviceCooperativeVectorPropertiesNV = nullptr;
+    ConvertCooperativeVectorMatrixEXT = nullptr;
     ConvertCooperativeVectorMatrixNV = nullptr;
+    CmdConvertCooperativeVectorMatrixEXT = nullptr;
     CmdConvertCooperativeVectorMatrixNV = nullptr;
     SetLatencySleepModeNV = nullptr;
     LatencySleepNV = nullptr;

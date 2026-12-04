@@ -201,7 +201,6 @@ struct DeviceExtensions : public InstanceExtensions {
     ExtEnabled vk_khr_image_format_list{kNotSupported};
     ExtEnabled vk_khr_sampler_ycbcr_conversion{kNotSupported};
     ExtEnabled vk_khr_bind_memory2{kNotSupported};
-    ExtEnabled vk_khr_portability_subset{kNotSupported};
     ExtEnabled vk_khr_maintenance3{kNotSupported};
     ExtEnabled vk_khr_draw_indirect_count{kNotSupported};
     ExtEnabled vk_khr_shader_subgroup_extended_types{kNotSupported};
@@ -587,13 +586,17 @@ struct DeviceExtensions : public InstanceExtensions {
     ExtEnabled vk_valve_shader_mixed_float_dot_product{kNotSupported};
     ExtEnabled vk_sec_throttle_hint{kNotSupported};
     ExtEnabled vk_arm_data_graph_neural_accelerator_statistics{kNotSupported};
+    ExtEnabled vk_ext_external_semaphore_drm_syncobj{kNotSupported};
     ExtEnabled vk_ext_primitive_restart_index{kNotSupported};
     ExtEnabled vk_ext_vertex_address_binding_unrestricted{kNotSupported};
     ExtEnabled vk_ext_image_tiling_control{kNotSupported};
     ExtEnabled vk_nv_cooperative_matrix_decode_vector{kNotSupported};
+    ExtEnabled vk_ext_cooperative_vector{kNotSupported};
+    ExtEnabled vk_ext_shader_early_and_late_fragment_tests{kNotSupported};
     ExtEnabled vk_nv_private_data_base_handle{kNotSupported};
     ExtEnabled vk_intel_device_info{kNotSupported};
     ExtEnabled vk_valve_buffer_device_address_allocation_alignment{kNotSupported};
+    ExtEnabled vk_nv_ycbcr_image_mipmaps{kNotSupported};
     ExtEnabled vk_google_hdr_smpte_st_209450_metadata{kNotSupported};
     ExtEnabled vk_khr_acceleration_structure{kNotSupported};
     ExtEnabled vk_khr_ray_tracing_pipeline{kNotSupported};
@@ -723,7 +726,6 @@ constexpr bool IsDeviceExtension(vvl::Extension extension) {
         case vvl::Extension::_VK_KHR_image_format_list:
         case vvl::Extension::_VK_KHR_sampler_ycbcr_conversion:
         case vvl::Extension::_VK_KHR_bind_memory2:
-        case vvl::Extension::_VK_KHR_portability_subset:
         case vvl::Extension::_VK_KHR_maintenance3:
         case vvl::Extension::_VK_KHR_draw_indirect_count:
         case vvl::Extension::_VK_KHR_shader_subgroup_extended_types:
@@ -1109,13 +1111,17 @@ constexpr bool IsDeviceExtension(vvl::Extension extension) {
         case vvl::Extension::_VK_VALVE_shader_mixed_float_dot_product:
         case vvl::Extension::_VK_SEC_throttle_hint:
         case vvl::Extension::_VK_ARM_data_graph_neural_accelerator_statistics:
+        case vvl::Extension::_VK_EXT_external_semaphore_drm_syncobj:
         case vvl::Extension::_VK_EXT_primitive_restart_index:
         case vvl::Extension::_VK_EXT_vertex_address_binding_unrestricted:
         case vvl::Extension::_VK_EXT_image_tiling_control:
         case vvl::Extension::_VK_NV_cooperative_matrix_decode_vector:
+        case vvl::Extension::_VK_EXT_cooperative_vector:
+        case vvl::Extension::_VK_EXT_shader_early_and_late_fragment_tests:
         case vvl::Extension::_VK_NV_private_data_base_handle:
         case vvl::Extension::_VK_INTEL_device_info:
         case vvl::Extension::_VK_VALVE_buffer_device_address_allocation_alignment:
+        case vvl::Extension::_VK_NV_ycbcr_image_mipmaps:
         case vvl::Extension::_VK_GOOGLE_hdr_smpte_st_209450_metadata:
         case vvl::Extension::_VK_KHR_acceleration_structure:
         case vvl::Extension::_VK_KHR_ray_tracing_pipeline:

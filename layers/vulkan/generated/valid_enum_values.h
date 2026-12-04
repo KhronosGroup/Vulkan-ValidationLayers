@@ -244,7 +244,7 @@ ValidValue stateless::Context::IsValidEnumValue(VkShaderCodeTypeEXT value) const
 template <>
 ValidValue stateless::Context::IsValidEnumValue(VkDepthClampModeEXT value) const;
 template <>
-ValidValue stateless::Context::IsValidEnumValue(VkCooperativeVectorMatrixLayoutNV value) const;
+ValidValue stateless::Context::IsValidEnumValue(VkCooperativeVectorMatrixLayoutEXT value) const;
 template <>
 ValidValue stateless::Context::IsValidEnumValue(VkLayerSettingTypeEXT value) const;
 template <>

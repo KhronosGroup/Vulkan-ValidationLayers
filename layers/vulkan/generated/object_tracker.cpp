@@ -8490,14 +8490,23 @@ bool Device::PreCallValidateGetDynamicRenderingTilePropertiesQCOM(VkDevice devic
     return skip;
 }
 
+// vkGetPhysicalDeviceCooperativeVectorPropertiesEXT:
+// Checked by chassis: physicalDevice: "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesEXT-physicalDevice-parameter"
+
 // vkGetPhysicalDeviceCooperativeVectorPropertiesNV:
-// Checked by chassis: physicalDevice: "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesNV-physicalDevice-parameter"
+// Checked by chassis: physicalDevice: "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesEXT-physicalDevice-parameter"
+
+// vkConvertCooperativeVectorMatrixEXT:
+// Checked by chassis: device: "VUID-vkConvertCooperativeVectorMatrixEXT-device-parameter"
 
 // vkConvertCooperativeVectorMatrixNV:
-// Checked by chassis: device: "VUID-vkConvertCooperativeVectorMatrixNV-device-parameter"
+// Checked by chassis: device: "VUID-vkConvertCooperativeVectorMatrixEXT-device-parameter"
+
+// vkCmdConvertCooperativeVectorMatrixEXT:
+// Checked by chassis: commandBuffer: "VUID-vkCmdConvertCooperativeVectorMatrixEXT-commandBuffer-parameter"
 
 // vkCmdConvertCooperativeVectorMatrixNV:
-// Checked by chassis: commandBuffer: "VUID-vkCmdConvertCooperativeVectorMatrixNV-commandBuffer-parameter"
+// Checked by chassis: commandBuffer: "VUID-vkCmdConvertCooperativeVectorMatrixEXT-commandBuffer-parameter"
 
 bool Device::PreCallValidateSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,
                                                   const VkLatencySleepModeInfoNV* pSleepModeInfo,

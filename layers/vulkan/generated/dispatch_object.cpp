@@ -9189,22 +9189,42 @@ VkResult DispatchDevice::GetDynamicRenderingTilePropertiesQCOM(VkDevice device, 
     return result;
 }
 
+VkResult DispatchInstance::GetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice,
+                                                                           uint32_t* pPropertyCount,
+                                                                           VkCooperativeVectorPropertiesEXT* pProperties) {
+    VkResult result =
+        instance_dispatch_table.GetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties);
+
+    return result;
+}
+
 VkResult DispatchInstance::GetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
-                                                                          VkCooperativeVectorPropertiesNV* pProperties) {
+                                                                          VkCooperativeVectorPropertiesEXT* pProperties) {
     VkResult result =
         instance_dispatch_table.GetPhysicalDeviceCooperativeVectorPropertiesNV(physicalDevice, pPropertyCount, pProperties);
 
     return result;
 }
 
-VkResult DispatchDevice::ConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo) {
+VkResult DispatchDevice::ConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
+    VkResult result = device_dispatch_table.ConvertCooperativeVectorMatrixEXT(device, pInfo);
+
+    return result;
+}
+
+VkResult DispatchDevice::ConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
     VkResult result = device_dispatch_table.ConvertCooperativeVectorMatrixNV(device, pInfo);
 
     return result;
 }
 
+void DispatchDevice::CmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                          const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
+    device_dispatch_table.CmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos);
+}
+
 void DispatchDevice::CmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                         const VkConvertCooperativeVectorMatrixInfoNV* pInfos) {
+                                                         const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
     device_dispatch_table.CmdConvertCooperativeVectorMatrixNV(commandBuffer, infoCount, pInfos);
 }
 

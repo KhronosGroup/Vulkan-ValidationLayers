@@ -897,50 +897,6 @@ bool Context::ValidatePnextFeatureStructContents(const Location& loc, const VkBa
                                        structure->shaderBFloat16CooperativeMatrix);
             }
         } break;
-#ifdef VK_ENABLE_BETA_EXTENSIONS
-
-        // Validation code for VkPhysicalDevicePortabilitySubsetFeaturesKHR structure members
-        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR: {  // Covers
-                                                                                   // VUID-VkPhysicalDevicePortabilitySubsetFeaturesKHR-sType-sType
-            if (is_const_param) {
-                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkPhysicalDevicePortabilitySubsetFeaturesKHR);
-                VkPhysicalDevicePortabilitySubsetFeaturesKHR* structure = (VkPhysicalDevicePortabilitySubsetFeaturesKHR*)header;
-                skip |=
-                    ValidateBool32(pNext_loc.dot(Field::constantAlphaColorBlendFactors), structure->constantAlphaColorBlendFactors);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::events), structure->events);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::imageViewFormatReinterpretation),
-                                       structure->imageViewFormatReinterpretation);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::imageViewFormatSwizzle), structure->imageViewFormatSwizzle);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::imageView2DOn3DImage), structure->imageView2DOn3DImage);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::multisampleArrayImage), structure->multisampleArrayImage);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::mutableComparisonSamplers), structure->mutableComparisonSamplers);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::pointPolygons), structure->pointPolygons);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::samplerMipLodBias), structure->samplerMipLodBias);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::separateStencilMaskRef), structure->separateStencilMaskRef);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::shaderSampleRateInterpolationFunctions),
-                                       structure->shaderSampleRateInterpolationFunctions);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::tessellationIsolines), structure->tessellationIsolines);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::tessellationPointMode), structure->tessellationPointMode);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::triangleFans), structure->triangleFans);
-
-                skip |= ValidateBool32(pNext_loc.dot(Field::vertexAttributeAccessBeyondStride),
-                                       structure->vertexAttributeAccessBeyondStride);
-            }
-        } break;
-#endif  // VK_ENABLE_BETA_EXTENSIONS
 
         // Validation code for VkPhysicalDeviceShaderClockFeaturesKHR structure members
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_CLOCK_FEATURES_KHR: {  // Covers
@@ -3734,6 +3690,18 @@ bool Context::ValidatePnextFeatureStructContents(const Location& loc, const VkBa
             }
         } break;
 
+        // Validation code for VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_FEATURES_EXT: {  // Covers
+                                                                                               // VUID-VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc =
+                    loc.pNext(Struct::VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT);
+                VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT* structure =
+                    (VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::externalSemaphoreDrmSyncobj), structure->externalSemaphoreDrmSyncobj);
+            }
+        } break;
+
         // Validation code for VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT structure members
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIMITIVE_RESTART_INDEX_FEATURES_EXT: {  // Covers
                                                                                         // VUID-VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT-sType-sType
@@ -3781,6 +3749,34 @@ bool Context::ValidatePnextFeatureStructContents(const Location& loc, const VkBa
             }
         } break;
 
+        // Validation code for VkPhysicalDeviceCooperativeVectorFeaturesEXT structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_EXT: {  // Covers
+                                                                                   // VUID-VkPhysicalDeviceCooperativeVectorFeaturesEXT-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkPhysicalDeviceCooperativeVectorFeaturesEXT);
+                VkPhysicalDeviceCooperativeVectorFeaturesEXT* structure = (VkPhysicalDeviceCooperativeVectorFeaturesEXT*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::cooperativeVector), structure->cooperativeVector);
+
+                skip |= ValidateBool32(pNext_loc.dot(Field::cooperativeVectorTraining), structure->cooperativeVectorTraining);
+
+                skip |= ValidateBool32(pNext_loc.dot(Field::cooperativeVectorRobustBufferAccess),
+                                       structure->cooperativeVectorRobustBufferAccess);
+            }
+        } break;
+
+        // Validation code for VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_EXT: {  // Covers
+                                                                                                     // VUID-VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc =
+                    loc.pNext(Struct::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT);
+                VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT* structure =
+                    (VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::shaderEarlyAndLateFragmentTests),
+                                       structure->shaderEarlyAndLateFragmentTests);
+            }
+        } break;
+
         // Validation code for VkPhysicalDevicePrivateDataBaseHandleFeaturesNV structure members
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_BASE_HANDLE_FEATURES_NV: {  // Covers
                                                                                         // VUID-VkPhysicalDevicePrivateDataBaseHandleFeaturesNV-sType-sType
@@ -3802,6 +3798,16 @@ bool Context::ValidatePnextFeatureStructContents(const Location& loc, const VkBa
                     (VkPhysicalDeviceBufferDeviceAddressAllocationAlignmentFeaturesVALVE*)header;
                 skip |= ValidateBool32(pNext_loc.dot(Field::bufferDeviceAddressAllocationAlignment),
                                        structure->bufferDeviceAddressAllocationAlignment);
+            }
+        } break;
+
+        // Validation code for VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_MIPMAPS_FEATURES_NV: {  // Covers
+                                                                                   // VUID-VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV);
+                VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV* structure = (VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::ycbcrImageMipmaps), structure->ycbcrImageMipmaps);
             }
         } break;
 
@@ -9364,6 +9370,9 @@ bool Context::ValidatePnextStructContents(const Location& loc, const VkBaseOutSt
         // No Validation code for VkBufferDeviceAddressAlignmentAllocateInfoVALVE structure members  -- Covers
         // VUID-VkBufferDeviceAddressAlignmentAllocateInfoVALVE-sType-sType
 
+        // No Validation code for VkYcbcrImageMipmapsImageFormatPropertiesNV structure members  -- Covers
+        // VUID-VkYcbcrImageMipmapsImageFormatPropertiesNV-sType-sType
+
         // Validation code for VkHdrSmpteSt209450GOOGLE structure members
         case VK_STRUCTURE_TYPE_HDR_SMPTE_ST_209450_GOOGLE: {  // Covers VUID-VkHdrSmpteSt209450GOOGLE-sType-sType
             if (is_const_param) {
@@ -9662,7 +9671,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
                                        "VUID-vkCreateDevice-pCreateInfo-parameter", "VUID-VkDeviceCreateInfo-sType-sType");
     if (pCreateInfo != nullptr) {
         [[maybe_unused]] const Location pCreateInfo_loc = loc.dot(Field::pCreateInfo);
-        constexpr std::array<VkStructureType, 293> allowed_structs_VkDeviceCreateInfo = {
+        constexpr std::array<VkStructureType, 296> allowed_structs_VkDeviceCreateInfo = {
             VK_STRUCTURE_TYPE_DEVICE_DEVICE_MEMORY_REPORT_CREATE_INFO_EXT,
             VK_STRUCTURE_TYPE_DEVICE_DIAGNOSTICS_CONFIG_CREATE_INFO_NV,
             VK_STRUCTURE_TYPE_DEVICE_GROUP_DEVICE_CREATE_INFO,
@@ -9701,6 +9710,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_LAYOUTS_FEATURES_ARM,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_MAINTENANCE_1_FEATURES_EXT,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COPY_MEMORY_INDIRECT_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COPY_MEMORY_INDIRECT_FEATURES_NV,
@@ -9748,6 +9758,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_FORMAT_RESOLVE_FEATURES_ANDROID,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_RDMA_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_SCREEN_BUFFER_FEATURES_QNX,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
@@ -9830,7 +9841,6 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_PROPERTIES_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_PROTECTED_ACCESS_FEATURES,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_FEATURES,
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_BARRIER_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_2_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR,
@@ -9881,6 +9891,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DEMOTE_TO_HELPER_INVOCATION_FEATURES,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_AMD,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ENQUEUE_FEATURES_AMDX,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EXPECT_ASSUME_FEATURES,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES,
@@ -9952,6 +9963,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_2_PLANE_444_FORMATS_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_DEGAMMA_FEATURES_QCOM,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_ARRAYS_FEATURES_EXT,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_MIPMAPS_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ZERO_INITIALIZE_DEVICE_MEMORY_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ZERO_INITIALIZE_WORKGROUP_MEMORY_FEATURES,
             VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
@@ -13181,7 +13193,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceProperties2(VkPhysicalDevice phys
                                        "VUID-VkPhysicalDeviceProperties2-sType-sType");
     if (pProperties != nullptr) {
         [[maybe_unused]] const Location pProperties_loc = loc.dot(Field::pProperties);
-        constexpr std::array<VkStructureType, 128> allowed_structs_VkPhysicalDeviceProperties2 = {
+        constexpr std::array<VkStructureType, 127> allowed_structs_VkPhysicalDeviceProperties2 = {
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BLEND_OPERATION_ADVANCED_PROPERTIES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_PROPERTIES_VALVE,
@@ -13192,7 +13204,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceProperties2(VkPhysicalDevice phys
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_2_PROPERTIES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_PROPERTIES_NV,
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_PROPERTIES_NV,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_PROPERTIES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COPY_MEMORY_INDIRECT_PROPERTIES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUDA_KERNEL_LAUNCH_PROPERTIES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CUSTOM_BORDER_COLOR_PROPERTIES_EXT,
@@ -13263,7 +13275,6 @@ bool Instance::PreCallValidateGetPhysicalDeviceProperties2(VkPhysicalDevice phys
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_BINARY_PROPERTIES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_ROBUSTNESS_PROPERTIES,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_POINT_CLIPPING_PROPERTIES,
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_PROPERTIES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROTECTED_MEMORY_PROPERTIES,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROVOKING_VERTEX_PROPERTIES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_CONSTANT_BANK_PROPERTIES_NV,
@@ -13419,7 +13430,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceImageFormatProperties2(VkPhysical
                                        "VUID-VkImageFormatProperties2-sType-sType");
     if (pImageFormatProperties != nullptr) {
         [[maybe_unused]] const Location pImageFormatProperties_loc = loc.dot(Field::pImageFormatProperties);
-        constexpr std::array<VkStructureType, 9> allowed_structs_VkImageFormatProperties2 = {
+        constexpr std::array<VkStructureType, 10> allowed_structs_VkImageFormatProperties2 = {
             VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_USAGE_ANDROID,
             VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES,
             VK_STRUCTURE_TYPE_FILTER_CUBIC_IMAGE_VIEW_IMAGE_FORMAT_PROPERTIES_EXT,
@@ -13428,7 +13439,8 @@ bool Instance::PreCallValidateGetPhysicalDeviceImageFormatProperties2(VkPhysical
             VK_STRUCTURE_TYPE_NATIVE_BUFFER_USAGE_OHOS,
             VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_IMAGE_FORMAT_PROPERTIES,
             VK_STRUCTURE_TYPE_SUBSAMPLED_IMAGE_FORMAT_PROPERTIES_EXT,
-            VK_STRUCTURE_TYPE_TEXTURE_LOD_GATHER_FORMAT_PROPERTIES_AMD};
+            VK_STRUCTURE_TYPE_TEXTURE_LOD_GATHER_FORMAT_PROPERTIES_AMD,
+            VK_STRUCTURE_TYPE_YCBCR_IMAGE_MIPMAPS_IMAGE_FORMAT_PROPERTIES_NV};
 
         skip |= context.ValidateStructPnext(
             pImageFormatProperties_loc, pImageFormatProperties->pNext, allowed_structs_VkImageFormatProperties2.size(),
@@ -29068,45 +29080,46 @@ bool Device::PreCallValidateGetDynamicRenderingTilePropertiesQCOM(VkDevice devic
     return skip;
 }
 
-bool Instance::PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
-                                                                             uint32_t* pPropertyCount,
-                                                                             VkCooperativeVectorPropertiesNV* pProperties,
-                                                                             const ErrorObject& error_obj) const {
+bool Instance::PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice,
+                                                                              uint32_t* pPropertyCount,
+                                                                              VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                              const ErrorObject& error_obj) const {
     bool skip = false;
 
     const auto& physdev_extensions = physical_device_extensions.at(physicalDevice);
     Context context(*this, error_obj, physdev_extensions, IsExtEnabled(physdev_extensions.vk_khr_maintenance5));
     [[maybe_unused]] const Location loc = error_obj.location;
-    skip |= context.ValidateStructTypeArray(
-        loc.dot(Field::pPropertyCount), loc.dot(Field::pProperties), pPropertyCount, pProperties,
-        VK_STRUCTURE_TYPE_COOPERATIVE_VECTOR_PROPERTIES_NV, true, false, false, "VUID-VkCooperativeVectorPropertiesNV-sType-sType",
-        kVUIDUndefined, "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesNV-pPropertyCount-parameter", kVUIDUndefined);
+    skip |= context.ValidateStructTypeArray(loc.dot(Field::pPropertyCount), loc.dot(Field::pProperties), pPropertyCount,
+                                            pProperties, VK_STRUCTURE_TYPE_COOPERATIVE_VECTOR_PROPERTIES_EXT, true, false, false,
+                                            "VUID-VkCooperativeVectorPropertiesEXT-sType-sType", kVUIDUndefined,
+                                            "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesEXT-pPropertyCount-parameter",
+                                            kVUIDUndefined);
     if (pProperties != nullptr) {
         for (uint32_t pPropertyIndex = 0; pPropertyIndex < *pPropertyCount; ++pPropertyIndex) {
             [[maybe_unused]] const Location pProperties_loc = loc.dot(Field::pProperties, pPropertyIndex);
             skip |= context.ValidateStructPnext(pProperties_loc, pProperties[pPropertyIndex].pNext, 0, nullptr,
-                                                GeneratedVulkanHeaderVersion, "VUID-VkCooperativeVectorPropertiesNV-pNext-pNext",
+                                                GeneratedVulkanHeaderVersion, "VUID-VkCooperativeVectorPropertiesEXT-pNext-pNext",
                                                 kVUIDUndefined, false);
 
             skip |= context.ValidateRangedEnum(pProperties_loc.dot(Field::inputType), vvl::Enum::VkComponentTypeKHR,
                                                pProperties[pPropertyIndex].inputType,
-                                               "VUID-VkCooperativeVectorPropertiesNV-inputType-parameter");
+                                               "VUID-VkCooperativeVectorPropertiesEXT-inputType-parameter");
 
             skip |= context.ValidateRangedEnum(pProperties_loc.dot(Field::inputInterpretation), vvl::Enum::VkComponentTypeKHR,
                                                pProperties[pPropertyIndex].inputInterpretation,
-                                               "VUID-VkCooperativeVectorPropertiesNV-inputInterpretation-parameter");
+                                               "VUID-VkCooperativeVectorPropertiesEXT-inputInterpretation-parameter");
 
             skip |= context.ValidateRangedEnum(pProperties_loc.dot(Field::matrixInterpretation), vvl::Enum::VkComponentTypeKHR,
                                                pProperties[pPropertyIndex].matrixInterpretation,
-                                               "VUID-VkCooperativeVectorPropertiesNV-matrixInterpretation-parameter");
+                                               "VUID-VkCooperativeVectorPropertiesEXT-matrixInterpretation-parameter");
 
             skip |= context.ValidateRangedEnum(pProperties_loc.dot(Field::biasInterpretation), vvl::Enum::VkComponentTypeKHR,
                                                pProperties[pPropertyIndex].biasInterpretation,
-                                               "VUID-VkCooperativeVectorPropertiesNV-biasInterpretation-parameter");
+                                               "VUID-VkCooperativeVectorPropertiesEXT-biasInterpretation-parameter");
 
             skip |= context.ValidateRangedEnum(pProperties_loc.dot(Field::resultType), vvl::Enum::VkComponentTypeKHR,
                                                pProperties[pPropertyIndex].resultType,
-                                               "VUID-VkCooperativeVectorPropertiesNV-resultType-parameter");
+                                               "VUID-VkCooperativeVectorPropertiesEXT-resultType-parameter");
 
             skip |= context.ValidateBool32(pProperties_loc.dot(Field::transpose), pProperties[pPropertyIndex].transpose);
         }
@@ -29114,82 +29127,112 @@ bool Instance::PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesNV(VkP
     return skip;
 }
 
-bool Device::PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+bool Instance::PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
+                                                                             uint32_t* pPropertyCount,
+                                                                             VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                             const ErrorObject& error_obj) const {
+    bool skip = false;
+    skip |= PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties, error_obj);
+    return skip;
+}
+
+bool Device::PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                              const ErrorObject& error_obj) const {
+    bool skip = false;
+    Context context(*this, error_obj, extensions);
+    [[maybe_unused]] const Location loc = error_obj.location;
+    if (!IsExtEnabled(extensions.vk_ext_cooperative_vector) && loc.function == vvl::Func::vkConvertCooperativeVectorMatrixEXT)
+        skip |= OutputExtensionError(loc, {vvl::Extension::_VK_EXT_cooperative_vector});
+    skip |= context.ValidateStructType(loc.dot(Field::pInfo), pInfo, VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_EXT,
+                                       true, "VUID-vkConvertCooperativeVectorMatrixEXT-pInfo-parameter",
+                                       "VUID-VkConvertCooperativeVectorMatrixInfoEXT-sType-sType");
+    if (pInfo != nullptr) {
+        [[maybe_unused]] const Location pInfo_loc = loc.dot(Field::pInfo);
+        skip |= context.ValidateStructPnext(pInfo_loc, pInfo->pNext, 0, nullptr, GeneratedVulkanHeaderVersion,
+                                            "VUID-VkConvertCooperativeVectorMatrixInfoEXT-pNext-pNext", kVUIDUndefined, true);
+
+        skip |= context.ValidateRequiredPointer(pInfo_loc.dot(Field::pDstSize), pInfo->pDstSize,
+                                                "VUID-VkConvertCooperativeVectorMatrixInfoEXT-pDstSize-parameter");
+
+        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::srcComponentType), vvl::Enum::VkComponentTypeKHR,
+                                           pInfo->srcComponentType,
+                                           "VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcComponentType-parameter");
+
+        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::dstComponentType), vvl::Enum::VkComponentTypeKHR,
+                                           pInfo->dstComponentType,
+                                           "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstComponentType-parameter");
+
+        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::srcLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutEXT,
+                                           pInfo->srcLayout, "VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcLayout-parameter");
+
+        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::dstLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutEXT,
+                                           pInfo->dstLayout, "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-parameter");
+    }
+    return skip;
+}
+
+bool Device::PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                              const ErrorObject& error_obj) const {
     bool skip = false;
     Context context(*this, error_obj, extensions);
     [[maybe_unused]] const Location loc = error_obj.location;
     if (!IsExtEnabled(extensions.vk_nv_cooperative_vector))
         skip |= OutputExtensionError(loc, {vvl::Extension::_VK_NV_cooperative_vector});
-    skip |= context.ValidateStructType(loc.dot(Field::pInfo), pInfo, VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_NV,
-                                       true, "VUID-vkConvertCooperativeVectorMatrixNV-pInfo-parameter",
-                                       "VUID-VkConvertCooperativeVectorMatrixInfoNV-sType-sType");
-    if (pInfo != nullptr) {
-        [[maybe_unused]] const Location pInfo_loc = loc.dot(Field::pInfo);
-        skip |= context.ValidateStructPnext(pInfo_loc, pInfo->pNext, 0, nullptr, GeneratedVulkanHeaderVersion,
-                                            "VUID-VkConvertCooperativeVectorMatrixInfoNV-pNext-pNext", kVUIDUndefined, true);
+    skip |= PreCallValidateConvertCooperativeVectorMatrixEXT(device, pInfo, error_obj);
+    return skip;
+}
 
-        skip |= context.ValidateRequiredPointer(pInfo_loc.dot(Field::pDstSize), pInfo->pDstSize,
-                                                "VUID-VkConvertCooperativeVectorMatrixInfoNV-pDstSize-parameter");
+bool Device::PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                 const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                                 const ErrorObject& error_obj) const {
+    bool skip = false;
+    Context context(*this, error_obj, extensions);
+    [[maybe_unused]] const Location loc = error_obj.location;
+    if (!IsExtEnabled(extensions.vk_ext_cooperative_vector) && loc.function == vvl::Func::vkCmdConvertCooperativeVectorMatrixEXT)
+        skip |= OutputExtensionError(loc, {vvl::Extension::_VK_EXT_cooperative_vector});
+    skip |= context.ValidateStructTypeArray(loc.dot(Field::infoCount), loc.dot(Field::pInfos), infoCount, pInfos,
+                                            VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_EXT, true, true,
+                                            "VUID-VkConvertCooperativeVectorMatrixInfoEXT-sType-sType",
+                                            "VUID-vkCmdConvertCooperativeVectorMatrixEXT-pInfos-parameter",
+                                            "VUID-vkCmdConvertCooperativeVectorMatrixEXT-infoCount-arraylength");
+    if (pInfos != nullptr) {
+        for (uint32_t infoIndex = 0; infoIndex < infoCount; ++infoIndex) {
+            [[maybe_unused]] const Location pInfos_loc = loc.dot(Field::pInfos, infoIndex);
+            skip |= context.ValidateStructPnext(pInfos_loc, pInfos[infoIndex].pNext, 0, nullptr, GeneratedVulkanHeaderVersion,
+                                                "VUID-VkConvertCooperativeVectorMatrixInfoEXT-pNext-pNext", kVUIDUndefined, true);
 
-        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::srcComponentType), vvl::Enum::VkComponentTypeKHR,
-                                           pInfo->srcComponentType,
-                                           "VUID-VkConvertCooperativeVectorMatrixInfoNV-srcComponentType-parameter");
+            skip |= context.ValidateRequiredPointer(pInfos_loc.dot(Field::pDstSize), pInfos[infoIndex].pDstSize,
+                                                    "VUID-VkConvertCooperativeVectorMatrixInfoEXT-pDstSize-parameter");
 
-        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::dstComponentType), vvl::Enum::VkComponentTypeKHR,
-                                           pInfo->dstComponentType,
-                                           "VUID-VkConvertCooperativeVectorMatrixInfoNV-dstComponentType-parameter");
+            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::srcComponentType), vvl::Enum::VkComponentTypeKHR,
+                                               pInfos[infoIndex].srcComponentType,
+                                               "VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcComponentType-parameter");
 
-        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::srcLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutNV,
-                                           pInfo->srcLayout, "VUID-VkConvertCooperativeVectorMatrixInfoNV-srcLayout-parameter");
+            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::dstComponentType), vvl::Enum::VkComponentTypeKHR,
+                                               pInfos[infoIndex].dstComponentType,
+                                               "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstComponentType-parameter");
 
-        skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::dstLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutNV,
-                                           pInfo->dstLayout, "VUID-VkConvertCooperativeVectorMatrixInfoNV-dstLayout-parameter");
+            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::srcLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutEXT,
+                                               pInfos[infoIndex].srcLayout,
+                                               "VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcLayout-parameter");
+
+            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::dstLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutEXT,
+                                               pInfos[infoIndex].dstLayout,
+                                               "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-parameter");
+        }
     }
-    if (!skip) skip |= manual_PreCallValidateConvertCooperativeVectorMatrixNV(device, pInfo, context);
     return skip;
 }
 
 bool Device::PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                                 const ErrorObject& error_obj) const {
     bool skip = false;
     Context context(*this, error_obj, extensions);
     [[maybe_unused]] const Location loc = error_obj.location;
     if (!IsExtEnabled(extensions.vk_nv_cooperative_vector))
         skip |= OutputExtensionError(loc, {vvl::Extension::_VK_NV_cooperative_vector});
-    skip |= context.ValidateStructTypeArray(loc.dot(Field::infoCount), loc.dot(Field::pInfos), infoCount, pInfos,
-                                            VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_NV, true, true,
-                                            "VUID-VkConvertCooperativeVectorMatrixInfoNV-sType-sType",
-                                            "VUID-vkCmdConvertCooperativeVectorMatrixNV-pInfos-parameter",
-                                            "VUID-vkCmdConvertCooperativeVectorMatrixNV-infoCount-arraylength");
-    if (pInfos != nullptr) {
-        for (uint32_t infoIndex = 0; infoIndex < infoCount; ++infoIndex) {
-            [[maybe_unused]] const Location pInfos_loc = loc.dot(Field::pInfos, infoIndex);
-            skip |= context.ValidateStructPnext(pInfos_loc, pInfos[infoIndex].pNext, 0, nullptr, GeneratedVulkanHeaderVersion,
-                                                "VUID-VkConvertCooperativeVectorMatrixInfoNV-pNext-pNext", kVUIDUndefined, true);
-
-            skip |= context.ValidateRequiredPointer(pInfos_loc.dot(Field::pDstSize), pInfos[infoIndex].pDstSize,
-                                                    "VUID-VkConvertCooperativeVectorMatrixInfoNV-pDstSize-parameter");
-
-            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::srcComponentType), vvl::Enum::VkComponentTypeKHR,
-                                               pInfos[infoIndex].srcComponentType,
-                                               "VUID-VkConvertCooperativeVectorMatrixInfoNV-srcComponentType-parameter");
-
-            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::dstComponentType), vvl::Enum::VkComponentTypeKHR,
-                                               pInfos[infoIndex].dstComponentType,
-                                               "VUID-VkConvertCooperativeVectorMatrixInfoNV-dstComponentType-parameter");
-
-            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::srcLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutNV,
-                                               pInfos[infoIndex].srcLayout,
-                                               "VUID-VkConvertCooperativeVectorMatrixInfoNV-srcLayout-parameter");
-
-            skip |= context.ValidateRangedEnum(pInfos_loc.dot(Field::dstLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutNV,
-                                               pInfos[infoIndex].dstLayout,
-                                               "VUID-VkConvertCooperativeVectorMatrixInfoNV-dstLayout-parameter");
-        }
-    }
-    if (!skip) skip |= manual_PreCallValidateCmdConvertCooperativeVectorMatrixNV(commandBuffer, infoCount, pInfos, context);
+    skip |= PreCallValidateCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, error_obj);
     return skip;
 }
 

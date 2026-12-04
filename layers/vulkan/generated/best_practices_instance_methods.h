@@ -328,8 +328,12 @@ void PostCallRecordGetPhysicalDeviceOpticalFlowImageFormatsNV(VkPhysicalDevice p
                                                               VkOpticalFlowImageFormatPropertiesNV* pImageFormatProperties,
                                                               const RecordObject& record_obj) override;
 
+void PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+                                                                   VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                   const RecordObject& record_obj) override;
+
 void PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
-                                                                  VkCooperativeVectorPropertiesNV* pProperties,
+                                                                  VkCooperativeVectorPropertiesEXT* pProperties,
                                                                   const RecordObject& record_obj) override;
 
 void PostCallRecordGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM(

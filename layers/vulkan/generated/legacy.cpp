@@ -2970,6 +2970,7 @@ ExtensionData GetExtensionData(vvl::Extension extension_name) {
         {vvl::Extension::_VK_EXT_pipeline_protected_access, {Reason::Promoted, {vvl::Version::_VK_VERSION_1_4}}},
         {vvl::Extension::_VK_NV_ray_tracing_invocation_reorder,
          {Reason::Promoted, {vvl::Extension::_VK_EXT_ray_tracing_invocation_reorder}}},
+        {vvl::Extension::_VK_NV_cooperative_vector, {Reason::Promoted, {vvl::Extension::_VK_EXT_cooperative_vector}}},
         {vvl::Extension::_VK_EXT_pipeline_library_group_handles,
          {Reason::Promoted, {vvl::Extension::_VK_KHR_pipeline_library_group_handles}}},
         {vvl::Extension::_VK_NV_per_stage_descriptor_set, {Reason::Superseded, {vvl::Extension::_VK_EXT_descriptor_heap}}},

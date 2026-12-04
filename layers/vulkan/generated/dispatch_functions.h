@@ -4572,21 +4572,40 @@ static inline VkResult DispatchGetDynamicRenderingTilePropertiesQCOM(VkDevice de
     return dispatch->GetDynamicRenderingTilePropertiesQCOM(device, pRenderingInfo, pProperties);
 }
 
+static inline VkResult DispatchGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice,
+                                                                               uint32_t* pPropertyCount,
+                                                                               VkCooperativeVectorPropertiesEXT* pProperties) {
+    auto dispatch = vvl::GetDispatchInstance(physicalDevice);
+    return dispatch->GetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties);
+}
+
 static inline VkResult DispatchGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
                                                                               uint32_t* pPropertyCount,
-                                                                              VkCooperativeVectorPropertiesNV* pProperties) {
+                                                                              VkCooperativeVectorPropertiesEXT* pProperties) {
     auto dispatch = vvl::GetDispatchInstance(physicalDevice);
     return dispatch->GetPhysicalDeviceCooperativeVectorPropertiesNV(physicalDevice, pPropertyCount, pProperties);
 }
 
+static inline VkResult DispatchConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                 const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
+    auto dispatch = vvl::GetDispatchDevice(device);
+    return dispatch->ConvertCooperativeVectorMatrixEXT(device, pInfo);
+}
+
 static inline VkResult DispatchConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                const VkConvertCooperativeVectorMatrixInfoNV* pInfo) {
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
     auto dispatch = vvl::GetDispatchDevice(device);
     return dispatch->ConvertCooperativeVectorMatrixNV(device, pInfo);
 }
 
+static inline void DispatchCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
+    auto dispatch = vvl::GetDispatchDevice(commandBuffer);
+    dispatch->CmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos);
+}
+
 static inline void DispatchCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                               const VkConvertCooperativeVectorMatrixInfoNV* pInfos) {
+                                                               const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
     auto dispatch = vvl::GetDispatchDevice(commandBuffer);
     dispatch->CmdConvertCooperativeVectorMatrixNV(commandBuffer, infoCount, pInfos);
 }

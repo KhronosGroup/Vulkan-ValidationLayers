@@ -1600,10 +1600,15 @@ bool PreCallValidateGetFramebufferTilePropertiesQCOM(VkDevice device, VkFramebuf
 bool PreCallValidateGetDynamicRenderingTilePropertiesQCOM(VkDevice device, const VkRenderingInfo* pRenderingInfo,
                                                           VkTilePropertiesQCOM* pProperties,
                                                           const ErrorObject& error_obj) const override;
-bool PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+bool PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                      const ErrorObject& error_obj) const override;
+bool PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                      const ErrorObject& error_obj) const override;
+bool PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                         const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                         const ErrorObject& error_obj) const override;
 bool PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                        const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                        const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                         const ErrorObject& error_obj) const override;
 bool PreCallValidateSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain, const VkLatencySleepModeInfoNV* pSleepModeInfo,
                                           const ErrorObject& error_obj) const override;

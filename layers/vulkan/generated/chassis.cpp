@@ -34296,9 +34296,59 @@ VKAPI_ATTR VkResult VKAPI_CALL GetDynamicRenderingTilePropertiesQCOM(VkDevice de
     return result;
 }
 
+VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice,
+                                                                               uint32_t* pPropertyCount,
+                                                                               VkCooperativeVectorPropertiesEXT* pProperties) {
+    VVL_ZoneScoped;
+
+    auto instance_dispatch = vvl::GetDispatchInstance(physicalDevice);
+    bool skip = false;
+    ErrorObject error_obj(vvl::Func::vkGetPhysicalDeviceCooperativeVectorPropertiesEXT,
+                          VulkanTypedHandle(physicalDevice, kVulkanObjectTypePhysicalDevice));
+    {
+        VVL_ZoneScopedN("PreCallValidate_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT");
+        for (const auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            skip |= vo->PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties,
+                                                                                       error_obj);
+            if (skip) return VK_ERROR_VALIDATION_FAILED_EXT;
+        }
+    }
+    RecordObject record_obj(vvl::Func::vkGetPhysicalDeviceCooperativeVectorPropertiesEXT);
+    {
+        VVL_ZoneScopedN("PreCallRecord_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT");
+        for (auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            vo->PreCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties,
+                                                                             record_obj);
+        }
+    }
+    VkResult result;
+    {
+        VVL_ZoneScopedN("Dispatch_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT");
+        result = instance_dispatch->GetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties);
+    }
+    record_obj.result = result;
+    {
+        VVL_ZoneScopedN("PostCallRecord_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT");
+        for (auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            vo->PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties,
+                                                                              record_obj);
+        }
+    }
+    return result;
+}
+
 VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
                                                                               uint32_t* pPropertyCount,
-                                                                              VkCooperativeVectorPropertiesNV* pProperties) {
+                                                                              VkCooperativeVectorPropertiesEXT* pProperties) {
     VVL_ZoneScoped;
 
     auto instance_dispatch = vvl::GetDispatchInstance(physicalDevice);
@@ -34346,8 +34396,56 @@ VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesNV(Vk
     return result;
 }
 
+VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                 const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
+    VVL_ZoneScoped;
+
+    auto device_dispatch = vvl::GetDispatchDevice(device);
+    bool skip = false;
+    ErrorObject error_obj(vvl::Func::vkConvertCooperativeVectorMatrixEXT, VulkanTypedHandle(device, kVulkanObjectTypeDevice));
+    {
+        VVL_ZoneScopedN("PreCallValidate_vkConvertCooperativeVectorMatrixEXT");
+        for (const auto& vo : device_dispatch->intercept_vectors[InterceptIdPreCallValidateConvertCooperativeVectorMatrixEXT]) {
+            if (!vo) {
+                continue;
+            }
+            auto lock = vo->ReadLock();
+            skip |= vo->PreCallValidateConvertCooperativeVectorMatrixEXT(device, pInfo, error_obj);
+            if (skip) return VK_ERROR_VALIDATION_FAILED_EXT;
+        }
+    }
+    RecordObject record_obj(vvl::Func::vkConvertCooperativeVectorMatrixEXT);
+    {
+        VVL_ZoneScopedN("PreCallRecord_vkConvertCooperativeVectorMatrixEXT");
+        for (auto& vo : device_dispatch->intercept_vectors[InterceptIdPreCallRecordConvertCooperativeVectorMatrixEXT]) {
+            if (!vo) {
+                continue;
+            }
+            auto lock = vo->WriteLock();
+            vo->PreCallRecordConvertCooperativeVectorMatrixEXT(device, pInfo, record_obj);
+        }
+    }
+    VkResult result;
+    {
+        VVL_ZoneScopedN("Dispatch_vkConvertCooperativeVectorMatrixEXT");
+        result = device_dispatch->ConvertCooperativeVectorMatrixEXT(device, pInfo);
+    }
+    record_obj.result = result;
+    {
+        VVL_ZoneScopedN("PostCallRecord_vkConvertCooperativeVectorMatrixEXT");
+        for (auto& vo : device_dispatch->intercept_vectors[InterceptIdPostCallRecordConvertCooperativeVectorMatrixEXT]) {
+            if (!vo) {
+                continue;
+            }
+            auto lock = vo->WriteLock();
+            vo->PostCallRecordConvertCooperativeVectorMatrixEXT(device, pInfo, record_obj);
+        }
+    }
+    return result;
+}
+
 VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                const VkConvertCooperativeVectorMatrixInfoNV* pInfo) {
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
     VVL_ZoneScoped;
 
     auto device_dispatch = vvl::GetDispatchDevice(device);
@@ -34394,8 +34492,54 @@ VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixNV(VkDevice device,
     return result;
 }
 
+VKAPI_ATTR void VKAPI_CALL CmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
+    VVL_ZoneScoped;
+
+    auto device_dispatch = vvl::GetDispatchDevice(commandBuffer);
+    bool skip = false;
+    ErrorObject error_obj(vvl::Func::vkCmdConvertCooperativeVectorMatrixEXT,
+                          VulkanTypedHandle(commandBuffer, kVulkanObjectTypeCommandBuffer));
+    {
+        VVL_ZoneScopedN("PreCallValidate_vkCmdConvertCooperativeVectorMatrixEXT");
+        for (const auto& vo : device_dispatch->intercept_vectors[InterceptIdPreCallValidateCmdConvertCooperativeVectorMatrixEXT]) {
+            if (!vo) {
+                continue;
+            }
+            auto lock = vo->ReadLock();
+            skip |= vo->PreCallValidateCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, error_obj);
+            if (skip) return;
+        }
+    }
+    RecordObject record_obj(vvl::Func::vkCmdConvertCooperativeVectorMatrixEXT);
+    {
+        VVL_ZoneScopedN("PreCallRecord_vkCmdConvertCooperativeVectorMatrixEXT");
+        for (auto& vo : device_dispatch->intercept_vectors[InterceptIdPreCallRecordCmdConvertCooperativeVectorMatrixEXT]) {
+            if (!vo) {
+                continue;
+            }
+            auto lock = vo->WriteLock();
+            vo->PreCallRecordCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, record_obj);
+        }
+    }
+    {
+        VVL_ZoneScopedN("Dispatch_vkCmdConvertCooperativeVectorMatrixEXT");
+        device_dispatch->CmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos);
+    }
+    {
+        VVL_ZoneScopedN("PostCallRecord_vkCmdConvertCooperativeVectorMatrixEXT");
+        for (auto& vo : device_dispatch->intercept_vectors[InterceptIdPostCallRecordCmdConvertCooperativeVectorMatrixEXT]) {
+            if (!vo) {
+                continue;
+            }
+            auto lock = vo->WriteLock();
+            vo->PostCallRecordCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, record_obj);
+        }
+    }
+}
+
 VKAPI_ATTR void VKAPI_CALL CmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                               const VkConvertCooperativeVectorMatrixInfoNV* pInfos) {
+                                                               const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
     VVL_ZoneScoped;
 
     auto device_dispatch = vvl::GetDispatchDevice(commandBuffer);
@@ -39401,9 +39545,13 @@ const vvl::unordered_map<std::string, function_data>& GetNameToFuncPtrMap() {
         {"vkCmdSetDepthClampRangeEXT", {kFuncTypeDev, (void*)CmdSetDepthClampRangeEXT}},
         {"vkGetFramebufferTilePropertiesQCOM", {kFuncTypeDev, (void*)GetFramebufferTilePropertiesQCOM}},
         {"vkGetDynamicRenderingTilePropertiesQCOM", {kFuncTypeDev, (void*)GetDynamicRenderingTilePropertiesQCOM}},
+        {"vkGetPhysicalDeviceCooperativeVectorPropertiesEXT",
+         {kFuncTypePdev, (void*)GetPhysicalDeviceCooperativeVectorPropertiesEXT}},
         {"vkGetPhysicalDeviceCooperativeVectorPropertiesNV",
          {kFuncTypePdev, (void*)GetPhysicalDeviceCooperativeVectorPropertiesNV}},
+        {"vkConvertCooperativeVectorMatrixEXT", {kFuncTypeDev, (void*)ConvertCooperativeVectorMatrixEXT}},
         {"vkConvertCooperativeVectorMatrixNV", {kFuncTypeDev, (void*)ConvertCooperativeVectorMatrixNV}},
+        {"vkCmdConvertCooperativeVectorMatrixEXT", {kFuncTypeDev, (void*)CmdConvertCooperativeVectorMatrixEXT}},
         {"vkCmdConvertCooperativeVectorMatrixNV", {kFuncTypeDev, (void*)CmdConvertCooperativeVectorMatrixNV}},
         {"vkSetLatencySleepModeNV", {kFuncTypeDev, (void*)SetLatencySleepModeNV}},
         {"vkLatencySleepNV", {kFuncTypeDev, (void*)LatencySleepNV}},

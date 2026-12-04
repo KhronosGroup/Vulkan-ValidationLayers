@@ -372,8 +372,11 @@ bool PreCallValidateGetPhysicalDeviceOpticalFlowImageFormatsNV(VkPhysicalDevice 
                                                                uint32_t* pFormatCount,
                                                                VkOpticalFlowImageFormatPropertiesNV* pImageFormatProperties,
                                                                const ErrorObject& error_obj) const override;
+bool PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+                                                                    VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                    const ErrorObject& error_obj) const override;
 bool PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
-                                                                   VkCooperativeVectorPropertiesNV* pProperties,
+                                                                   VkCooperativeVectorPropertiesEXT* pProperties,
                                                                    const ErrorObject& error_obj) const override;
 bool PreCallValidateGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM(
     VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, uint32_t* pQueueFamilyDataGraphPropertyCount,
