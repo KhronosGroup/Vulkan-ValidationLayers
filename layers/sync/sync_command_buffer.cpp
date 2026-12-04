@@ -382,19 +382,6 @@ ResourceUsageInfo CommandBufferRecording::GetResourceUsageInfo(ResourceUsageTagE
     return info;
 }
 
-void CommandBufferRecording::Reset() {
-    commands.clear();
-    command_data.Reset();
-
-    access_log.clear();
-    handles.clear();
-    label_commands.clear();
-    secondary_recordings.clear();
-
-    std::lock_guard lock(reported_hazards_mutex);
-    reported_hazards.clear();
-}
-
 CommandBufferContext::CommandBufferContext(const SyncValidator& sync_validator, VkQueueFlags queue_flags, VulkanTypedHandle handle)
     : sync_state_(sync_validator),
       command_number_(0),
@@ -446,12 +433,8 @@ CommandBufferContext::~CommandBufferContext() {
 
 void CommandBufferContext::Reset() {
     sync_state_.stats.RemoveHandleRecord((uint32_t)recording_->handles.size());
-    if (recording_.use_count() == 1) {
-        recording_->Reset();
-    } else {
-        recording_ = std::make_shared<CommandBufferRecording>();
-        recording_->cb_handle = cb_state_->Handle();
-    }
+    recording_ = std::make_shared<CommandBufferRecording>();
+    recording_->cb_handle = cb_state_->Handle();
     command_number_ = 0;
     reset_count_++;
     current_command_tag_ = vvl::kNoIndex32;
@@ -993,15 +976,15 @@ const SyncImageBarrier* CommandBufferRecording::GetImageBarrier(const ResourceUs
     return nullptr;
 }
 
-void CommandBufferContext::RecordExecutedCommandBuffer(const CommandBufferContext& recorded_cb_context) {
+void CommandBufferContext::RecordExecutedCommandBuffer(const CommandBufferRecordingPtr& secondary_recording) {
     const ResourceUsageTag base_tag = recording_->GetTagCount();
 
     // The errors reported while recording the secondary command buffer
     if (NeedsCommandStorage()) {
         std::vector<ReportedHazard> reports;
         {
-            std::lock_guard lock(recorded_cb_context.recording_->reported_hazards_mutex);
-            reports = recorded_cb_context.recording_->reported_hazards;
+            std::lock_guard lock(secondary_recording->reported_hazards_mutex);
+            reports = secondary_recording->reported_hazards;
         }
         if (!reports.empty()) {
             std::lock_guard lock(recording_->reported_hazards_mutex);
@@ -1015,7 +998,7 @@ void CommandBufferContext::RecordExecutedCommandBuffer(const CommandBufferContex
         }
     }
 
-    ImportRecordedAccessLog(recorded_cb_context);
+    ImportRecordedAccessLog(secondary_recording);
 
     auto import_common = [this](const auto& storage, const CommandData& recorded_command_data, ResourceUsageTag tag) {
         const auto command = storage.MakeCommand(recorded_command_data);
@@ -1039,7 +1022,7 @@ void CommandBufferContext::RecordExecutedCommandBuffer(const CommandBufferContex
         StoreCommand(tag, command);
     };
 
-    const CommandBufferRecording& recording = recorded_cb_context.GetRecording();
+    const CommandBufferRecording& recording = *secondary_recording;
     const CommandData& command_data = recording.command_data;
     for (const CommandEntry& entry : recording.commands) {
         const ResourceUsageTag tag = base_tag + entry.tag;
@@ -1185,13 +1168,13 @@ void CommandBufferContext::RecordExecutedCommandBuffer(const CommandBufferContex
     }
 }
 
-void CommandBufferContext::ImportRecordedAccessLog(const CommandBufferContext& recorded_context) {
-    recording_->secondary_recordings.emplace_back(recorded_context.recording_);
+void CommandBufferContext::ImportRecordedAccessLog(const CommandBufferRecordingPtr& secondary_recording) {
+    recording_->secondary_recordings.emplace_back(secondary_recording);
 
     const size_t first_imported_record_index = recording_->access_log.size();
-    vvl::Append(recording_->access_log, recorded_context.recording_->access_log);
+    vvl::Append(recording_->access_log, secondary_recording->access_log);
 
-    const size_t recorded_label_command_count = recorded_context.cb_state_->GetLabelCommands().size();
+    const size_t recorded_label_command_count = secondary_recording->label_commands.size();
     const bool use_proxy = !proxy_label_commands_.empty();
     const auto& label_commands = use_proxy ? proxy_label_commands_ : cb_state_->GetLabelCommands();
 
@@ -1203,7 +1186,7 @@ void CommandBufferContext::ImportRecordedAccessLog(const CommandBufferContext& r
 
     // Adjust label command indices for imported log records
     if (!label_commands.empty()) {
-        for (size_t i = 0; i < recorded_context.recording_->access_log.size(); i++) {
+        for (size_t i = 0; i < secondary_recording->access_log.size(); i++) {
             ResourceUsageRecord& imported_record = recording_->access_log[first_imported_record_index + i];
 
             if (imported_record.label_command_index == vvl::kNoIndex32) {
@@ -1837,7 +1820,7 @@ void CommandBufferSubState::RecordExecuteCommand(vvl::CommandBuffer& secondary_c
         ResourceUsageTag cb_tag = cb_context.NextSubCommandTag(loc.function, SubCommandType::kNone);
         cb_context.AddSubcommandHandle(cb_tag, secondary_command_buffer.Handle());
     }
-    cb_context.RecordExecutedCommandBuffer(GetCommandBufferContext(secondary_command_buffer));
+    cb_context.RecordExecutedCommandBuffer(GetCommandBufferContext(secondary_command_buffer).GetRecordingShared());
 }
 
 }  // namespace syncval

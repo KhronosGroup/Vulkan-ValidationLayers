@@ -197,7 +197,6 @@ struct CommandBufferRecording {
     mutable std::mutex reported_hazards_mutex;
     std::vector<ReportedHazard> reported_hazards;
 
-    void Reset();
     size_t GetTagCount() const { return access_log.size(); }
     bool HasReportedHazard(const ReportedHazard& report) const;
     ResourceUsageInfo GetResourceUsageInfo(ResourceUsageTagEx tag_ex, const DebugNameProvider* debug_name_provider = nullptr) const;
@@ -266,7 +265,7 @@ class CommandBufferContext final : public ResourceUsageInfoProvider, public Debu
     ResourceUsageTag RecordEndRenderPass(vvl::Func command);
     void RecordDestroyEvent(vvl::Event* event_state);
 
-    void RecordExecutedCommandBuffer(const CommandBufferContext& recorded_context);
+    void RecordExecutedCommandBuffer(const CommandBufferRecordingPtr& secondary_recording);
 
     ResourceUsageTag NextCommandTag(vvl::Func command, SubCommandType subcommand = SubCommandType::kNone,
                                     uint32_t subpass = vvl::kNoIndex32);
@@ -294,7 +293,7 @@ class CommandBufferContext final : public ResourceUsageInfoProvider, public Debu
 
     const CommandBufferRecording& GetRecording() const { return *recording_; }
     CommandBufferRecordingPtr GetRecordingShared() const { return recording_; }
-    void ImportRecordedAccessLog(const CommandBufferContext& cb_context);
+    void ImportRecordedAccessLog(const CommandBufferRecordingPtr& secondary_recording);
 
     // DebugNameProvider
     std::string GetDebugRegionName(const ResourceUsageRecord& record) const override;
