@@ -98,6 +98,21 @@ bool CoreChecks::PreCallValidateImportSemaphoreFdKHR(VkDevice device, const VkIm
         }
     }
 
+    if (pImportSemaphoreFdInfo->handleType == VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT) {
+        if (!enabled_features.externalSemaphoreDrmSyncobj) {
+            skip |=
+                LogError("VUID-VkImportSemaphoreFdInfoKHR-handleType-12574", sem_state->Handle(), info_loc.dot(Field::handleType),
+                         "is VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT, but the externalSemaphoreDrmSyncobj "
+                         "feature was not enabled.");
+        }
+        if (sem_state->type != VK_SEMAPHORE_TYPE_TIMELINE) {
+            skip |=
+                LogError("VUID-VkImportSemaphoreFdInfoKHR-handleType-12575", sem_state->Handle(), info_loc.dot(Field::handleType),
+                         "is VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT, but the semaphore type is %s.",
+                         string_VkSemaphoreType(sem_state->type));
+        }
+    }
+
     return skip;
 }
 
