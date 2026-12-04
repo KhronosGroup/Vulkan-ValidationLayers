@@ -121,18 +121,14 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
         // Needs to be kept in sync with copy_buffer_to_image.comp
         struct BufferImageCopy {
             uint32_t src_buffer_byte_offset;
-            uint32_t start_layer;
             uint32_t layer_count;
             uint32_t row_extent;
             uint32_t slice_extent;
             uint32_t layer_extent;
-            uint32_t pad_[2];
-            int32_t image_offset[4];
             uint32_t image_extent[4];
         };
 
-        const VkDeviceSize uniform_buffer_constants_byte_size = (4 +  // image extent
-                                                                 1 +  // block size
+        const VkDeviceSize uniform_buffer_constants_byte_size = (1 +  // block size
                                                                  1 +  // gpu copy regions count
                                                                  2    // pad
                                                                  ) *
@@ -149,7 +145,6 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
         // So even something like VK_FORMAT_D32_SFLOAT_S8_UINT each texel is 4 bytes in the buffer
         // no matter how the implementation stores D32S8 in image memory.
         const uint32_t block_size = 4;
-        const VkExtent3D image_extent = image_state->GetExtent();
         uint32_t gpu_regions_count = 0;
         BufferImageCopy* gpu_regions_ptr =
             reinterpret_cast<BufferImageCopy*>(&gpu_regions_u32_ptr[uniform_buffer_constants_byte_size / sizeof(uint32_t)]);
@@ -166,18 +161,32 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
                 continue;
             }
 
+            // The buffer is addressed with the region only, the image extent and imageOffset play no part.
+            // bufferRowLength and bufferImageHeight are in texels, zero means tightly packed.
+            // https://github.com/KhronosGroup/Vulkan-Guide/blob/main/chapters/image_copies.adoc
+            const VkDeviceSize row_length =
+                cpu_region.bufferRowLength != 0 ? cpu_region.bufferRowLength : cpu_region.imageExtent.width;
+            const VkDeviceSize image_height =
+                cpu_region.bufferImageHeight != 0 ? cpu_region.bufferImageHeight : cpu_region.imageExtent.height;
+            const uint32_t layer_count =
+                image_state->NormalizeSubresourceRange(RangeFromLayers(cpu_region.imageSubresource)).layerCount;
+
+            const VkDeviceSize slices = VkDeviceSize(cpu_region.imageExtent.depth) * layer_count;
+            // Equation from
+            // https://docs.vulkan.org/spec/latest/chapters/copies.html#copies-buffers-images-addressing
+            const VkDeviceSize last_texel =
+                ((slices - 1) * image_height + cpu_region.imageExtent.height - 1) * row_length + cpu_region.imageExtent.width - 1;
+            if (cpu_region.bufferOffset + block_size * (last_texel + 1) > vvl::kU32Max) {
+                // Byte offsets above kU32Max cannot be indexed in the validation shader
+                continue;
+            }
+
             BufferImageCopy& gpu_region = gpu_regions_ptr[gpu_regions_count];
             gpu_region.src_buffer_byte_offset = static_cast<uint32_t>(cpu_region.bufferOffset);
-            gpu_region.start_layer = cpu_region.imageSubresource.baseArrayLayer;
-            gpu_region.layer_count =
-                image_state->NormalizeSubresourceRange(RangeFromLayers(cpu_region.imageSubresource)).layerCount;
-            gpu_region.row_extent = std::max(cpu_region.bufferRowLength, image_extent.width * block_size);
-            gpu_region.slice_extent = std::max(cpu_region.bufferImageHeight, image_extent.height * gpu_region.row_extent);
-            gpu_region.layer_extent = image_extent.depth * gpu_region.slice_extent;
-            gpu_region.image_offset[0] = cpu_region.imageOffset.x;
-            gpu_region.image_offset[1] = cpu_region.imageOffset.y;
-            gpu_region.image_offset[2] = cpu_region.imageOffset.z;
-            gpu_region.image_offset[3] = 0;
+            gpu_region.layer_count = layer_count;
+            gpu_region.row_extent = static_cast<uint32_t>(row_length * block_size);
+            gpu_region.slice_extent = static_cast<uint32_t>(image_height * row_length * block_size);
+            gpu_region.layer_extent = cpu_region.imageExtent.depth * gpu_region.slice_extent;
             gpu_region.image_extent[0] = cpu_region.imageExtent.width;
             gpu_region.image_extent[1] = cpu_region.imageExtent.height;
             gpu_region.image_extent[2] = cpu_region.imageExtent.depth;
@@ -190,14 +199,10 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
             ++gpu_regions_count;
         }
 
-        gpu_regions_u32_ptr[0] = image_extent.width;
-        gpu_regions_u32_ptr[1] = image_extent.height;
-        gpu_regions_u32_ptr[2] = image_extent.depth;
+        gpu_regions_u32_ptr[0] = block_size;
+        gpu_regions_u32_ptr[1] = gpu_regions_count;
+        gpu_regions_u32_ptr[2] = 0;
         gpu_regions_u32_ptr[3] = 0;
-        gpu_regions_u32_ptr[4] = block_size;
-        gpu_regions_u32_ptr[5] = gpu_regions_count;
-        gpu_regions_u32_ptr[6] = 0;
-        gpu_regions_u32_ptr[7] = 0;
 
         shader_resources.src_buffer_binding.info = {copy_buffer_to_img_info->srcBuffer, 0, VK_WHOLE_SIZE};
         shader_resources.copy_src_regions_buffer_binding.info = copy_src_regions_mem_buffer_range.GetDescriptorBufferInfo();
