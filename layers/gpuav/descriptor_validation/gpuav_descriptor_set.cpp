@@ -279,7 +279,7 @@ void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb,
         return;
     }
 
-    valpipe::RestorablePipelineState restorable_state(cb_sub_state, VK_PIPELINE_BIND_POINT_COMPUTE);
+    valpipe::RestorablePipelineState restorable_state(cb_sub_state, VK_PIPELINE_BIND_POINT_COMPUTE, true);
 
     if (!descriptor_encoding_update_pipeline.BindComputePipeline(cb)) {
         return;
