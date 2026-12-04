@@ -860,6 +860,7 @@ bool CoreChecks::PreCallValidateCreateSemaphore(VkDevice device, const VkSemapho
     bool skip = false;
     auto sem_type_create_info = vku::FindStructInPNextChain<VkSemaphoreTypeCreateInfo>(pCreateInfo->pNext);
     const Location create_info_loc = error_obj.location.dot(Field::pCreateInfo);
+    const VkSemaphoreType semaphore_type = sem_type_create_info ? sem_type_create_info->semaphoreType : VK_SEMAPHORE_TYPE_BINARY;
 
     if (sem_type_create_info) {
         if (sem_type_create_info->semaphoreType == VK_SEMAPHORE_TYPE_TIMELINE && !enabled_features.timelineSemaphore) {
@@ -881,7 +882,10 @@ bool CoreChecks::PreCallValidateCreateSemaphore(VkDevice device, const VkSemapho
         bool export_supported = true;
         // Check export support
         auto check_export_support = [&](VkExternalSemaphoreHandleTypeFlagBits flag) {
-            VkPhysicalDeviceExternalSemaphoreInfo external_info = vku::InitStructHelper();
+            VkSemaphoreTypeCreateInfo type_info = vku::InitStructHelper();
+            type_info.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+            VkPhysicalDeviceExternalSemaphoreInfo external_info =
+                vku::InitStructHelper(semaphore_type == VK_SEMAPHORE_TYPE_TIMELINE ? &type_info : nullptr);
             external_info.handleType = flag;
             DispatchGetPhysicalDeviceExternalSemaphorePropertiesHelper(api_version, physical_device, &external_info,
                                                                        &external_properties);
@@ -902,6 +906,20 @@ bool CoreChecks::PreCallValidateCreateSemaphore(VkDevice device, const VkSemapho
                              "(%s) are not reported as compatible by vkGetPhysicalDeviceExternalSemaphoreProperties (%s).",
                              string_VkExternalSemaphoreHandleTypeFlags(sem_export_info->handleTypes).c_str(),
                              string_VkExternalSemaphoreHandleTypeFlags(external_properties.compatibleHandleTypes).c_str());
+        }
+
+        if (sem_export_info->handleTypes & VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT) {
+            const Location handle_types_loc = create_info_loc.pNext(Struct::VkExportSemaphoreCreateInfo, Field::handleTypes);
+            if (!enabled_features.externalSemaphoreDrmSyncobj) {
+                skip |= LogError("VUID-VkExportSemaphoreCreateInfo-handleTypes-12572", device, handle_types_loc,
+                                 "includes VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT, but the "
+                                 "externalSemaphoreDrmSyncobj feature was not enabled.");
+            }
+            if (semaphore_type != VK_SEMAPHORE_TYPE_TIMELINE) {
+                skip |= LogError("VUID-VkExportSemaphoreCreateInfo-handleTypes-12573", device, handle_types_loc,
+                                 "includes VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT, but the semaphore type is %s.",
+                                 string_VkSemaphoreType(semaphore_type));
+            }
         }
     }
 

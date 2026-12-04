@@ -103,11 +103,15 @@ VkExternalFenceHandleTypeFlags FindSupportedExternalFenceHandleTypes(VkPhysicalD
 }
 
 VkExternalSemaphoreHandleTypeFlags FindSupportedExternalSemaphoreHandleTypes(VkPhysicalDevice gpu,
-                                                                             VkExternalSemaphoreFeatureFlags requested_features) {
+                                                                             VkExternalSemaphoreFeatureFlags requested_features,
+                                                                             VkSemaphoreType type) {
     VkExternalSemaphoreHandleTypeFlags supported_types = 0;
     IterateFlags<VkExternalSemaphoreHandleTypeFlagBits>(
         AllVkExternalSemaphoreHandleTypeFlagBits, [&](VkExternalSemaphoreHandleTypeFlagBits flag) {
-            VkPhysicalDeviceExternalSemaphoreInfo external_info = vku::InitStructHelper();
+            VkSemaphoreTypeCreateInfo type_info = vku::InitStructHelper();
+            type_info.semaphoreType = type;
+            VkPhysicalDeviceExternalSemaphoreInfo external_info =
+                vku::InitStructHelper(type == VK_SEMAPHORE_TYPE_TIMELINE ? &type_info : nullptr);
             external_info.handleType = flag;
             VkExternalSemaphoreProperties external_properties = vku::InitStructHelper();
             vk::GetPhysicalDeviceExternalSemaphoreProperties(gpu, &external_info, &external_properties);

@@ -1590,6 +1590,56 @@ TEST_F(NegativeExternalMemorySync, SemaphoreExportWithIncompatibleHandleType) {
     m_errorMonitor->VerifyFound();
 }
 
+TEST_F(NegativeExternalMemorySync, SyncobjWithoutFeature) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_EXT_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::timelineSemaphore);
+    RETURN_IF_SKIP(Init());
+    IgnoreHandleTypeError(m_errorMonitor);
+
+    VkExportSemaphoreCreateInfo export_info = vku::InitStructHelper();
+    export_info.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT;
+    VkSemaphoreTypeCreateInfo type_info = vku::InitStructHelper(&export_info);
+    type_info.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    const VkSemaphoreCreateInfo create_info = vku::InitStructHelper(&type_info);
+
+    // A driver might not report the handle type as exportable without the feature
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkExportSemaphoreCreateInfo-handleTypes-01124");
+    m_errorMonitor->SetDesiredError("VUID-VkExportSemaphoreCreateInfo-handleTypes-12572");
+    vkt::Semaphore export_semaphore(*m_device, create_info);
+    m_errorMonitor->VerifyFound();
+
+    vkt::Semaphore semaphore(*m_device, VK_SEMAPHORE_TYPE_TIMELINE);
+    m_errorMonitor->SetDesiredError("VUID-VkImportSemaphoreFdInfoKHR-handleType-12574");
+    semaphore.ImportHandle(-1, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeExternalMemorySync, SyncobjBinarySemaphore) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_EXT_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::externalSemaphoreDrmSyncobj);
+    RETURN_IF_SKIP(Init());
+    IgnoreHandleTypeError(m_errorMonitor);
+
+    VkExportSemaphoreCreateInfo export_info = vku::InitStructHelper();
+    export_info.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT;
+    const VkSemaphoreCreateInfo create_info = vku::InitStructHelper(&export_info);
+
+    // Binary semaphores do not report the handle type as exportable
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkExportSemaphoreCreateInfo-handleTypes-01124");
+    m_errorMonitor->SetDesiredError("VUID-VkExportSemaphoreCreateInfo-handleTypes-12573");
+    vkt::Semaphore export_semaphore(*m_device, create_info);
+    m_errorMonitor->VerifyFound();
+
+    vkt::Semaphore semaphore(*m_device);
+    m_errorMonitor->SetDesiredError("VUID-VkImportSemaphoreFdInfoKHR-handleType-12575");
+    semaphore.ImportHandle(-1, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT);
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeExternalMemorySync, MemoryAndMemoryNV) {
     TEST_DESCRIPTION("Test for both external memory and external memory NV in image create pNext chain.");
 

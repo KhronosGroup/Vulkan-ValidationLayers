@@ -749,3 +749,31 @@ TEST_F(PositiveExternalMemorySync, D3D11ImageBarrierExternalQueueFamilyLayout) {
 
     m_command_buffer.End();
 }
+
+TEST_F(PositiveExternalMemorySync, SyncobjExportImport) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_EXT_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::timelineSemaphore);
+    AddRequiredFeature(vkt::Feature::externalSemaphoreDrmSyncobj);
+    RETURN_IF_SKIP(Init());
+    IgnoreHandleTypeError(m_errorMonitor);
+
+    const auto types = FindSupportedExternalSemaphoreHandleTypes(
+        Gpu(), VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT | VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT,
+        VK_SEMAPHORE_TYPE_TIMELINE);
+    if (!(types & VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT)) {
+        GTEST_SKIP() << "Device does not support exporting/importing syncobjs";
+    }
+
+    VkExportSemaphoreCreateInfo export_info = vku::InitStructHelper();
+    export_info.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT;
+    VkSemaphoreTypeCreateInfo type_info = vku::InitStructHelper(&export_info);
+    type_info.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    const VkSemaphoreCreateInfo create_info = vku::InitStructHelper(&type_info);
+
+    vkt::Semaphore semaphore(*m_device, create_info);
+    int fd = -1;
+    semaphore.ExportHandle(fd, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT);
+    semaphore.ImportHandle(fd, VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT);
+}

@@ -1003,10 +1003,15 @@ static VKAPI_ATTR void VKAPI_CALL GetPhysicalDeviceExternalFenceProperties(
 static VKAPI_ATTR void VKAPI_CALL GetPhysicalDeviceExternalSemaphoreProperties(
     VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalSemaphoreInfo* pExternalSemaphoreInfo,
     VkExternalSemaphoreProperties* pExternalSemaphoreProperties) {
-    // Hard code support for all handle types and features
-    pExternalSemaphoreProperties->exportFromImportedHandleTypes = 0x1F;
-    pExternalSemaphoreProperties->compatibleHandleTypes = 0x1F;
-    pExternalSemaphoreProperties->externalSemaphoreFeatures = 0x3;
+    // Hard code support for all handle types and features, except DRM syncobj which is timeline only
+    const auto* type_info = vku::FindStructInPNextChain<VkSemaphoreTypeCreateInfo>(pExternalSemaphoreInfo->pNext);
+    const bool timeline = type_info && type_info->semaphoreType == VK_SEMAPHORE_TYPE_TIMELINE;
+    const bool supported = timeline || pExternalSemaphoreInfo->handleType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT;
+    const VkExternalSemaphoreHandleTypeFlags handle_types =
+        supported ? (0x1F | (timeline ? VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT : 0)) : 0;
+    pExternalSemaphoreProperties->exportFromImportedHandleTypes = handle_types;
+    pExternalSemaphoreProperties->compatibleHandleTypes = handle_types;
+    pExternalSemaphoreProperties->externalSemaphoreFeatures = supported ? 0x3 : 0;
 }
 
 static VKAPI_ATTR void VKAPI_CALL GetDescriptorSetLayoutSupport(VkDevice device, const VkDescriptorSetLayoutCreateInfo* pCreateInfo,
