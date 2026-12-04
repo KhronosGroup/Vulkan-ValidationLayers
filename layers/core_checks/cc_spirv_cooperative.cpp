@@ -1051,7 +1051,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                             "shader %s contains unsupported cooperative vector matrix mul with "
                             "matrix_interpretation (%s) and memory layout (%s)",
                             entrypoint.Describe().c_str(), string_VkComponentTypeKHR((VkComponentTypeKHR)matrix_interpretation),
-                            string_VkCooperativeVectorMatrixLayoutNV((VkCooperativeVectorMatrixLayoutNV)memory_layout));
+                            string_VkCooperativeVectorMatrixLayoutEXT((VkCooperativeVectorMatrixLayoutEXT)memory_layout));
                     }
                 }
                 break;
@@ -1149,7 +1149,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                         skip |= LogError(
                             "VUID-RuntimeSpirv-OpCooperativeVectorOuterProductAccumulateNV-10093", module_state.handle(), loc,
                             "shader %s has memory layout (%s) but it must be TRAINING_OPTIMAL", entrypoint.Describe().c_str(),
-                            string_VkCooperativeVectorMatrixLayoutNV((VkCooperativeVectorMatrixLayoutNV)memory_layout));
+                            string_VkCooperativeVectorMatrixLayoutEXT((VkCooperativeVectorMatrixLayoutEXT)memory_layout));
                     }
                 }
 

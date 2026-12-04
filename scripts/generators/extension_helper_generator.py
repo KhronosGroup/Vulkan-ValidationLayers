@@ -168,8 +168,6 @@ class ExtensionHelperOutputGenerator(BaseGenerator):
             - Extension exposes property limits being validated
             - Checking not enabled
                 - if (!IsExtEnabled(...)) { }
-            - Special extensions that being EXPOSED alters the VUs
-                - IsExtEnabled(extensions.vk_khr_portability_subset)
             - Special extensions that alter behaviour of enabled
                 - IsExtEnabled(extensions.vk_khr_maintenance*)
 

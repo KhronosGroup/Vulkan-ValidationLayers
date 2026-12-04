@@ -383,10 +383,6 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
                          pCreateInfo->ppEnabledLayerNames);
     }
 
-    // If this device supports VK_KHR_portability_subset, it must be enabled
-    const auto& exposed_extensions = physical_device_extensions.at(physicalDevice);
-    const bool portability_supported = exposed_extensions.vk_khr_portability_subset;
-    bool portability_requested = false;
     bool fragmentmask_requested = false;
 
     vvl::unordered_set<vvl::Extension> enabled_extensions{};
@@ -397,18 +393,9 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
                                        "VUID-VkDeviceCreateInfo-ppEnabledExtensionNames-parameter",
                                        pCreateInfo->ppEnabledExtensionNames[i]);
         skip |= ValidateExtensionReqs(extensions, false, extension, create_info_loc.dot(Field::ppEnabledExtensionNames, i));
-        if (extension == vvl::Extension::_VK_KHR_portability_subset) {
-            portability_requested = true;
-        }
         if (extension == vvl::Extension::_VK_AMD_shader_fragment_mask) {
             fragmentmask_requested = true;
         }
-    }
-
-    if (portability_supported && !portability_requested) {
-        skip |= LogError("VUID-VkDeviceCreateInfo-pProperties-04451", physicalDevice, error_obj.location,
-                         "VK_KHR_portability_subset must be enabled because physical device %s supports it",
-                         FormatHandle(physicalDevice).c_str());
     }
 
     if (IsExtEnabledByCreateinfo(ExtensionStateByName(extensions, vvl::Extension::_VK_AMD_negative_viewport_height))) {

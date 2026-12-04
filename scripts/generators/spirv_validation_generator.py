@@ -444,16 +444,6 @@ static inline std::string SpvExtensionRequirements(std::string_view extension) {
                     skip |= LogError(vuid, module_state.handle(), loc,
                         "SPIR-V Capability %s was declared, but one of the following requirements must be met (%s).", spv::CapabilityToString(static_cast<spv::Capability>(insn_capability)), SpvCapabilityRequirements(insn_capability));
                 }
-
-                // Portability checks
-                if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-                    if ((VK_FALSE == enabled_features.shaderSampleRateInterpolationFunctions) &&
-                        (spv::CapabilityInterpolationFunction == insn_capability)) {
-                        skip |= LogError("VUID-RuntimeSpirv-shaderSampleRateInterpolationFunctions-06325", module_state.handle(), loc,
-                                            "SPIR-V (portability error) InterpolationFunction Capability is not supported "
-                                            "by this platform.");
-                    }
-                }
             } else if (insn.Opcode() == spv::OpExtension) {
                 static const std::string spv_prefix = "SPV_";
                 std::string extension_name = insn.GetAsString(1);

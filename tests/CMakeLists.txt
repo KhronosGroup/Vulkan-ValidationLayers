@@ -220,7 +220,6 @@ set(TEST_SOURCES
     unit/pipeline_positive.cpp
     unit/pipeline_topology.cpp
     unit/pipeline_topology_positive.cpp
-    unit/portability_subset.cpp
     unit/protected_memory.cpp
     unit/protected_memory_positive.cpp
     unit/query.cpp

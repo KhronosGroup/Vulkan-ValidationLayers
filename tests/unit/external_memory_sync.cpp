@@ -2646,14 +2646,9 @@ TEST_F(NegativeExternalMemorySync, ExportMetalObjects) {
 
     RETURN_IF_SKIP(InitFramework());
     const bool ycbcr_conversion_extension = IsExtensionsEnabled(VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME);
-    VkPhysicalDevicePortabilitySubsetFeaturesKHR portability_features = vku::InitStructHelper();
-    auto features2 = GetPhysicalDeviceFeatures2(portability_features);
-
-    if (ycbcr_conversion_extension) {
-        VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcr_features = vku::InitStructHelper();
-        ycbcr_features.samplerYcbcrConversion = VK_TRUE;
-        portability_features.pNext = &ycbcr_features;
-    }
+    VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcr_features = vku::InitStructHelper();
+    ycbcr_features.samplerYcbcrConversion = VK_TRUE;
+    VkPhysicalDeviceFeatures2 features2 = vku::InitStructHelper(ycbcr_conversion_extension ? &ycbcr_features : nullptr);
 
     RETURN_IF_SKIP(InitState(nullptr, &features2));
     IgnoreHandleTypeError(m_errorMonitor);
@@ -2736,13 +2731,11 @@ TEST_F(NegativeExternalMemorySync, ExportMetalObjects) {
     m_errorMonitor->VerifyFound();
 
     VkEventCreateInfo event_info = vku::InitStructHelper();
-    if (portability_features.events) {
-        event_info.pNext = &metal_object_create_info;
-        VkEvent event;
-        m_errorMonitor->SetDesiredError("VUID-VkEventCreateInfo-pNext-06790");
-        vk::CreateEvent(device(), &event_info, nullptr, &event);
-        m_errorMonitor->VerifyFound();
-    }
+    event_info.pNext = &metal_object_create_info;
+    VkEvent event;
+    m_errorMonitor->SetDesiredError("VUID-VkEventCreateInfo-pNext-06790");
+    vk::CreateEvent(device(), &event_info, nullptr, &event);
+    m_errorMonitor->VerifyFound();
 
     VkExportMetalObjectsInfoEXT export_metal_objects_info = vku::InitStructHelper();
     VkExportMetalDeviceInfoEXT metal_device_info = vku::InitStructHelper();
@@ -2862,16 +2855,14 @@ TEST_F(NegativeExternalMemorySync, ExportMetalObjects) {
     vk::ExportMetalObjectsEXT(*m_device, &export_metal_objects_info);
     m_errorMonitor->VerifyFound();
 
-    if (portability_features.events) {
-        event_info.pNext = nullptr;
-        vkt::Event event_no_struct(*m_device, event_info);
-        metal_shared_event_info.event = event_no_struct;
-        metal_shared_event_info.semaphore = VK_NULL_HANDLE;
-        // Event not created with struct in pNext
-        m_errorMonitor->SetDesiredError("VUID-VkExportMetalObjectsInfoEXT-pNext-06806");
-        vk::ExportMetalObjectsEXT(*m_device, &export_metal_objects_info);
-        m_errorMonitor->VerifyFound();
-    }
+    event_info.pNext = nullptr;
+    vkt::Event event_no_struct(*m_device, event_info);
+    metal_shared_event_info.event = event_no_struct;
+    metal_shared_event_info.semaphore = VK_NULL_HANDLE;
+    // Event not created with struct in pNext
+    m_errorMonitor->SetDesiredError("VUID-VkExportMetalObjectsInfoEXT-pNext-06806");
+    vk::ExportMetalObjectsEXT(*m_device, &export_metal_objects_info);
+    m_errorMonitor->VerifyFound();
 
     const VkFormat mp_format = VK_FORMAT_G8_B8R8_2PLANE_420_UNORM;
     if (FormatIsSupported(Gpu(), mp_format)) {

@@ -535,8 +535,6 @@ TEST_F(PositiveBestPractices, CreateDeviceWithFeatures) {
     VkPhysicalDeviceFeatures features;
     vk::GetPhysicalDeviceFeatures(gpu_, &features);
 
-    const char* portability_extension = VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME;
-
     VkDeviceCreateInfo device_ci = vku::InitStructHelper();
     device_ci.queueCreateInfoCount = size32(create_queue_infos);
     device_ci.pQueueCreateInfos = create_queue_infos.data();
@@ -545,19 +543,6 @@ TEST_F(PositiveBestPractices, CreateDeviceWithFeatures) {
     device_ci.enabledExtensionCount = 0u;
     device_ci.ppEnabledExtensionNames = nullptr;
     device_ci.pEnabledFeatures = &features;
-
-    uint32_t extension_count;
-    vk::EnumerateDeviceExtensionProperties(gpu_, nullptr, &extension_count, nullptr);
-    std::vector<VkExtensionProperties> extensions(extension_count);
-    vk::EnumerateDeviceExtensionProperties(gpu_, nullptr, &extension_count, extensions.data());
-
-    for (uint32_t i = 0; i < extension_count; ++i) {
-        if (strcmp(extensions[i].extensionName, portability_extension) == 0) {
-            device_ci.enabledExtensionCount = 1u;
-            device_ci.ppEnabledExtensionNames = &portability_extension;
-            break;
-        }
-    }
 
     m_errorMonitor->ExpectSuccess(kErrorBit | kWarningBit | kPerformanceWarningBit);
     vkt::Device device(phys_device_obj, device_ci);

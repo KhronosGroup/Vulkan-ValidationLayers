@@ -1321,7 +1321,7 @@ bool Device::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList&
         skip |=
             LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-dstComponentType-10082", objlist,
                      info_loc.dot(Field::dstComponentType), "is %s, which cannot be converted to destination layout %s.",
-                     string_VkComponentTypeKHR(info.dstComponentType), string_VkCooperativeVectorMatrixLayoutNV(info.dstLayout));
+                     string_VkComponentTypeKHR(info.dstComponentType), string_VkCooperativeVectorMatrixLayoutEXT(info.dstLayout));
     }
 
     return skip;

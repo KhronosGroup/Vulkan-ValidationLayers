@@ -2845,12 +2845,6 @@ bool CoreChecks::PreCallValidateCreateEvent(VkDevice device, const VkEventCreate
                                             const ErrorObject& error_obj) const {
     bool skip = false;
     skip |= ValidateDeviceQueueSupport(error_obj.location);
-    if (IsExtEnabled(extensions.vk_khr_portability_subset)) {
-        if (VK_FALSE == enabled_features.events) {
-            skip |= LogError("VUID-vkCreateEvent-events-04468", device, error_obj.location,
-                             "events are not supported via VK_KHR_portability_subset");
-        }
-    }
     return skip;
 }
 
