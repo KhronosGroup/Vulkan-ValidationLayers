@@ -1043,7 +1043,7 @@ bool CoreChecks::ValidateDrawDynamicRenderingFsOutputs(const LastBound& last_bou
                     skip |= LogUndefinedValue("Undefined-Value-OutputNotWritten-DynamicRendering", objlist, loc, "%s",
                                               msg.str().c_str());
                 }
-            } else {
+            } else if (image_view_state) {
                 const uint32_t attachment_type = spirv::GetFormatNumericType(image_view_state->create_info.format);
                 const uint32_t output_type = attachment_info.output_type;
 

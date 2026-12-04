@@ -3938,15 +3938,16 @@ bool CoreChecks::ValidateDrawPipelineDynamicRenderpassUnusedAttachments(const La
     for (uint32_t i = 0; i < rendering_info.colorAttachmentCount; ++i) {
         if (enabled_features.dynamicRenderingUnusedAttachments) {
             if (rendering_info.pColorAttachments[i].imageView != VK_NULL_HANDLE) {
-                auto view_state = Get<vvl::ImageView>(rendering_info.pColorAttachments[i].imageView);
-                ASSERT_AND_CONTINUE(view_state);
-                if ((pipeline_rendering_ci.colorAttachmentCount > i) && (view_state->create_info.format != VK_FORMAT_UNDEFINED) &&
-                    (pipeline_rendering_ci.pColorAttachmentFormats[i] != VK_FORMAT_UNDEFINED) &&
-                    (view_state->create_info.format != pipeline_rendering_ci.pColorAttachmentFormats[i])) {
-                    // This VU is hard to word, some extra context for future help
-                    // https://gitlab.khronos.org/vulkan/vulkan/-/issues/4379
-                    const LogObjectList objlist(cb_state.Handle(), pipeline.Handle());
-                    skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::DYNAMIC_RENDERING_UNUSED_ATTACHMENTS_08911),
+                if (auto view_state = Get<vvl::ImageView>(rendering_info.pColorAttachments[i].imageView)) {
+                    if ((pipeline_rendering_ci.colorAttachmentCount > i) &&
+                        (view_state->create_info.format != VK_FORMAT_UNDEFINED) &&
+                        (pipeline_rendering_ci.pColorAttachmentFormats[i] != VK_FORMAT_UNDEFINED) &&
+                        (view_state->create_info.format != pipeline_rendering_ci.pColorAttachmentFormats[i])) {
+                        // This VU is hard to word, some extra context for future help
+                        // https://gitlab.khronos.org/vulkan/vulkan/-/issues/4379
+                        const LogObjectList objlist(cb_state.Handle(), pipeline.Handle());
+                        skip |=
+                            LogError(CreateActionVuid(loc.function, vvl::ActionVUID::DYNAMIC_RENDERING_UNUSED_ATTACHMENTS_08911),
                                      objlist, loc,
                                      "VkRenderingInfo::pColorAttachments[%" PRIu32
                                      "].imageView format (%s) must match the corresponding format in "
@@ -3955,6 +3956,7 @@ bool CoreChecks::ValidateDrawPipelineDynamicRenderpassUnusedAttachments(const La
                                      "when both are not VK_FORMAT_UNDEFINED",
                                      i, string_VkFormat(view_state->create_info.format), i,
                                      string_VkFormat(pipeline_rendering_ci.pColorAttachmentFormats[i]));
+                    }
                 }
             }
         } else {
@@ -3972,9 +3974,7 @@ bool CoreChecks::ValidateDrawPipelineDynamicRenderpassUnusedAttachments(const La
                                  "dynamicRenderingUnusedAttachments feature is enabled.",
                                  i, i, string_VkFormat(pipeline_rendering_ci.pColorAttachmentFormats[i]));
                 }
-            } else {
-                auto view_state = Get<vvl::ImageView>(rendering_info.pColorAttachments[i].imageView);
-                ASSERT_AND_CONTINUE(view_state);
+            } else if (auto view_state = Get<vvl::ImageView>(rendering_info.pColorAttachments[i].imageView)) {
                 if ((pipeline_rendering_ci.colorAttachmentCount > i) &&
                     view_state->create_info.format != pipeline_rendering_ci.pColorAttachmentFormats[i]) {
                     const LogObjectList objlist(cb_state.Handle(), pipeline.Handle());

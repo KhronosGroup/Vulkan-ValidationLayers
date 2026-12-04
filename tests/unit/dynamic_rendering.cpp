@@ -8642,6 +8642,24 @@ TEST_F(NegativeDynamicRendering, NextSubpassInDynamicRendering) {
     m_command_buffer.End();
 }
 
+TEST_F(NegativeDynamicRendering, DestroyImageViewBeforeDraw) {
+    RETURN_IF_SKIP(InitBasicDynamicRendering());
+    CreatePipelineHelper pipe(*this);
+    pipe.SetDynamicRendering({VK_FORMAT_R8G8B8A8_UNORM});
+    pipe.CreateGraphicsPipeline();
+
+    vkt::Image image(*m_device, 32, 32, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    vkt::ImageView view = image.CreateView();
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderingColor(view, {{0, 0}, {32, 32}});
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    view.Destroy();
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-commandBuffer-recording");
+    vk::CmdDraw(m_command_buffer, 3, 1, 0, 0);
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeDynamicRendering, ViewDestroyedDuringRecording) {
     TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13614");
     RETURN_IF_SKIP(InitBasicDynamicRendering());
