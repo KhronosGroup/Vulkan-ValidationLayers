@@ -254,6 +254,17 @@ bool Device::manual_PreCallValidateCreateShadersEXT(VkDevice device, uint32_t cr
             }
         }
 
+        if ((create_info.flags & VK_SHADER_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT) != 0 &&
+            vku::FindStructInPNextChain<VkShaderRequiredSubgroupSizeCreateInfoEXT>(create_info.pNext)) {
+            // VU being worked on https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/8822
+            skip |=
+                LogError("UNASSIGNED-VkShaderCreateInfoEXT-requiredSubgroupSize-flags", device, create_info_loc.dot(Field::flags),
+                         "includes VK_SHADER_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT_EXT while "
+                         "VkShaderRequiredSubgroupSizeCreateInfoEXT is included in the pNext chain."
+                         "\nHint: A required subgroup size already fixes SubgroupSize, so remove the varying flag. See "
+                         "https://docs.vulkan.org/guide/latest/subgroups.html#subgroups-size-control");
+        }
+
         if ((create_info.stage & linkedStages) != 0 && (create_info.flags & VK_SHADER_CREATE_LINK_STAGE_BIT_EXT) != 0) {
             if ((create_info.flags & VK_SHADER_CREATE_DESCRIPTOR_HEAP_BIT_EXT) != 0) {
                 linked_heap_stage = i;

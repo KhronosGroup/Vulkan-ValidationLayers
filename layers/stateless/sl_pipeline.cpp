@@ -586,7 +586,9 @@ bool Device::ValidatePipelineShaderStageCreateInfoCommon(const Context& context,
         if ((create_info.flags & VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT) != 0) {
             skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-pNext-02754", device, loc.dot(Field::flags),
                              "(%s) includes VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT while "
-                             "VkPipelineShaderStageRequiredSubgroupSizeCreateInfo is included in the pNext chain.",
+                             "VkPipelineShaderStageRequiredSubgroupSizeCreateInfo is included in the pNext chain."
+                             "\nHint: A required subgroup size already fixes SubgroupSize, so remove the varying flag. See "
+                             "https://docs.vulkan.org/guide/latest/subgroups.html#subgroups-size-control",
                              string_VkPipelineShaderStageCreateFlags(create_info.flags).c_str());
         }
     }

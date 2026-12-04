@@ -2518,13 +2518,13 @@ class CoreChecks : public vvl::DeviceProxy {
     bool PreCallValidateGetSemaphoreCounterValue(VkDevice device, VkSemaphore sempahore, uint64_t* pValue,
                                                  const ErrorObject& error_obj) const override;
     bool ValidateRequiredSubgroupSize(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                      const ShaderStageState& stage_state, uint64_t invocations, const spirv::LocalSize& local_size,
+                                      const ShaderStageState& stage_state, const spirv::LocalSize& local_size, uint64_t invocations,
                                       const Location& loc) const;
     bool ValidateComputeWorkGroupSizes(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                        const ShaderStageState& stage_state, const spirv::LocalSize& local_size,
                                        const Location& loc) const;
     bool ValidateTaskMeshWorkGroupSizes(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                        const spirv::LocalSize& local_size, const Location& loc) const;
+                                        const spirv::LocalSize& local_size, uint64_t invocations, const Location& loc) const;
     bool ValidateTaskShaderLimits(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                   uint32_t total_workgroup_shared_memory, const Location& loc) const;
     bool ValidateMeshShaderLimits(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
