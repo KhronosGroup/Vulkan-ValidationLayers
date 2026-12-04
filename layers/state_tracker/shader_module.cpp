@@ -617,6 +617,7 @@ EntryPoint::Accessible EntryPoint::GetAccessibleIds(const Module& module_state, 
     Accessible accessible;
 
     const bool is_untyped = module_state.HasCapability(spv::CapabilityUntypedPointersKHR);
+    const bool has_cooperative_matrix = module_state.HasCapability(spv::CapabilityCooperativeMatrixKHR);
 
     vvl::unordered_set<uint32_t> seen_ids;
 
@@ -671,6 +672,14 @@ EntryPoint::Accessible EntryPoint::GetAccessibleIds(const Module& module_state, 
                 // accesses, this is where things "start" and will never be added to |worklist|
                 if (is_untyped && insn.IsMemoryAccess()) {
                     accessible.memory_accesses.insert(&insn);
+                }
+
+                if (has_cooperative_matrix && !entrypoint.uses_cooperative_matrix) {
+                    const Instruction* type_insn = insn.TypeId() ? module_state.FindDef(insn.TypeId()) : nullptr;
+                    if ((type_insn && type_insn->Opcode() == spv::OpTypeCooperativeMatrixKHR) ||
+                        insn.Opcode() == spv::OpCooperativeMatrixStoreKHR || insn.Opcode() == spv::OpCooperativeMatrixLengthKHR) {
+                        entrypoint.uses_cooperative_matrix = true;
+                    }
                 }
 
                 // Gather any instructions info that is only for the EntryPoint and not whole module
@@ -884,6 +893,7 @@ EntryPoint::EntryPoint(const Module& module_state, const Instruction& entrypoint
       name(is_data_graph ? entrypoint_insn.GetAsString(2) : entrypoint_insn.GetAsString(3)),
       execution_mode(module_state.GetExecutionModeSet(id)),
       emit_vertex_geometry(false),
+      uses_cooperative_matrix(false),
       accessible(GetAccessibleIds(module_state, *this)),
       resource_interface_variables(GetResourceInterfaceVariables(module_state, *this, parsed)),
       stage_interface_variables(GetStageInterfaceVariables(module_state, *this, parsed)),

@@ -214,10 +214,11 @@ bool CoreChecks::ValidateCooperativeMatrix(const spirv::Module& module_state, co
     };
 
     if (module_state.HasCapability(spv::CapabilityCooperativeMatrixKHR)) {
-        if (!(entrypoint.stage & phys_dev_ext_props.cooperative_matrix_props_khr.cooperativeMatrixSupportedStages)) {
+        if (entrypoint.uses_cooperative_matrix &&
+            !(entrypoint.stage & phys_dev_ext_props.cooperative_matrix_props_khr.cooperativeMatrixSupportedStages)) {
             skip |=
                 LogError("VUID-RuntimeSpirv-cooperativeMatrixSupportedStages-08985", module_state.handle(), loc,
-                         "shader %s contains OpTypeCooperativeMatrixKHR but %s is not in "
+                         "shader %s statically uses a cooperative matrix but %s is not in "
                          "cooperativeMatrixSupportedStages (%s)",
                          entrypoint.Describe().c_str(), string_VkShaderStageFlagBits(entrypoint.stage),
                          string_VkShaderStageFlags(phys_dev_ext_props.cooperative_matrix_props_khr.cooperativeMatrixSupportedStages)
