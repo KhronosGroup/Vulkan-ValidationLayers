@@ -2273,6 +2273,13 @@ bool SyncValidator::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuf
     if (!syncval_settings.record_time_validation) {
         return false;
     }
+    std::vector<CommandBufferRecordingPtr> recordings(commandBufferCount);
+    for (uint32_t i = 0; i < commandBufferCount; ++i) {
+        if (const auto secondary = Get<vvl::CommandBuffer>(pCommandBuffers[i])) {
+            recordings[i] = GetCommandBufferContext(*secondary).GetRecordingShared();
+        }
+    }
+
     bool skip = false;
     const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
     const CommandBufferContext& cb_context = GetCommandBufferContext(*cb_state);
@@ -2295,21 +2302,20 @@ bool SyncValidator::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuf
             proxy_cb_context.NextSubCommandTag(error_obj.location.function, SubCommandType::kNone);
         }
 
-        const auto recorded_cb = Get<vvl::CommandBuffer>(pCommandBuffers[cb_index]);
-        if (!recorded_cb) {
+        const auto& recording = recordings[cb_index];
+        if (!recording) {
             continue;
         }
-        const CommandBufferContext& recorded_cb_context = GetCommandBufferContext(*recorded_cb);
         const ResourceUsageTag base_tag = proxy_cb_context.GetRecording().GetTagCount();
         const Location cb_loc = error_obj.location.dot(vvl::Field::pCommandBuffers, cb_index);
 
         // Update proxy label commands so they can be used by ImportRecordedAccessLog
-        vvl::Append(proxy_label_commands, recorded_cb->GetLabelCommands());
+        vvl::Append(proxy_label_commands, recording->label_commands);
 
-        proxy_cb_context.ImportRecordedAccessLog(recorded_cb_context);
+        proxy_cb_context.ImportRecordedAccessLog(recording);
 
-        skip |= ReplayCommands(proxy_cb_context.GetSyncEnvironment(), proxy_cb_context.GetCbAccessContext(),
-                               recorded_cb_context.GetRecording(), base_tag, cb_loc, &new_hazards, &cb_context);
+        skip |= ReplayCommands(proxy_cb_context.GetSyncEnvironment(), proxy_cb_context.GetCbAccessContext(), *recording, base_tag,
+                               cb_loc, &new_hazards, &cb_context);
     }
     // A skipped command is not recorded, its tag goes to the next command
     if (!skip) {
