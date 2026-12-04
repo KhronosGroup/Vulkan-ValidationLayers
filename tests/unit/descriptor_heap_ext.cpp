@@ -3151,6 +3151,75 @@ TEST_F(NegativeDescriptorHeapEXT, WriteResourceDescriptorsMemoryTests) {
     }
 }
 
+TEST_F(NegativeDescriptorHeapEXT, AccelerationStructureDeviceAddress) {
+    AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_DEVICE_ADDRESS_COMMANDS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::deviceAddressCommands);
+    RETURN_IF_SKIP(InitBasicDescriptorHeap());
+
+    vkt::Buffer buffer(*m_device, 4096, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR, vkt::device_address);
+    VkAccelerationStructureCreateInfo2KHR as_ci = vku::InitStructHelper();
+    as_ci.addressRange = {buffer.Address() + 256, 1024};
+    as_ci.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+    VkAccelerationStructureKHR as;
+    ASSERT_EQ(VK_SUCCESS, vk::CreateAccelerationStructure2KHR(device(), &as_ci, nullptr, &as));
+
+    VkDeviceAddressRangeEXT address_range = {as_ci.addressRange.address, as_ci.addressRange.size + 1};
+    VkResourceDescriptorInfoEXT desc_info = vku::InitStructHelper();
+    desc_info.type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+    desc_info.data.pAddressRange = &address_range;
+    std::vector<uint8_t> data(static_cast<size_t>(heap_props.bufferDescriptorSize));
+    VkHostAddressRangeEXT descriptors = {data.data(), data.size()};
+
+    m_errorMonitor->SetDesiredError("VUID-VkResourceDescriptorInfoEXT-type-11484");
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    m_errorMonitor->VerifyFound();
+
+    address_range = {as_ci.addressRange.address + 256, 256};
+    m_errorMonitor->SetDesiredError("VUID-VkResourceDescriptorInfoEXT-type-11483");
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    m_errorMonitor->VerifyFound();
+
+    vk::DestroyAccelerationStructureKHR(device(), as, nullptr);
+    address_range = {as_ci.addressRange.address, as_ci.addressRange.size};
+    m_errorMonitor->SetDesiredError("VUID-VkResourceDescriptorInfoEXT-type-11483");
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeDescriptorHeapEXT, AccelerationStructureStorageRange) {
+    AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    RETURN_IF_SKIP(InitBasicDescriptorHeap());
+
+    vkt::Buffer buffer(*m_device, 4096, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR, vkt::device_address);
+    VkAccelerationStructureCreateInfoKHR as_ci = vku::InitStructHelper();
+    as_ci.buffer = buffer;
+    as_ci.offset = 256;
+    as_ci.size = 1024;
+    as_ci.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+    VkAccelerationStructureKHR as;
+    ASSERT_EQ(VK_SUCCESS, vk::CreateAccelerationStructureKHR(device(), &as_ci, nullptr, &as));
+    VkAccelerationStructureDeviceAddressInfoKHR address_info = vku::InitStructHelper();
+    address_info.accelerationStructure = as;
+    VkDeviceAddressRangeEXT address_range = {vk::GetAccelerationStructureDeviceAddressKHR(device(), &address_info), as_ci.size};
+    VkResourceDescriptorInfoEXT desc_info = vku::InitStructHelper();
+    desc_info.type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+    desc_info.data.pAddressRange = &address_range;
+    std::vector<uint8_t> data(static_cast<size_t>(heap_props.bufferDescriptorSize));
+    VkHostAddressRangeEXT descriptors = {data.data(), data.size()};
+
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    address_range.size = as_ci.size + 1;
+    m_errorMonitor->SetDesiredError("VUID-VkResourceDescriptorInfoEXT-type-11484");
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    m_errorMonitor->VerifyFound();
+    address_range.size = 0;
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    vk::DestroyAccelerationStructureKHR(device(), as, nullptr);
+}
+
 TEST_F(NegativeDescriptorHeapEXT, WriteResourceDescriptorsMemoryTestsAS) {
     AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
     AddRequiredFeature(vkt::Feature::accelerationStructure);

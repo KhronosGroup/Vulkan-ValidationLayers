@@ -3692,8 +3692,7 @@ bool CoreChecks::PreCallValidateGetDescriptorEXT(VkDevice device, const VkDescri
                     std::stringstream ss;
                     ss << "is VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, but accelerationStructure (0x" << std::hex
                        << as_address
-                       << ") is not an address obtained from a currently existing VkAccelerationStructureKHR after a call to "
-                          "vkGetAccelerationStructureDeviceAddressKHR.";
+                       << ") is not the acceleration structure device address of a currently existing VkAccelerationStructureKHR.";
 
                     // The address of an AS and that of its underlying VkBuffer can be conflated.
                     // By searching for ACCELERATION_STRUCTURE_STORAGE_BIT usage, we can likely help identify this
@@ -5666,12 +5665,12 @@ bool CoreChecks::PreCallValidateWriteResourceDescriptorsEXT(VkDevice device, uin
                     ValidateDeviceAddressRange(address_range.address, address_range.size, false, data_loc.dot(Field::pAddressRange),
                                                LogObjectList(device), buffer_usage, usage_vuid);
             } else if (resource.type == VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR) {
-                // TODO - not sure what this covers that VUID-VkResourceDescriptorInfoEXT-type-11484 doesn't
-                if (auto as_array = GetAccelerationStructuresByAddress(address_range.address); as_array.empty()) {
+                const auto as_array = GetAccelerationStructuresByAddress(address_range.address);
+                if (as_array.empty()) {
                     std::stringstream ss;
                     ss << "is 0x" << std::hex << address_range.address
-                       << " which is not an address obtained from a currently existing VkAccelerationStructureKHR after a call to "
-                          "vkGetAccelerationStructureDeviceAddressKHR.";
+                       << " which is not the acceleration structure device address of a currently existing "
+                          "VkAccelerationStructureKHR.";
 
                     // The address of an AS and that of its underlying VkBuffer can be conflated.
                     // By searching for ACCELERATION_STRUCTURE_STORAGE_BIT usage, we can likely help identify this
@@ -5684,6 +5683,21 @@ bool CoreChecks::PreCallValidateWriteResourceDescriptorsEXT(VkDevice device, uin
                     }
                     skip |= LogError("VUID-VkResourceDescriptorInfoEXT-type-11483", device,
                                      data_loc.dot(Field::pAddressRange).dot(Field::address), "%s", ss.str().c_str());
+                } else if (address_range.size != 0 && std::none_of(as_array.begin(), as_array.end(),
+                                                                   [&address_range](const vvl::AccelerationStructureKHR* as_state) {
+                                                                       return address_range.size <= as_state->GetSize();
+                                                                   })) {
+                    LogObjectList objlist(device);
+                    std::stringstream ss;
+                    ss << "size is " << address_range.size << " at acceleration structure device address 0x" << std::hex
+                       << address_range.address << std::dec
+                       << ", exceeding the storage size of every acceleration structure at this address:";
+                    for (const auto* as_state : as_array) {
+                        objlist.add(as_state->Handle());
+                        ss << "\n  " << as_state->Describe(*this);
+                    }
+                    skip |= LogError("VUID-VkResourceDescriptorInfoEXT-type-11484", objlist,
+                                     data_loc.dot(Field::pAddressRange).dot(Field::size), "%s", ss.str().c_str());
                 }
             } else if (resource.type == VK_DESCRIPTOR_TYPE_PARTITIONED_ACCELERATION_STRUCTURE_NV) {
                 // PTLAS uses buffer addresses directly, not VkAccelerationStructureKHR objects

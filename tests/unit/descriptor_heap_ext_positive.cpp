@@ -36,6 +36,42 @@ void DescriptorHeapTestEXT::InitBasicDescriptorHeap() {
     GetPhysicalDeviceProperties2(heap_props);
 }
 
+TEST_F(PositiveDescriptorHeapEXT, AccelerationStructureDeviceAddress) {
+    AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_DEVICE_ADDRESS_COMMANDS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::deviceAddressCommands);
+    RETURN_IF_SKIP(InitBasicDescriptorHeap());
+
+    vkt::Buffer buffer(*m_device, 4096, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR, vkt::device_address);
+    VkAccelerationStructureCreateInfo2KHR as_ci = vku::InitStructHelper();
+    as_ci.addressRange = {buffer.Address() + 256, 1024};
+    as_ci.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+    VkAccelerationStructureKHR small_as;
+    ASSERT_EQ(VK_SUCCESS, vk::CreateAccelerationStructure2KHR(device(), &as_ci, nullptr, &small_as));
+    as_ci.addressRange.size = 2048;
+    VkAccelerationStructureKHR large_as;
+    ASSERT_EQ(VK_SUCCESS, vk::CreateAccelerationStructure2KHR(device(), &as_ci, nullptr, &large_as));
+
+    VkDeviceAddressRangeEXT address_range = {as_ci.addressRange.address, as_ci.addressRange.size};
+    VkResourceDescriptorInfoEXT desc_info = vku::InitStructHelper();
+    desc_info.type = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+    desc_info.data.pAddressRange = &address_range;
+    std::vector<uint8_t> data(static_cast<size_t>(heap_props.bufferDescriptorSize));
+    VkHostAddressRangeEXT descriptors = {data.data(), data.size()};
+
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    address_range.size = 512;
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    address_range.size = 0;
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+
+    vk::DestroyAccelerationStructureKHR(device(), small_as, nullptr);
+    address_range.size = as_ci.addressRange.size;
+    vk::WriteResourceDescriptorsEXT(device(), 1, &desc_info, &descriptors);
+    vk::DestroyAccelerationStructureKHR(device(), large_as, nullptr);
+}
+
 TEST_F(PositiveDescriptorHeapEXT, Basic) {
     RETURN_IF_SKIP(InitBasicDescriptorHeap());
     vkt::DescriptorHeapEXT desc_heap(*this);
