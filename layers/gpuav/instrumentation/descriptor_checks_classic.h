@@ -18,6 +18,7 @@
 
 #include "containers/custom_containers.h"
 #include "gpuav/resources/gpuav_vulkan_objects.h"
+#include "gpuav/shaders/instrumentation/bound_descriptor_sets.h"
 #include "generated/vk_object_types.h"
 
 namespace gpuav {
@@ -33,7 +34,7 @@ class DescriptorIdPool {
     DescriptorId NextId();
     void DeleteId(DescriptorId id);
 
-    VkDeviceAddress GetDeviceAddress() const { return buffer_.Address(); }
+    vko::GpuPointer<shader::InitializedStatus> GetDeviceAddress() const { return {buffer_.Address()}; }
 
   private:
     mutable std::mutex lock_;

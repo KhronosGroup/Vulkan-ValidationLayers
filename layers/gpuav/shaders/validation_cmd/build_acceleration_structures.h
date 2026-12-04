@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "../setup/acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/gpuav_shader_struct_definition.h"
+#include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
 
 #define BUILD_AS_CPU_SUBMIT_STATE_VALID_BUFFER 1u
 #define GET_BUILD_AS_CPU_SUBMIT_STATE_BUFFER_STATUS(metadata) ((metadata & (0x1 << 0u)) >> 0u)
@@ -55,20 +56,23 @@ struct Range {
     uint64_t end;
 };
 
-struct AccelerationStructureAddressArray {
-    uint32_t count;
-    uint32_t pad_;
-#ifndef __cplusplus
-    uint64_t array[];
-#endif
+struct AccelerationStructureCpuState {
+    uint32_t encoded;
 };
 
+SHADER_STRUCT_POINTER_WITH_RUNTIME_ARRAY_BEG(AccelerationStructureAddressArray)
+uint32_t count;
+uint32_t pad_;
+SHADER_STRUCT_RUNTIME_ARRAY(uint64_t, array)
+SHADER_STRUCT_POINTER_WITH_RUNTIME_ARRAY_END()
+
 // "Struct of arrays" memory pattern to improve locality
-struct AccelerationStructureArraysPtr {
-    AccelerationStructureAddressArray* addresses_ptr;
-    uint32_t* cpu_submit_time_state_ptr;
-    AsGpuStatePtr* gpu_state_ptr;
-    Range* buffer_ranges_ptr;
+struct TrackedAccelerationStructures {
+    GPU_POINTER(AccelerationStructureAddressArray, addresses_ptr);
+    GPU_POINTER(Range, buffer_ranges_ptr);
+    GPU_POINTER(AccelerationStructureCpuState, cpu_state_ptr);
+    // Array of pointers, one per tracked AS
+    GPU_POINTER(GPU_POINTER_TYPE(AccelerationStructureGpuState), gpu_state_ptr);
 };
 
 static const uint32_t kBuildASValidationMode_invalid_AS = 0;
@@ -77,20 +81,20 @@ static const uint32_t kBuildASValidationMode_memory_overlaps = 1;
 static const uint32_t tlas_validation_shader_wg_x = 8;
 static const uint32_t tlas_validation_shader_wg_y = 8;
 struct TLASValidationShaderPushData {
-    AccelerationStructureArraysPtr* ptr_to_ptr_to_accel_structs_arrays;
+    GPU_POINTER(TrackedAccelerationStructures, tracked_accel_structs_ptr);
     uint64_t valid_dummy_blas_addr;
 
     // BLAS arrays to validate
     // Either an array of VkAccelerationStructureInstance,
     // or pointers to such structs.
-    VkAccelerationStructureInstance* blas_array_start_addr;
-    VkAccelerationStructureInstance** blas_ptr_array_start_addr;
+    GPU_POINTER(VkAccelerationStructureInstance, blas_array_start_addr);
+    GPU_POINTER(GPU_POINTER_TYPE(VkAccelerationStructureInstance), blas_ptr_array_start_addr);
     uint32_t blas_array_size;
     uint32_t is_array_of_pointers;
     uint32_t tlas_build_i;  // Used to find back invalid build cmd pInfos if an error is found
     uint32_t validation_mode;
 
-    Range* blas_built_in_cmd_array_ptr;
+    GPU_POINTER(Range, blas_built_in_cmd_array_ptr);
     uint32_t blas_built_in_cmd_array_size;
 };
 
@@ -103,10 +107,10 @@ static const uint32_t kBLASValidationMode_transform_matrix = 3;
 struct AccelerationStructureGeometryGPU {
     uint64_t stride;
     uint64_t index_buffer;
-    uint64_t index_buffer_copies;
+    GPU_POINTER(uint8_t, index_buffer_copies);
     // WARNING: Read start at offset primitive_offset
     uint64_t geometry_buffer;
-    float* geometry_x_components_copies;
+    GPU_POINTER(float, geometry_x_components_copies);
     // WARNING: Read start at offset transform_offset
     uint64_t transform;
     uint32_t is_update_build;
@@ -125,19 +129,17 @@ struct AccelerationStructureGeometryGPU {
     uint32_t error_info_i;  // put that somewhere else?
 };
 
-struct AccelerationStructureGeometriesGPU {
-    uint32_t count;
-    uint32_t pad_;
-#ifndef __cplusplus
-    AccelerationStructureGeometryGPU array[];
-#endif
-};
+SHADER_STRUCT_POINTER_WITH_RUNTIME_ARRAY_BEG(AccelerationStructureGeometriesGPU)
+uint32_t count;
+uint32_t pad_;
+SHADER_STRUCT_RUNTIME_ARRAY(AccelerationStructureGeometryGPU, array)
+SHADER_STRUCT_POINTER_WITH_RUNTIME_ARRAY_END()
 
 static const uint32_t blas_validation_shader_wg_x = 64;
 struct BLASValidationShaderPushData {
-    // #ARNO_TODO So I think now I can just turn this into a pointer to dst_as_gpu_state
-    AccelerationStructureGeometriesGPU** last_build_as_geometries_gpu;
-    AccelerationStructureGeometryGPU* as_geometry_gpu;
+    // Pointer to pointer: dst AS last build geometries address is written on the GPU timeline
+    GPU_POINTER(GPU_POINTER_TYPE(AccelerationStructureGeometriesGPU), last_build_as_geometries_gpu_ptr);
+    GPU_POINTER(AccelerationStructureGeometryGPU, as_geometry_gpu);
     uint32_t validation_mode;
 };
 

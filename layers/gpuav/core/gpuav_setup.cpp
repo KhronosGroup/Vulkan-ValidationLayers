@@ -233,7 +233,7 @@ void Validator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const L
         // Vertex attribute fetch limits
         {shader::kBindingInstVertexAttributeFetchLimits, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
     };
-    assert(instrumentation_bindings_.size() == shader::kTotalBindings);
+    assert(instrumentation_bindings_.size() == shader::kTotalInstrumentationBindings);
 
     // TODO - Now that GPU-AV and DebugPrintf are merged, we should just have a single FinishDeviceSetup if possible (or at least
     // better divide what belongs where as it is easy to mess)
@@ -270,7 +270,8 @@ void Validator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const L
     // Create error logging buffer allocation pool
     {
         VkBufferCreateInfo error_buffer_ci = vku::InitStructHelper();
-        error_buffer_ci.size = shader::kErrorBufferByteSize;
+        error_buffer_ci.size =
+            shader::ErrorBuffer::GetStructSize() + shader::kErrorRecordCounts * shader::ErrorBuffer::RuntimeArrayTypeByteSize();
         error_buffer_ci.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         VmaAllocationCreateInfo error_buffer_alloc_ci = {};
         error_buffer_alloc_ci.requiredFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -300,7 +301,7 @@ void Validator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const L
         }
 
         uint32_t stride = indices_buffer_alignment_ / sizeof(uint32_t);
-        uint32_t* indices_ptr = (uint32_t*)global_indices_buffer_.GetMappedPtr();
+        uint32_t* indices_ptr = global_indices_buffer_.Ptr<uint32_t>();
         for (uint32_t i = 0; i < gpuav_settings.indices_buffer_count; ++i) {
             const uint32_t offset = i * stride;
             indices_ptr[offset] = i;

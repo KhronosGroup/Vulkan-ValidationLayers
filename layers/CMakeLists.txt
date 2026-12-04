@@ -338,13 +338,28 @@ target_sources(vvl_core PRIVATE
     gpuav/resources/gpuav_state_trackers.cpp
     gpuav/resources/gpuav_state_trackers.h
     gpuav/resources/gpuav_shader_resources.h
+    gpuav/resources/gpuav_vulkan_buffer.h
+    gpuav/resources/gpuav_vulkan_buffer.cpp
     gpuav/resources/gpuav_vulkan_objects.h
     gpuav/resources/gpuav_vulkan_objects.cpp
+    gpuav/shaders/gpuav_error_buffer.h
     gpuav/shaders/gpuav_error_codes.h
     gpuav/shaders/gpuav_error_header.h
+    gpuav/shaders/gpuav_shader_struct_definition.h
     gpuav/shaders/gpuav_shaders_constants.h
+    gpuav/shaders/instrumentation/bound_descriptor_sets.h
+    gpuav/shaders/instrumentation/buffer_device_address.h
+    gpuav/shaders/instrumentation/descriptor_buffer.h
+    gpuav/shaders/instrumentation/descriptor_encoding.h
+    gpuav/shaders/instrumentation/descriptor_hash_table.h
+    gpuav/shaders/instrumentation/descriptor_heap.h
+    gpuav/shaders/instrumentation/post_process_descriptor_index.h
+    gpuav/shaders/instrumentation/vertex_attribute_fetch_oob.h
     gpuav/shaders/setup/descriptor_encoding_update.h
+    gpuav/shaders/validation_cmd/copy_buffer_to_image.h
+    gpuav/shaders/validation_cmd/copy_memory_indirect.h
     gpuav/shaders/validation_cmd/push_data.h
+    gpuav/shaders/validation_cmd/setup.h
     gpu_dump/gpu_dump.h
     gpu_dump/gpu_dump.cpp
     gpu_dump/gpu_dump_copy_memory_indirect.cpp

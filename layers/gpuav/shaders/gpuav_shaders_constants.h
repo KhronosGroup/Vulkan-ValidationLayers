@@ -33,32 +33,6 @@ const uint kDebugInputBindlessMaxDescriptors = 1024u * 1024u * 4u;
 
 #endif
 
-// Offsets into the error buffer
-// -----------------------------
-
-// Flags controlling the behavior of instrumentation code
-const uint error_buffer_flags_member_offset = 0;
-
-// Values stored at output_flags_offset
-const uint inst_buffer_oob_enabled = 0x1;
-
-// Error buffer size
-const uint error_buffer_u32_size_member_offset = 1;
-
-// Used error buffer size.
-// Shaders will atomically read and update this value so as not to
-// overwrite each others records. This value must be initialized to zero
-const uint error_buffer_used_size_member_offset = 2;
-
-// Unique id of the command buffer owning this error buffer, written by the CPU.
-// Lets an error record be mapped back to its command buffer without knowing which buffer it was read from.
-// Main use currently for Shader Abort
-const uint error_buffer_cmd_buffer_id_member_offset = 3;
-
-// Start of the stream of records written by the instrumented shaders.
-// Each record represents a validation error. The format of the records is documented below.
-const uint error_buffer_data_member_offset = 4;
-
 // Maximum errors a cmd is allowed to log
 const uint kMaxErrorsPerCmd = 6;
 
@@ -93,7 +67,7 @@ const int kBindingInstActionIndex = 7;
 const int kBindingInstCmdResourceIndex = 8;
 const int kBindingInstCmdErrorsCount = 9;
 const int kBindingInstVertexAttributeFetchLimits = 10;
-const int kTotalBindings = 11;
+const int kTotalInstrumentationBindings = 11;
 
 // Validation pipelines
 // ---

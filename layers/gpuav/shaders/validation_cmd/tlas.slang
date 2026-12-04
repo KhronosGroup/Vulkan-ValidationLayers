@@ -14,8 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "common.h"
-#include "build_acceleration_structures.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/build_acceleration_structures.h"
 
 using namespace gpuav::shader;
 
@@ -64,18 +64,18 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         error_subcode = kErrorSubCode_PreBuildAccelerationStructures_BlasAddrAlignment;
     } else if (pc.validation_mode == kBuildASValidationMode_invalid_AS) {
         error_subcode = kErrorSubCode_PreBuildAccelerationStructures_InvalidAS;
-        const uint as_count = pc.ptr_to_ptr_to_accel_structs_arrays->addresses_ptr->count;
+        const uint as_count = pc.tracked_accel_structs_ptr->addresses_ptr->count;
         for (uint as_i = 0; as_i < as_count; ++as_i) {
-            uint64_t valid_as_addr = pc.ptr_to_ptr_to_accel_structs_arrays->addresses_ptr->array[as_i];
+            uint64_t valid_as_addr = pc.tracked_accel_structs_ptr->addresses_ptr->array[as_i];
 
             if (valid_as_addr == blas_addr) {
-                const uint as_metadata = pc.ptr_to_ptr_to_accel_structs_arrays->cpu_submit_time_state_ptr[as_i];
+                const AccelerationStructureCpuState as_cpu_state = pc.tracked_accel_structs_ptr->cpu_state_ptr[as_i];
 
-                const uint as_type = GET_BUILD_AS_CPU_SUBMIT_STATE_AS_TYPE(as_metadata);
-                const uint as_buffer_status = GET_BUILD_AS_CPU_SUBMIT_STATE_BUFFER_STATUS(as_metadata);
-                const uint as_metadata_buffer_memory_status = GET_BUILD_AS_CPU_SUBMIT_STATE_BUFFER_MEMORY_STATUS(as_metadata);
+                const uint as_type = GET_BUILD_AS_CPU_SUBMIT_STATE_AS_TYPE(as_cpu_state.encoded);
+                const uint as_buffer_status = GET_BUILD_AS_CPU_SUBMIT_STATE_BUFFER_STATUS(as_cpu_state.encoded);
+                const uint as_metadata_buffer_memory_status = GET_BUILD_AS_CPU_SUBMIT_STATE_BUFFER_MEMORY_STATUS(as_cpu_state.encoded);
 
-                const uint32_t as_gpu_state = *pc.ptr_to_ptr_to_accel_structs_arrays->gpu_state_ptr[as_i];
+                const uint32_t as_gpu_state = pc.tracked_accel_structs_ptr->gpu_state_ptr[as_i]->encoded;
                 const bool is_as_built = bool((as_gpu_state >> kAsGpuStateBuiltShift) & kAsGpuStateBuiltMask);
 
                 // Valid AS found, quick exit
@@ -129,12 +129,12 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         }
         // Try to find buffer range associated to BLAS to validate
         Range blas_buffer_range = {0, 0};
-        const uint as_count = pc.ptr_to_ptr_to_accel_structs_arrays->addresses_ptr->count;
+        const uint as_count = pc.tracked_accel_structs_ptr->addresses_ptr->count;
         for (uint as_i = 0; as_i < as_count; ++as_i) {
-            uint64_t valid_as_addr = pc.ptr_to_ptr_to_accel_structs_arrays->addresses_ptr->array[as_i];
+            uint64_t valid_as_addr = pc.tracked_accel_structs_ptr->addresses_ptr->array[as_i];
 
             if (valid_as_addr == blas_addr) {
-                blas_buffer_range = pc.ptr_to_ptr_to_accel_structs_arrays->buffer_ranges_ptr[as_i];
+                blas_buffer_range = pc.tracked_accel_structs_ptr->buffer_ranges_ptr[as_i];
                 break;
             }
         }

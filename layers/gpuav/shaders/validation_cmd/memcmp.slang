@@ -14,8 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "common.h"
-#include "mem.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/mem.h"
 
 using namespace gpuav::shader;
 
@@ -45,11 +45,11 @@ uint IndexTypeByteSize(uint index_type) {
 void main(uint3 thread_id: SV_DispatchThreadID) {
     const uint gid = thread_id.x;
 
-    if (pc.last_build_as_geometries_gpu == nullptr) {
+    if (pc.last_build_as_geometries_gpu_ptr == nullptr) {
         return;
     }
 
-    AccelerationStructureGeometriesGPU* last_build = *(pc.last_build_as_geometries_gpu);
+    AccelerationStructureGeometriesGPU* last_build = *(pc.last_build_as_geometries_gpu_ptr);
     // Can happen is no VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR was issued (deserialized AS)
     if (last_build == nullptr) {
         return;
@@ -59,10 +59,10 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         return;
     }
 
-    uint64_t build_times_indices = last_build->array[pc.geometry_i].index_buffer_copies;
+    uint8_t* build_times_indices = last_build->array[pc.geometry_i].index_buffer_copies;
 
     // No index snapshot was taken at build time
-    if (build_times_indices == 0) {
+    if (build_times_indices == nullptr) {
         return;
     }
 
@@ -112,7 +112,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
         uint* update_time_indices_uint_array = (uint*)(pc.update_time_indices + u32_start_byte_offset);
-        uint* build_time_indices_uint_array = (uint*)(build_times_indices + u32_start_byte_offset);
+        uint* build_time_indices_uint_array = (uint*)(build_times_indices + uint64_t(u32_start_byte_offset));
         const uint update_time_indices_u32 = update_time_indices_uint_array[u32_i];
         const uint build_time_indices_u32 = build_time_indices_uint_array[u32_i];
 
@@ -135,7 +135,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
         uint16_t* update_time_indices_u16_array = (uint16_t*)(pc.update_time_indices + u16_start_byte_offset);
-        uint16_t* build_time_indices_u16_array = (uint16_t*)(build_times_indices + u16_start_byte_offset);
+        uint16_t* build_time_indices_u16_array = (uint16_t*)(build_times_indices + uint64_t(u16_start_byte_offset));
         const uint16_t update_time_indices_u16 = update_time_indices_u16_array[u16_i];
         const uint16_t build_time_indices_u16 = build_time_indices_u16_array[u16_i];
         if (update_time_indices_u16 != build_time_indices_u16) {

@@ -631,6 +631,19 @@ void Module::LinkFunctions(const LinkInfo& info) {
     // Track all decorations and add after when have full id_swap_map
     InstructionList decorations;
 
+    // Types with an explicit layout are never merged, the existing type can have another layout (std140) or none (Private).
+    // Decorations come before types, so they are all in `decorations` already
+    auto has_explicit_layout = [&decorations](uint32_t old_id) {
+        for (const auto& decoration : decorations) {
+            if (decoration->Word(1) == old_id &&
+                ((decoration->Opcode() == spv::OpMemberDecorate && decoration->Word(3) == spv::DecorationOffset) ||
+                 (decoration->Opcode() == spv::OpDecorate && decoration->Word(2) == spv::DecorationArrayStride))) {
+                return true;
+            }
+        }
+        return false;
+    };
+
     // find all constant and types, add any the module doesn't have
     uint32_t offset = 5;  // skip header
     while (offset < info.module.word_count) {
@@ -676,12 +689,26 @@ void Module::LinkFunctions(const LinkInfo& info) {
                     break;
                 }
                 case SpvType::kArray: {
+                    if (has_explicit_layout(old_result_id)) {
+                        type_id = TakeNextId();
+                        new_inst->ReplaceResultId(type_id);
+                        new_inst->ReplaceLinkedId(id_swap_map);
+                        type_manager_.AddType(std::move(new_inst), spv_type);
+                        break;
+                    }
                     const Type* element_type = type_manager_.FindTypeById(id_swap_map[new_inst->Word(2)]);
                     const Constant* element_length = type_manager_.FindConstantById(id_swap_map[new_inst->Word(3)]);
                     type_id = type_manager_.GetTypeArray(*element_type, *element_length, false).Id();
                     break;
                 }
                 case SpvType::kRuntimeArray: {
+                    if (has_explicit_layout(old_result_id)) {
+                        type_id = TakeNextId();
+                        new_inst->ReplaceResultId(type_id);
+                        new_inst->ReplaceLinkedId(id_swap_map);
+                        type_manager_.AddType(std::move(new_inst), spv_type);
+                        break;
+                    }
                     const Type* element_type = type_manager_.FindTypeById(id_swap_map[new_inst->Word(2)]);
                     type_id = type_manager_.GetTypeRuntimeArray(*element_type, false).Id();
                     break;
@@ -731,7 +758,12 @@ void Module::LinkFunctions(const LinkInfo& info) {
                     // Only try to look for definition duplication if asked explicitly.
                     // Chances of adding a struct already defined in original SPIR-V are low, and struct definitions exploration can
                     // be expensive
-                    type_id = type_manager_.FindLinkingStructType(*new_inst, id_swap_map);
+
+                    // GpuAvRecordHeader has the same members as the Private error payload struct
+                    if (!has_explicit_layout(old_result_id)) {
+                        type_id = type_manager_.FindLinkingStructType(*new_inst, id_swap_map);
+                    }
+
                     if (type_id == 0) {
                         type_id = TakeNextId();
                         new_inst->ReplaceResultId(type_id);
@@ -774,7 +806,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
                 if (value == shader::kLinkShaderId) {
                     new_op_constant[3] = interface_.unique_shader_id;
                 } else if (value == shader::kInstErrorBufferLengthId) {
-                    new_op_constant[3] = settings_.error_buffer_data_length;
+                    new_op_constant[3] = settings_.error_records_count;
                 } else if (value == shader::kDescriptorHashingCapacity) {
                     new_op_constant[3] = settings_.descriptor_hashing_total_descriptors;
                 }
@@ -999,7 +1031,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
         }
     }
 
-    // if 2 OpTypeRuntimeArray are combined, we can't have ArrayStride twice
+    // if 2 pointer types are combined, we can't have ArrayStride twice
     vvl::unordered_set<uint32_t> array_strides;
     for (const auto& annotation : annotations_) {
         if (annotation->Opcode() == spv::OpDecorate && annotation->Word(2) == spv::DecorationArrayStride) {

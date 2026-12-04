@@ -24,7 +24,7 @@
 #include "state_tracker/shader_instruction.h"
 #include "module.h"
 #include "gpuav/shaders/gpuav_error_codes.h"
-#include "gpuav/shaders/gpuav_error_header.h"
+#include "gpuav/shaders/gpuav_error_buffer.h"
 #include "type_manager.h"
 
 namespace gpuav {
@@ -940,7 +940,7 @@ void Pass::CreateAbortBlock(BasicBlock& abort_block, uint32_t stage_info_id) {
             new_inst->Fill({module_.abort_message_layout_type_id_});
             new_inst->Fill(members);
             type_manager_.AddType(std::move(new_inst), SpvType::kStruct);
-            for (uint32_t i = 0; i < uint32_t(shader::kAbortMessageDwordSize); i++) {
+            for (uint32_t i = 0; i < shader::kAbortMessageDwordSize; i++) {
                 module_.AddMemberDecoration(module_.abort_message_layout_type_id_, i, spv::DecorationOffset, {i * 4});
             }
         }

@@ -18,20 +18,12 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/post_process_descriptor_index.h"
 
-layout(buffer_reference, buffer_reference_align = 4, scalar) buffer DescriptorIndexPostProcess {
-    // size of descriptor count (including all array elements)
-    // Used to mark which indexes were accessed
-    uvec3 slot[]; // PostProcessDescriptorIndexSlot
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstPostProcess, scalar) buffer PostProcessBuffer {
+    PostProcessSSBO gpuav;
 };
-
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstPostProcess, scalar) buffer PostProcessSSBO {
-    // There is a chance 2 sets are aliased to the same pointer
-    // ex - descriptor_index_post_process_buffers[0] == descriptor_index_post_process_buffers[1]
-    // But that is ok as we use the variable_id to extract thet set on the CPU
-    DescriptorIndexPostProcess descriptor_index_post_process_buffers[kDebugInputBindlessMaxDescSets];
-} gpuav;
 
 void inst_post_process_descriptor_index(const uint desc_set, const uint binding, const uint desc_index, const uint binding_layout_offset, const uint variable_id, const uint inst_offset) {
     DescriptorIndexPostProcess descriptor_index_post_process = gpuav.descriptor_index_post_process_buffers[desc_set];
@@ -40,5 +32,5 @@ void inst_post_process_descriptor_index(const uint desc_set, const uint binding,
 
     // The index has been accessed, write out for post processing
     const uint binding_layout_index = binding_layout_offset + desc_index;
-    descriptor_index_post_process.slot[binding_layout_index] = uvec3(kPostProcessMetaMaskAccessed | cmd_id | SpecConstantLinkShaderId, variable_id, inst_offset);
+    descriptor_index_post_process.slots[binding_layout_index].data = uvec3(kPostProcessMetaMaskAccessed | cmd_id | SpecConstantLinkShaderId, variable_id, inst_offset);
 }

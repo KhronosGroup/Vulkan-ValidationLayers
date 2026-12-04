@@ -75,24 +75,19 @@ void CommandBufferSubState::AllocateResources(const Location& loc) {
 
     // Error output buffer
     {
-        error_output_buffer_range_ = gpu_resources_manager.GetHostCoherentBufferRange(shader::kErrorBufferByteSize);
+        error_output_buffer_range_ = gpu_resources_manager.GetHostCoherentBufferRange<vko::ShaderRuntimeArray<shader::ErrorBuffer>>(
+            shader::kErrorRecordCounts);
         if (error_output_buffer_range_.buffer == VK_NULL_HANDLE) {
             return;
         }
 
-        memset(error_output_buffer_range_.offset_mapped_ptr, 0, (size_t)error_output_buffer_range_.size);
+        error_output_buffer_range_.Clear();
 
-        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_u32_size_member_offset] =
-            uint32_t(error_output_buffer_range_.size / sizeof(uint32_t));
+        shader::ErrorBuffer* error_buffer = error_output_buffer_range_.mapped_ptr;
+        error_buffer->error_records_count = shader::kErrorRecordCounts;
 
         cmd_buffer_id_ = gpuav_.next_cmd_buffer_id_++;
-        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_cmd_buffer_id_member_offset] =
-            cmd_buffer_id_;
-
-        if (gpuav_.gpuav_settings.shader_instrumentation.descriptor_checks) {
-            ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_flags_member_offset] =
-                shader::inst_buffer_oob_enabled;
-        }
+        error_buffer->cmd_buffer_id = cmd_buffer_id_;
     }
 
     // Commands errors counts buffer
@@ -420,27 +415,21 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
         GpuError gpu_error{};
         const bool is_device_lost = gpuav_.device_state->dispatch_device_->is_device_lost;
 
-        auto error_output_buffer_ptr = (uint32_t*)error_output_buffer_range_.offset_mapped_ptr;
+        shader::ErrorBuffer* error_output_buffer_ptr = error_output_buffer_range_.mapped_ptr;
 
-        // The second word in the debug output buffer is the number of words that would have
-        // been written by the shader instrumentation, if there was enough room in the buffer we provided.
-        // The number of words actually written by the shaders is determined by the size of the buffer
-        // we provide via the descriptor. So, we process only the number of words that can fit in the
-        // buffer.
-        uint32_t total_words = error_output_buffer_ptr[shader::error_buffer_used_size_member_offset];
-        const uint32_t* error_records_start = &error_output_buffer_ptr[shader::error_buffer_data_member_offset];
-        const uint32_t* error_records_end = error_output_buffer_ptr + shader::kErrorBufferDataLength;
+        uint32_t total_records = error_output_buffer_ptr->error_buffer_written_count;
+        const shader::ErrorRecord* error_records_start = error_output_buffer_ptr->error_records();
+        const shader::ErrorRecord* error_records_end =
+            error_records_start + std::min<uint32_t>(total_records, shader::kErrorRecordCounts);
 
         // With shader abort, the error records are read from the abort messages instead of the error buffer
-        std::vector<uint32_t> abort_error_records;
+        std::vector<shader::ErrorRecord> abort_error_records;
         if (is_device_lost && gpuav_.gpuav_settings.shader_abort) {
             abort_error_records = gpuav_.FindShaderAbortErrorRecords(cmd_buffer_id_, submission_loc);
         }
 
         if (!abort_error_records.empty()) {
-            total_words = uint32_t(abort_error_records.size());
-            // a record size of zero ends the loop below
-            abort_error_records.push_back(0);
+            total_records = uint32_t(abort_error_records.size());
 
             error_records_start = abort_error_records.data();
             error_records_end = error_records_start + abort_error_records.size();
@@ -456,14 +445,16 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
         }
 
         // A zero here means that the shader instrumentation didn't write anything.
-        if (total_words != 0) {
-            const uint32_t* error_record_ptr = error_records_start;
-            uint32_t record_size = error_record_ptr[shader::kHeader_ErrorRecordSizeOffset];
-            assert(record_size == shader::kErrorRecordDwordSize || is_device_lost);
-
-            while (record_size > 0 && (error_record_ptr + record_size) <= error_records_end) {
-                const uint32_t error_logger_i =
-                    error_record_ptr[shader::kHeader_ActionIdErrorLoggerIdOffset] & shader::kErrorLoggerId_Mask;
+        if (total_records != 0) {
+            for (const shader::ErrorRecord* error_record_ptr = error_records_start; error_record_ptr < error_records_end;
+                 ++error_record_ptr) {
+                // error records count incremented *before* a record is written,
+                // => on device lost, a record could be empty
+                if (error_record_ptr->header.shader_error_encoding == 0) {
+                    assert(is_device_lost);
+                    continue;
+                }
+                const uint32_t error_logger_i = error_record_ptr->action_id_error_logger_id & shader::kErrorLoggerId_Mask;
 
                 if (error_logger_i >= gpuav_.gpuav_settings.indices_buffer_count) {
                     assert(is_device_lost);
@@ -492,21 +483,14 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
                     Location loc_with_debug_region(error_logger.loc.Get(), debug_region_name, submission_loc.frame_id);
                     error_logger.func({error_record_ptr, loc_with_debug_region, objlist, gpu_error});
                 }
-
-                // Next record
-                error_record_ptr += record_size;
-                record_size = error_record_ptr[shader::kHeader_ErrorRecordSizeOffset];
             }
 
-            VVL_TracyPlot("GPU-AV errors count", int64_t(total_words / shader::kErrorRecordDwordSize));
-
-            // Clear the written size and any error messages. Note that this preserves the first word, which contains flags.
-            assert(shader::kErrorBufferByteSize > shader::error_buffer_data_member_offset);
-            error_output_buffer_ptr[shader::error_buffer_used_size_member_offset] = 0;
-            memset(&error_output_buffer_ptr[shader::error_buffer_data_member_offset], 0,
-                   size_t(error_output_buffer_range_.size) - (shader::error_buffer_data_member_offset * sizeof(uint32_t)));
+            VVL_TracyPlot("GPU-AV errors count", int64_t(total_records));
         }
-        error_output_buffer_ptr[shader::error_buffer_used_size_member_offset] = 0;
+        const uint32_t written_records =
+            std::min<uint32_t>(error_output_buffer_ptr->error_buffer_written_count, shader::kErrorRecordCounts);
+        memset(error_output_buffer_ptr->error_records(), 0, written_records * sizeof(shader::ErrorRecord));
+        error_output_buffer_ptr->error_buffer_written_count = 0;
     }
 
     cmd_errors_counts_buffer_.Clear();
@@ -876,11 +860,12 @@ void SamplerSubState::NotifyInvalidate(const vvl::StateObject::NodeList& invalid
 AccelerationStructureKHRSubState::AccelerationStructureKHRSubState(Validator& validator, vvl::AccelerationStructureKHR& obj,
                                                                    DescriptorIdPool& id_pool)
     : vvl::AccelerationStructureKHRSubState(obj), id_tracker(std::in_place, id_pool), validator(validator) {
-    gpu_state = validator.gpu_resources_manager_.GetHostCoherentBufferRange(sizeof(uint32_t));
+    gpu_state = validator.gpu_resources_manager_.GetHostCoherentBufferRange<shader::AccelerationStructureGpuState>();
     gpu_state.Clear();
 
-    last_build_cmd_ptr = validator.gpu_resources_manager_.GetHostCoherentBufferRange(sizeof(VkDeviceAddress));
-    last_build_cmd_ptr.Clear();
+    last_build_as_geometries_gpu_ptr =
+        validator.gpu_resources_manager_.GetHostCoherentBufferRange<vko::GpuPointer<shader::AccelerationStructureGeometriesGPU>>();
+    last_build_as_geometries_gpu_ptr.Clear();
 }
 
 AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructureKHRSubState::AllocateBuildStateGpuBuffer(
@@ -894,10 +879,15 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
     }
 
     const VkDeviceSize build_cmd_copy_size =
-        2 * sizeof(uint32_t) + build_info.geometryCount * sizeof(shader::AccelerationStructureGeometryGPU);
-    if (build_state_gpu_buffers.build_cmd_copy.size < build_cmd_copy_size) {
-        retired_build_buffers.emplace_back(build_state_gpu_buffers.build_cmd_copy);
-        build_state_gpu_buffers.build_cmd_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange(build_cmd_copy_size);
+        shader::AccelerationStructureGeometriesGPU::GetStructSize() +
+        build_info.geometryCount * shader::AccelerationStructureGeometriesGPU::RuntimeArrayTypeByteSize();
+
+    if (build_state_gpu_buffers.build_cmd_copy.byte_size < build_cmd_copy_size) {
+        retired_as_geometries_copies.emplace_back(build_state_gpu_buffers.build_cmd_copy);
+        build_state_gpu_buffers.build_cmd_copy =
+            validator.gpu_resources_manager_
+                .GetDeviceLocalBufferRange<vko::ShaderRuntimeArray<shader::AccelerationStructureGeometriesGPU>>(
+                    build_info.geometryCount);
     }
 
     if ((build_info.flags & VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR)) {
@@ -910,20 +900,22 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
             const VkAccelerationStructureGeometryKHR& geom = rt::GetGeometry(build_info, geom_i);
 
             {
-                const VkDeviceSize geometry_x_component_copy_size = [&]() -> VkDeviceSize {
+                const VkDeviceSize geometry_x_component_copy_count = [&]() -> VkDeviceSize {
                     if (geom.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR &&
                         geom.geometry.triangles.vertexFormat == VK_FORMAT_R32G32B32_SFLOAT) {
-                        return (geom.geometry.triangles.maxVertex + 1) * sizeof(float);
+                        return geom.geometry.triangles.maxVertex + 1;
                     } else if (geom.geometryType == VK_GEOMETRY_TYPE_AABBS_KHR) {
-                        return build_range_infos[geom_i].primitiveCount * sizeof(float);
+                        return build_range_infos[geom_i].primitiveCount;
                     }
                     return 0;
                 }();
 
-                vko::BufferRange& stored_geom_x_copy = build_state_gpu_buffers.geometries_x_component_copies[geom_i];
-                if (stored_geom_x_copy.size < geometry_x_component_copy_size) {
-                    retired_build_buffers.emplace_back(stored_geom_x_copy);
-                    stored_geom_x_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange(geometry_x_component_copy_size);
+                vko::BufferRange<vko::Array<float>>& stored_geom_x_copy =
+                    build_state_gpu_buffers.geometries_x_component_copies[geom_i];
+                if (stored_geom_x_copy.byte_size < geometry_x_component_copy_count * sizeof(float)) {
+                    retired_geometries_x_component_copies.emplace_back(stored_geom_x_copy);
+                    stored_geom_x_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange<vko::Array<float>>(
+                        geometry_x_component_copy_count);
                 }
             }
 
@@ -938,10 +930,12 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                     return 0;
                 }();
 
-                vko::BufferRange& stored_index_buffer_copy = build_state_gpu_buffers.index_buffer_copies[geom_i];
-                if (stored_index_buffer_copy.size < index_buffer_copy_size) {
+                vko::BufferRange<vko::Array<uint8_t>>& stored_index_buffer_copy =
+                    build_state_gpu_buffers.index_buffer_copies[geom_i];
+                if (stored_index_buffer_copy.byte_size < index_buffer_copy_size) {
                     retired_build_buffers.emplace_back(stored_index_buffer_copy);
-                    stored_index_buffer_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange(index_buffer_copy_size);
+                    stored_index_buffer_copy =
+                        validator.gpu_resources_manager_.GetDeviceLocalBufferRange<vko::Array<uint8_t>>(index_buffer_copy_size);
                 }
             }
         }
@@ -957,25 +951,37 @@ void AccelerationStructureKHRSubState::Destroy() {
         validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(build_state_gpu_buffers.build_cmd_copy);
     }
 
-    for (vko::BufferRange& br : build_state_gpu_buffers.geometries_x_component_copies) {
+    for (vko::BufferRange<vko::Array<float>>& br : build_state_gpu_buffers.geometries_x_component_copies) {
         if (br.Valid()) {
             validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
         }
     }
 
-    for (vko::BufferRange& br : build_state_gpu_buffers.index_buffer_copies) {
+    for (vko::BufferRange<vko::Array<uint8_t>>& br : build_state_gpu_buffers.index_buffer_copies) {
         if (br.Valid()) {
             validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
         }
     }
 
-    for (vko::BufferRange& br : retired_build_buffers) {
+    for (vko::BufferRange<vko::Array<uint8_t>>& br : retired_build_buffers) {
         if (br.Valid()) {
             validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
         }
     }
 
-    validator.gpu_resources_manager_.ReturnHostCoherentBufferRange(last_build_cmd_ptr);
+    for (vko::BufferRange<vko::Array<float>>& br : retired_geometries_x_component_copies) {
+        if (br.Valid()) {
+            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+        }
+    }
+
+    for (auto& br : retired_as_geometries_copies) {
+        if (br.Valid()) {
+            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+        }
+    }
+
+    validator.gpu_resources_manager_.ReturnHostCoherentBufferRange(last_build_as_geometries_gpu_ptr);
     validator.gpu_resources_manager_.ReturnHostCoherentBufferRange(gpu_state);
 }
 

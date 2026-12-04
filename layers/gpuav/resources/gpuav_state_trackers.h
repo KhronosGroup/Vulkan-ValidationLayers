@@ -26,6 +26,12 @@
 #include "external/inplace_function.h"
 #include "gpuav/instrumentation/descriptor_checks_classic.h"
 #include "gpuav/resources/gpuav_vulkan_objects.h"
+#include "gpuav/shaders/gpuav_error_buffer.h"
+#include "gpuav/shaders/instrumentation/bound_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/descriptor_heap.h"
+#include "gpuav/shaders/instrumentation/post_process_descriptor_index.h"
+#include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/validation_cmd/build_acceleration_structures.h"
 #include "gpuav/spirv/instrumentation_status.h"
 
 // We pull in most the core state tracking files
@@ -82,7 +88,7 @@ class CommandBufferSubState : public vvl::CommandBufferSubState {
     };
 
     using InstrumentationErrorLogger =
-        stdext::inplace_function<bool(Validator& gpuav, const Location& loc, const uint32_t* error_record,
+        stdext::inplace_function<bool(Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record,
                                       const InstrumentedShader* instrumented_shader, InstrumentationError& out_error)>;
     using OnInstrumentationErrorLoggerRegister = stdext::inplace_function<InstrumentationErrorLogger(
         Validator &gpuav, CommandBufferSubState &cb, const LastBound &last_bound)>;
@@ -143,7 +149,7 @@ class CommandBufferSubState : public vvl::CommandBufferSubState {
         return instrumentation_desc_set_layout_;
     }
 
-    const vko::BufferRange &GetErrorOutputBufferRange() const {
+    const vko::BufferRange<vko::ShaderRuntimeArray<shader::ErrorBuffer>>& GetErrorOutputBufferRange() const {
         assert(error_output_buffer_range_.buffer != VK_NULL_HANDLE);
         return error_output_buffer_range_;
     }
@@ -177,7 +183,7 @@ class CommandBufferSubState : public vvl::CommandBufferSubState {
     vko::GpuResourcesManager gpu_resources_manager;
 
     struct ErrorLoggerContext {
-        const uint32_t* error_record;
+        const shader::ErrorRecord* error_record;
         const Location& loc_with_debug_region;
         const LogObjectList& objlist;
         const GpuError& gpu_error;
@@ -199,7 +205,7 @@ class CommandBufferSubState : public vvl::CommandBufferSubState {
     vko::Buffer& GetInternalDescriptorBuffer();
 
     // Buffer storing GPU-AV errors
-    vko::BufferRange error_output_buffer_range_;
+    vko::BufferRange<vko::ShaderRuntimeArray<shader::ErrorBuffer>> error_output_buffer_range_;
     // Buffer storing an error count per validated commands.
     // Used to limit the number of errors a single command can emit.
     vko::Buffer cmd_errors_counts_buffer_;
@@ -252,9 +258,9 @@ class DescriptorSetBindings {
     struct BindingCommand {
         // A GPU stored LUT where each bound descriptor set is given a spot to store a post processing buffer address.
         // Those spots are updated at command buffer submission time.
-        vko::BufferRange desc_set_binding_to_post_process_buffers_lut{};
+        vko::BufferRange<shader::PostProcessSSBO> desc_set_binding_to_post_process_buffers_lut{};
 
-        vko::BufferRange bound_desc_sets_ssbo{};  // type BoundDescriptorSetsSSBO
+        vko::BufferRange<shader::BoundDescriptorSetsSSBO> bound_desc_sets_ssbo{};
 
         // The index into this vector will start from vkCmdBindDescriptorSets::firstSet
         // The vector size is vkCmdBindDescriptorSets::descriptorSetCount
@@ -274,8 +280,8 @@ class DescriptorHeapBindings {
     // Each time vkCmdBindResourceHeap/vkCmdBindSamplerHeap is called, we store the current state of the command buffer in here
     struct BindingCommand {
         // Hold SSBO buffer to be viewed by the GPU
-        vko::BufferRange bound_heap_info_resource{};  // type BoundHeapInfo
-        vko::BufferRange bound_heap_info_sampler{};   // type BoundHeapInfo
+        vko::BufferRange<shader::BoundHeapInfo> bound_heap_info_resource{};
+        vko::BufferRange<shader::BoundHeapInfo> bound_heap_info_sampler{};
 
         // These are copies of the CPU StateTracking as it has all the information we want for the error message, but too much data
         // to bring the GPU
@@ -421,9 +427,9 @@ class AccelerationStructureKHRSubState : public vvl::AccelerationStructureKHRSub
     std::optional<DescriptorIdTracker> id_tracker;
 
     struct BuildStateGpuBuffers {
-        std::vector<vko::BufferRange> geometries_x_component_copies;
-        std::vector<vko::BufferRange> index_buffer_copies;
-        vko::BufferRange build_cmd_copy;
+        std::vector<vko::BufferRange<vko::Array<float>>> geometries_x_component_copies;
+        std::vector<vko::BufferRange<vko::Array<uint8_t>>> index_buffer_copies;
+        vko::BufferRange<vko::ShaderRuntimeArray<shader::AccelerationStructureGeometriesGPU>> build_cmd_copy;
     };
 
     struct LockedBuildStateGpuBuffers {
@@ -438,14 +444,16 @@ class AccelerationStructureKHRSubState : public vvl::AccelerationStructureKHRSub
     LockedBuildStateGpuBuffers AllocateBuildStateGpuBuffer(const VkAccelerationStructureBuildGeometryInfoKHR& build_info,
                                                            const VkAccelerationStructureBuildRangeInfoKHR* build_range_infos);
 
-    vko::BufferRange last_build_cmd_ptr;
-    vko::BufferRange gpu_state;
+    vko::BufferRange<vko::GpuPointer<shader::AccelerationStructureGeometriesGPU>> last_build_as_geometries_gpu_ptr;
+    vko::BufferRange<shader::AccelerationStructureGpuState> gpu_state;
 
   private:
     Validator& validator;
     std::mutex build_state_gpu_mutex;
     BuildStateGpuBuffers build_state_gpu_buffers;
-    std::vector<vko::BufferRange> retired_build_buffers;
+    std::vector<vko::BufferRange<vko::Array<uint8_t>>> retired_build_buffers;
+    std::vector<vko::BufferRange<vko::Array<float>>> retired_geometries_x_component_copies;
+    std::vector<vko::BufferRange<vko::ShaderRuntimeArray<shader::AccelerationStructureGeometriesGPU>>> retired_as_geometries_copies;
 };
 static inline AccelerationStructureKHRSubState &SubState(vvl::AccelerationStructureKHR &obj) {
     return *static_cast<AccelerationStructureKHRSubState *>(obj.SubState(LayerObjectTypeGpuAssisted));

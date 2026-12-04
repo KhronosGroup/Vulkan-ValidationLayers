@@ -31,13 +31,17 @@ namespace gpuav {
 
 namespace vko {
 class GpuResourcesManager;
-class StagingBuffer;
 }  // namespace vko
+namespace shader {
+struct DescriptorIndexPostProcess;
+}  // namespace shader
 struct QueueSubmission {
     vko::GpuResourcesManager* resources_manager = nullptr;
 };
 
 struct CommandBufferSubmitInfo {
-    std::shared_ptr<vvl::unordered_map<std::shared_ptr<vvl::DescriptorSet>, vko::StagingBuffer>> bound_desc_sets_to_pp_buffer_map;
+    std::shared_ptr<vvl::unordered_map<std::shared_ptr<vvl::DescriptorSet>,
+                                       vko::StagingBuffer<vko::ShaderRuntimeArray<shader::DescriptorIndexPostProcess>>>>
+        bound_desc_sets_to_pp_buffer_map;
 };
 }  // namespace gpuav

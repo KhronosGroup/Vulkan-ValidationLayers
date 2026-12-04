@@ -65,22 +65,22 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
     cb.on_instrumentation_error_logger_register_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,
                                                                           const LastBound& last_bound) {
         CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-            [](Validator& gpuav, const Location& loc, const uint32_t* error_record, const InstrumentedShader*,
+            [](Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record, const InstrumentedShader*,
                InstrumentationError& out_error) {
                 using namespace shader;
                 bool error_found = false;
-                if (GetErrorGroup(error_record) != kErrorGroup_InstSanitizer) {
+                if (shader::GetErrorGroup(error_record) != kErrorGroup_InstSanitizer) {
                     return error_found;
                 }
                 error_found = true;
 
                 std::ostringstream strm;
 
-                const uint32_t error_sub_code = GetSubError(error_record);
+                const uint32_t error_sub_code = shader::GetSubError(error_record);
                 switch (error_sub_code) {
                     case kErrorSubCode_Sanitizer_DivideZero: {
-                        const spv::Op opcode = static_cast<spv::Op>(error_record[kInst_LogError_ParameterOffset_0]);
-                        const uint32_t vector_size = error_record[kInst_LogError_ParameterOffset_1];
+                        const spv::Op opcode = static_cast<spv::Op>(error_record->payload[0]);
+                        const uint32_t vector_size = error_record->payload[1];
                         const bool is_float = opcode == spv::OpFMod || opcode == spv::OpFRem;
                         strm << (is_float ? "Float" : "Integer") << " divide by zero. Operand 2 of " << spv::OpToString(opcode)
                              << " is ";
@@ -96,7 +96,7 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
                         out_error.vuid = "SPIRV-Sanitizer-Divide-By-Zero";
                     } break;
                     case kErrorSubCode_Sanitizer_ImageGather: {
-                        const uint32_t component_value = error_record[kInst_LogError_ParameterOffset_0];
+                        const uint32_t component_value = error_record->payload[0];
                         const int32_t signed_value = (int32_t)component_value;
                         strm << "OpImageGather has a component value of ";
                         if (signed_value > 0) {
@@ -109,10 +109,10 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
                     } break;
                     case kErrorSubCode_Sanitizer_Pow: {
                         // Pow is only valid with a scalar/vector of 16/32-bit float
-                        const uint32_t vector_size = error_record[kInst_LogError_ParameterOffset_0];
+                        const uint32_t vector_size = error_record->payload[0];
                         // Should use std::bit_cast but requires c++20
-                        const float x_value = *(float*)(error_record + kInst_LogError_ParameterOffset_1);
-                        const float y_value = *(float*)(error_record + kInst_LogError_ParameterOffset_2);
+                        const float x_value = *(float*)(&error_record->payload[1]);
+                        const float y_value = *(float*)(&error_record->payload[2]);
                         strm << "Pow (from GLSL.std.450) has an undefined result because x < 0, or x == 0 and y <= 0. ";
                         if (vector_size > 0) {
                             // Would need a new way to print more than 2 bytes out to get this to work
@@ -130,11 +130,11 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
                     } break;
                     case kErrorSubCode_Sanitizer_Fminmax: {
                         // simple encoding done in inst_sanitizer_fminman (sanitizer.comp)
-                        const uint32_t invalid_encode = error_record[kInst_LogError_ParameterOffset_0];
+                        const uint32_t invalid_encode = error_record->payload[0];
                         const bool x_is_invalid = (invalid_encode & 0x1) != 0;
                         const bool y_is_invalid = (invalid_encode & 0x2) != 0;
-                        const uint32_t vector_size = error_record[kInst_LogError_ParameterOffset_1];
-                        const uint32_t glsl_opcode = error_record[kInst_LogError_ParameterOffset_2];
+                        const uint32_t vector_size = error_record->payload[1];
+                        const uint32_t glsl_opcode = error_record->payload[2];
                         strm << (glsl_opcode == GLSLstd450FMin ? "FMin" : "FMax")
                              << " (from GLSL.std.450) has an undefined result because ";
                         if (x_is_invalid && y_is_invalid) {
@@ -151,9 +151,9 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
                         out_error.vuid = "SPIRV-Sanitizer-Fminmax";
                     } break;
                     case kErrorSubCode_Sanitizer_CoopMatAlignment: {
-                        const spv::Op opcode = static_cast<spv::Op>(error_record[kInst_LogError_ParameterOffset_0]);
-                        const uint32_t required_alignment = error_record[kInst_LogError_ParameterOffset_1];
-                        const uint32_t misaligned_flags = error_record[kInst_LogError_ParameterOffset_2];
+                        const spv::Op opcode = static_cast<spv::Op>(error_record->payload[0]);
+                        const uint32_t required_alignment = error_record->payload[1];
+                        const uint32_t misaligned_flags = error_record->payload[2];
                         const bool stride_misaligned = (misaligned_flags & 0x1) != 0;
                         const bool pointer_misaligned = (misaligned_flags & 0x2) != 0;
                         strm << spv::OpToString(opcode) << " has a ";
@@ -170,9 +170,9 @@ void RegisterSanitizer(Validator& gpuav, CommandBufferSubState& cb) {
                         out_error.vuid = "VUID-RuntimeSpirv-OpCooperativeMatrixLoadKHR-08986";
                     } break;
                     case kErrorSubCode_Sanitizer_CopyMemorySizedSize: {
-                        const uint32_t size = error_record[kInst_LogError_ParameterOffset_0];
-                        const uint32_t required_multiple = error_record[kInst_LogError_ParameterOffset_1];
-                        const uint32_t storage_classes = error_record[kInst_LogError_ParameterOffset_2];
+                        const uint32_t size = error_record->payload[0];
+                        const uint32_t required_multiple = error_record->payload[1];
+                        const uint32_t storage_classes = error_record->payload[2];
                         const auto target_sc = static_cast<spv::StorageClass>(storage_classes & 0xFFFF);
                         const auto source_sc = static_cast<spv::StorageClass>(storage_classes >> 16);
                         strm << "OpCopyMemorySized has a Size operand of " << size << ", but it must be a multiple of "

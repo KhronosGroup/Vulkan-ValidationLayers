@@ -19,7 +19,7 @@
 #ifndef GPU_ERROR_HEADER_H
 #define GPU_ERROR_HEADER_H
 
-#include "gpuav_error_codes.h"
+#include "gpuav/shaders/gpuav_error_codes.h"
 
 #ifdef __cplusplus
 #include <cstdint>
@@ -28,62 +28,12 @@ namespace shader {
 using uint = unsigned int;
 #endif
 
-// GPU-AV Error record structure:
-// ------------------------------
-
-// /---------------------------------
-// | Error header
-// |    - Record size
-// |    - Shader Id
-// |    - Instruction Id
-// |    - Shader stage Id
-// |    - Shader stage info (3 integers)
-// |    - Action command index in command buffer
-// |    - Command resources index
-// |    - Error group (Id unique to the shader/instrumentation code that wrote the error)
-// |    - subcode (maps to VUIDs)
-// | --------------------------------
-// | Error specific parameters
-// \---------------------------------
-
-// Error Header offsets:
-// ---------------------
-// The following are offsets to fields common to all records
-
-// Each record first contains the size of the record in 32-bit words, including
-// the size word.
-const int kHeader_ErrorRecordSizeOffset = 0;
-
+// GpuAvRecordHeader::shader_error_encoding
+// ---
 // We compress the |shader id|, |error group| and |error sub code| in a single dword
 // |shader id| is used to map back the VkShaderMoudle/Pipeline/ShaderObject
 // |error group| maps to which instrumentation pass is from
 // |error sub code| is how we can map things to a single VUID
-const int kHeader_ShaderIdErrorOffset = 1;
-
-// This is the ordinal position of the instruction within the SPIR-V shader
-// which generated the validation error.
-//
-// This also is the stage which generated the validation error.
-const int kHeader_StageInstructionIdOffset = 2;
-
-// Each stage will contain different values in the next set of words of the
-// record used to identify which instantiation of the shader generated the
-// validation error.
-const int kHeader_StageInfoOffset_0 = 3;
-const int kHeader_StageInfoOffset_1 = 4;
-const int kHeader_StageInfoOffset_2 = 5;
-
-// Compressed dword to know where the error came from in the API
-const int kHeader_ActionIdErrorLoggerIdOffset = 6;
-
-const int kHeaderSize = 7;
-
-const int kInst_LogError_ParameterOffset_0 = kHeaderSize;
-const int kInst_LogError_ParameterOffset_1 = kHeaderSize + 1;
-const int kInst_LogError_ParameterOffset_2 = kHeaderSize + 2;
-
-// kHeader_ShaderIdErrorOffset
-// ---
 // This dword is split up as
 // | 31 ..... 24 | 23 ......... 18 | 17 ................. 0 |
 // | Error Group | Error Sub Group | Instrumented Shader Id |
@@ -97,7 +47,7 @@ const int kErrorGroup_Mask = 0xFF << kErrorGroup_Shift;  // 256 slots
 const uint kMaxInstrumentedShaders = 1u << kErrorSubCode_Shift;  // 256k
 const uint kShaderIdMask = 0x3FFFF;                              // Used to get unique_shader_id
 
-// kHeader_StageInstructionIdOffset
+// GpuAvRecordHeader::stage_and_instruction_id
 // ---
 // This dword is split up as
 // | 31 .. 27 | 26 ...... 0 |
@@ -108,7 +58,7 @@ const int kStageId_Shift = 27;
 const int kStageId_Mask = 0x1F << kStageId_Shift;  // 32 slot
 const int kInstructionId_Mask = 0x7FFFFFF;
 
-// kHeader_ActionIdErrorLoggerIdOffset
+// ErrorRecord::action_id_error_logger_id
 // ---
 // This dword is split up as
 // | 31 ..... 16 | 15 ................. 0 |
@@ -118,7 +68,7 @@ const int kActionId_Shift = 16;
 const int kActionId_Mask = 0xFFFF << kActionId_Shift;  // 64k slot
 const int kErrorLoggerId_Mask = 0xFFFF;
 
-// Error specific parameters offsets:
+// Error specific parameters (ErrorRecord::payload):
 // ----------------------------------
 
 // Descriptor Indexing
@@ -178,23 +128,11 @@ const uint kInst_BuffAddrAccess_PayloadMaskAccessInfo = 0x1FFFFFFF;
 const int kInst_MeshShading_OutputVerticesShift = 16;
 const int kInst_MeshShading_OutputPrimitivesMask = 0xFFFF;
 
-// Validation commands shaders
-// ---
-const int kValCmd_ErrorPayloadDword_0 = kHeaderSize;
-const int kValCmd_ErrorPayloadDword_1 = kHeaderSize + 1;
-const int kValCmd_ErrorPayloadDword_2 = kHeaderSize + 2;
-const int kValCmd_ErrorPayloadDword_3 = kHeaderSize + 3;
-const int kValCmd_ErrorPayloadDword_4 = kHeaderSize + 4;
-
 // Sizes/Counts
 // -------------------
-const int kErrorRecordDwordSize = kHeaderSize + 5;
-const int kErrorRecordCounts = 4096;  // Maximum number of errors a command buffer can hold. Arbitrary value
-// 4 * 4 bytes to store flags, buffer dword size, errors count and command buffer id
-const int kErrorBufferByteSize = (4 * kErrorRecordDwordSize * kErrorRecordCounts) + (4 * 4);
-
-// We know the size of the uint32_t array for SpecConstantInstErrorBufferLengthId
-const int kErrorBufferDataLength = kErrorRecordDwordSize * kErrorRecordCounts;
+// Maximum number of errors a command buffer can hold. Arbitrary value
+// We know it for SpecConstantInstErrorBufferLengthId
+const int kErrorRecordCounts = 4096;
 
 // Shader Abort message
 // -------------------
@@ -205,7 +143,6 @@ const int kAbortMessage_MagicOffset = 0;
 const int kAbortMessage_CmdBufferIdOffset = 1;
 // The error record (payload)
 const int kAbortMessage_ErrorRecordOffset = 2;
-const int kAbortMessageDwordSize = kAbortMessage_ErrorRecordOffset + kErrorRecordDwordSize;
 
 #ifdef __cplusplus
 }  // namespace shader
@@ -217,15 +154,6 @@ const int kDebugPrintf_OutputBuffer_DWordsCount = 0;
 const int kDebugPrintf_OutputBuffer_Data = 1;
 
 #ifdef __cplusplus
-
-[[maybe_unused]] static inline uint32_t GetErrorGroup(const uint32_t* error_record) {
-    return error_record[shader::kHeader_ShaderIdErrorOffset] >> shader::kErrorGroup_Shift;
-}
-
-[[maybe_unused]] static inline uint32_t GetSubError(const uint32_t* error_record) {
-    return (error_record[shader::kHeader_ShaderIdErrorOffset] & shader::kErrorSubCode_Mask) >> shader::kErrorSubCode_Shift;
-}
-
 }  // namespace gpuav
 #endif
 #endif

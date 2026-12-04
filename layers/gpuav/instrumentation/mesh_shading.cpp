@@ -28,23 +28,23 @@ void RegisterMeshShadingValidation(Validator& gpuav, CommandBufferSubState& cb) 
     cb.on_instrumentation_error_logger_register_functions.emplace_back(
         [](Validator& gpuav, CommandBufferSubState& cb, const LastBound& last_bound) {
             CommandBufferSubState::InstrumentationErrorLogger inst_error_logger =
-                [](Validator& gpuav, const Location& loc, const uint32_t* error_record, const InstrumentedShader*,
+                [](Validator& gpuav, const Location& loc, const shader::ErrorRecord* error_record, const InstrumentedShader*,
                    InstrumentationError& out_error) {
                     using namespace shader;
                     bool error_found = false;
-                    if (GetErrorGroup(error_record) != kErrorGroup_InstMeshShading) {
+                    if (shader::GetErrorGroup(error_record) != kErrorGroup_InstMeshShading) {
                         return error_found;
                     }
                     error_found = true;
 
                     std::ostringstream strm;
 
-                    const uint32_t error_sub_code = GetSubError(error_record);
+                    const uint32_t error_sub_code = shader::GetSubError(error_record);
                     switch (error_sub_code) {
                         case kErrorSubCode_MeshShading_SetMeshOutputs: {
-                            const uint32_t vertex_count = error_record[kInst_LogError_ParameterOffset_0];
-                            const uint32_t primitive_count = error_record[kInst_LogError_ParameterOffset_1];
-                            const uint32_t encoded_output = error_record[kInst_LogError_ParameterOffset_2];
+                            const uint32_t vertex_count = error_record->payload[0];
+                            const uint32_t primitive_count = error_record->payload[1];
+                            const uint32_t encoded_output = error_record->payload[2];
                             const uint32_t output_vertices = encoded_output >> kInst_MeshShading_OutputVerticesShift;
                             const uint32_t output_primitive = encoded_output & kInst_MeshShading_OutputPrimitivesMask;
 
