@@ -643,6 +643,7 @@ struct EntryPoint {
 
     // Mark if a BuiltIn is written to
     bool written_built_in_point_size{false};
+    bool read_built_in_point_size{false};
     bool written_built_in_layer{false};
     bool written_built_in_primitive_shading_rate_khr{false};
     bool written_built_in_viewport_index{false};
@@ -672,8 +673,8 @@ struct EntryPoint {
     static std::vector<ResourceInterfaceVariable> GetResourceInterfaceVariables(const Module& module_state, EntryPoint& entrypoint,
                                                                                 const ParsedInfo& parsed);
 
-    static bool IsBuiltInWritten(spv::BuiltIn built_in, const Module &module_state, const StageInterfaceVariable &variable,
-                                 const ParsedInfo &parsed);
+    static bool IsBuiltInAccessed(spv::BuiltIn built_in, const Module& module_state, const StageInterfaceVariable& variable,
+                                  const ParsedInfo& parsed, bool write);
 };
 
 // Info to capture while parsing the SPIR-V, but will only be used by SpirvValidator::Validate and don't need to save after

@@ -536,9 +536,9 @@ struct ParsedInfo {
 };
 
 // Built-in can be both on the OpVariable or a inside a OpTypeStruct for Block built-in.
-bool EntryPoint::IsBuiltInWritten(spv::BuiltIn built_in, const Module& module_state, const StageInterfaceVariable& variable,
-                                  const ParsedInfo& parsed) {
-    if (!variable.IsWrittenTo()) {
+bool EntryPoint::IsBuiltInAccessed(spv::BuiltIn built_in, const Module& module_state, const StageInterfaceVariable& variable,
+                                   const ParsedInfo& parsed, bool write) {
+    if (write ? !variable.IsWrittenTo() : !variable.IsReadFrom()) {
         return false;
     }
     if (built_in == variable.decorations.built_in) {
@@ -552,7 +552,7 @@ bool EntryPoint::IsBuiltInWritten(spv::BuiltIn built_in, const Module& module_st
             continue;
         }
 
-        // We have confirmed the Block variable was written to, now need to confirm an access to.
+        // We have confirmed the Block variable was accessed, now need to confirm an access to the member.
         // Because Built-in can't both be the input and output at the same time, we can confirm all accesses are either all
         // loads or all stores.
         const auto it = parsed.access_chain_map.find(variable.id);
@@ -561,13 +561,13 @@ bool EntryPoint::IsBuiltInWritten(spv::BuiltIn built_in, const Module& module_st
         }
         const uint32_t member_index = member.first;
         for (const auto access_chain_insn : it->second) {
-            const uint32_t first_index_word = access_chain_insn->IsUntypedAccessChain() ? 5 : 4;
+            const uint32_t first_index_word =
+                (access_chain_insn->IsUntypedAccessChain() ? 5 : 4) + (variable.is_array_interface ? 1 : 0);
             if (access_chain_insn->Length() <= first_index_word) {
                 continue;
             }
 
-            // We know for sure any built-in inside a block are only 1-element deep so can just check the "Indexes 0" operand
-            // Also no built-in we are dealing with are inside array-of-structs
+            // We know for sure any built-in inside a block are only 1-element deep so can just check the member index operand
             const Instruction* value_def = module_state.GetAnyConstantDef(access_chain_insn->Word(first_index_word));
             // Very very low chance using a spec constant to dynamically pick which built-in member of a struct to access
             if (value_def && value_def->Opcode() == spv::OpConstant) {
@@ -915,19 +915,22 @@ EntryPoint::EntryPoint(const Module& module_state, const Instruction& entrypoint
                 built_in_output_components += variable.total_built_in_components;
             }
 
-            if (IsBuiltInWritten(spv::BuiltInPrimitiveShadingRateKHR, module_state, variable, parsed)) {
+            if (IsBuiltInAccessed(spv::BuiltInPrimitiveShadingRateKHR, module_state, variable, parsed, true)) {
                 written_built_in_primitive_shading_rate_khr = true;
             }
-            if (IsBuiltInWritten(spv::BuiltInViewportIndex, module_state, variable, parsed)) {
+            if (IsBuiltInAccessed(spv::BuiltInViewportIndex, module_state, variable, parsed, true)) {
                 written_built_in_viewport_index = true;
             }
-            if (IsBuiltInWritten(spv::BuiltInPointSize, module_state, variable, parsed)) {
+            if (IsBuiltInAccessed(spv::BuiltInPointSize, module_state, variable, parsed, true)) {
                 written_built_in_point_size = true;
             }
-            if (IsBuiltInWritten(spv::BuiltInLayer, module_state, variable, parsed)) {
+            if (IsBuiltInAccessed(spv::BuiltInPointSize, module_state, variable, parsed, false)) {
+                read_built_in_point_size = true;
+            }
+            if (IsBuiltInAccessed(spv::BuiltInLayer, module_state, variable, parsed, true)) {
                 written_built_in_layer = true;
             }
-            if (IsBuiltInWritten(spv::BuiltInViewportMaskNV, module_state, variable, parsed)) {
+            if (IsBuiltInAccessed(spv::BuiltInViewportMaskNV, module_state, variable, parsed, true)) {
                 written_built_in_viewport_mask_nv = true;
             }
         } else {
