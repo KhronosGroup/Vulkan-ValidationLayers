@@ -364,7 +364,7 @@ bool CoreChecks::ValidateShaderExecutionModes(const spirv::Module& module_state,
 }
 
 bool CoreChecks::ValidatePointSizeShaderState(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                              const vvl::Pipeline& pipeline, VkShaderStageFlagBits stage,
+                                              const vvl::Pipeline* pipeline, VkShaderStageFlagBits stage,
                                               const Location& loc) const {
     bool skip = false;
     // vkspec.html#primsrast-points describes which is the final stage that needs to check for points
@@ -372,51 +372,42 @@ bool CoreChecks::ValidatePointSizeShaderState(const spirv::Module& module_state,
     // Vertex - Need to read input topology in pipeline
     // Geo/Tess - Need to know the feature bit is on
     // Mesh - are checked in spirv-val as they don't require any runtime information
-    if (!IsValueIn(stage,
-                   {VK_SHADER_STAGE_VERTEX_BIT, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT, VK_SHADER_STAGE_GEOMETRY_BIT})) {
-        return skip;
-    }
-
     const bool output_points = entrypoint.execution_mode.Has(spirv::ExecutionModeSet::output_points_bit);
     const bool point_mode = entrypoint.execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit);
     const bool maintenance5 = enabled_features.maintenance5;
 
-    if (stage == VK_SHADER_STAGE_GEOMETRY_BIT && output_points) {
-        if (enabled_features.shaderTessellationAndGeometryPointSize && !entrypoint.written_built_in_point_size &&
-            entrypoint.emit_vertex_geometry && !maintenance5) {
-            skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-shaderTessellationAndGeometryPointSize-08776",
-                             module_state.handle(), loc,
+    if (!enabled_features.shaderTessellationAndGeometryPointSize &&
+        IsValueIn(stage, {VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,
+                          VK_SHADER_STAGE_GEOMETRY_BIT})) {
+        if (entrypoint.written_built_in_point_size || entrypoint.read_built_in_point_size) {
+            skip |= LogError("VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12587", module_state.handle(), loc,
+                             "shader %s %s PointSize, but shaderTessellationAndGeometryPointSize was not enabled.",
+                             entrypoint.Describe().c_str(), entrypoint.written_built_in_point_size ? "writes" : "reads");
+        }
+    } else if (stage == VK_SHADER_STAGE_GEOMETRY_BIT && output_points) {
+        if (!entrypoint.written_built_in_point_size && entrypoint.emit_vertex_geometry && !maintenance5) {
+            skip |= LogError("VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12588", module_state.handle(), loc,
                              "shader %s PointSize is not written, but shaderTessellationAndGeometryPointSize was enabled.\nHint: "
                              "This can be allowed in some cases if maintenance5 feature is enabled.",
                              entrypoint.Describe().c_str());
-        } else if (!enabled_features.shaderTessellationAndGeometryPointSize && entrypoint.written_built_in_point_size) {
-            skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-Geometry-07726", module_state.handle(), loc,
-                             "shader %s PointSize is written to, but shaderTessellationAndGeometryPointSize was not "
-                             "enabled (gl_PointSize must NOT be written and a default of 1.0 is assumed).",
-                             entrypoint.Describe().c_str());
         }
-    } else if (stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT &&
-               ((pipeline.create_info_shaders & VK_SHADER_STAGE_GEOMETRY_BIT) == 0) && point_mode) {
-        if (enabled_features.shaderTessellationAndGeometryPointSize && !entrypoint.written_built_in_point_size && !maintenance5) {
+    } else if (pipeline && stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT &&
+               ((pipeline->create_info_shaders & VK_SHADER_STAGE_GEOMETRY_BIT) == 0) && point_mode) {
+        if (!entrypoint.written_built_in_point_size && !maintenance5) {
             skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-TessellationEvaluation-07723", module_state.handle(), loc,
                              "shader %s PointSize is not written, but "
                              "shaderTessellationAndGeometryPointSize was enabled.\nHint: This can be allowed in some cases if "
                              "maintenance5 feature is enabled.",
                              entrypoint.Describe().c_str());
-        } else if (!enabled_features.shaderTessellationAndGeometryPointSize && entrypoint.written_built_in_point_size) {
-            skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-TessellationEvaluation-07724", module_state.handle(), loc,
-                             "shader %s PointSize is written to, but shaderTessellationAndGeometryPointSize "
-                             "was not enabled (gl_PointSize must NOT be written and a default of 1.0 is assumed).",
-                             entrypoint.Describe().c_str());
         }
-    } else if (stage == VK_SHADER_STAGE_VERTEX_BIT &&
-               ((pipeline.create_info_shaders & (VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT | VK_SHADER_STAGE_GEOMETRY_BIT)) ==
+    } else if (pipeline && stage == VK_SHADER_STAGE_VERTEX_BIT &&
+               ((pipeline->create_info_shaders & (VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT | VK_SHADER_STAGE_GEOMETRY_BIT)) ==
                 0)) {
         // Only the input assembly topology matters here, VK_POLYGON_MODE_POINT does not require PointSize
         // https://docs.vulkan.org/guide/latest/primitive_topology.html
-        const auto* ia_state = pipeline.InputAssemblyState();
+        const auto* ia_state = pipeline->InputAssemblyState();
         const bool point_list = ia_state && ia_state->topology == VK_PRIMITIVE_TOPOLOGY_POINT_LIST &&
-                                !(pipeline.IsDynamic(CB_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY) &&
+                                !(pipeline->IsDynamic(CB_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY) &&
                                   phys_dev_ext_props.extended_dynamic_state3_props.dynamicPrimitiveTopologyUnrestricted);
         if (!entrypoint.written_built_in_point_size && point_list && !maintenance5) {
             skip |= LogError(
@@ -1406,6 +1397,8 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
         skip |= ValidateDescriptorHeapDirectAccess(module_state, entrypoint, loc);
     }
 
+    skip |= ValidatePointSizeShaderState(module_state, entrypoint, pipeline, stage, loc);
+
     if (pipeline) {
         if (enabled_features.transformFeedback) {
             skip |= ValidateTransformFeedbackPipeline(module_state, entrypoint, *pipeline, loc);
@@ -1416,7 +1409,6 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
         if (enabled_features.customResolve || IsExtEnabled(extensions.vk_qcom_render_pass_shader_resolve)) {
             skip |= ValidateSubpassCustomeResolve(module_state, entrypoint, stage, *pipeline, loc);
         }
-        skip |= ValidatePointSizeShaderState(module_state, entrypoint, *pipeline, stage, loc);
         skip |= ValidatePrimitiveTopology(module_state, entrypoint, *pipeline, loc);
 
         if (stage == VK_SHADER_STAGE_FRAGMENT_BIT) {

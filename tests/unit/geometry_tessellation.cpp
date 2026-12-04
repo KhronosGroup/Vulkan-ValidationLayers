@@ -179,8 +179,7 @@ TEST_F(NegativeGeometryTessellation, PointSizeGeomShaderDontWrite) {
         helper.shader_stages_ = {vs.GetStageCreateInfo(), gs.GetStageCreateInfo(), helper.fs_->GetStageCreateInfo()};
     };
 
-    CreatePipelineHelper::OneshotTest(*this, set_info, kErrorBit,
-                                      "VUID-VkGraphicsPipelineCreateInfo-shaderTessellationAndGeometryPointSize-08776");
+    CreatePipelineHelper::OneshotTest(*this, set_info, kErrorBit, "VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12588");
 }
 
 TEST_F(NegativeGeometryTessellation, PointSizeGeomShaderWrite) {
@@ -252,7 +251,7 @@ TEST_F(NegativeGeometryTessellation, PointSizeGeomShaderWrite) {
         helper.shader_stages_ = {vs.GetStageCreateInfo(), gs.GetStageCreateInfo(), helper.fs_->GetStageCreateInfo()};
     };
 
-    CreatePipelineHelper::OneshotTest(*this, set_info, kErrorBit, "VUID-VkGraphicsPipelineCreateInfo-Geometry-07726");
+    CreatePipelineHelper::OneshotTest(*this, set_info, kErrorBit, "VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12587");
 }
 
 TEST_F(NegativeGeometryTessellation, BuiltinBlockOrderMismatchVsGs) {
@@ -1203,9 +1202,71 @@ TEST_F(NegativeGeometryTessellation, PipelineTessellationPointSize) {
                            pipe.fs_->GetStageCreateInfo()};
     pipe.ia_ci_.topology = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
     pipe.tess_ci_ = tess_ci;
-    m_errorMonitor->SetDesiredError("VUID-VkGraphicsPipelineCreateInfo-TessellationEvaluation-07724");
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12587");
     pipe.CreateGraphicsPipeline();
     m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeGeometryTessellation, TessellationControlPointSize) {
+    AddRequiredFeature(vkt::Feature::tessellationShader);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    const char tcs_write[] = R"glsl(
+        #version 460
+        layout(vertices=3) out;
+        void main() {
+            gl_TessLevelOuter[0] = gl_TessLevelOuter[1] = gl_TessLevelOuter[2] = 1;
+            gl_TessLevelInner[0] = 1;
+            gl_out[gl_InvocationID].gl_PointSize = 1.0f;
+        }
+    )glsl";
+
+    {
+        // ignore statless validation
+        m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-08740");
+        VkShaderObj tcs(*m_device, tcs_write, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT);
+        VkShaderObj tes(*m_device, kTessellationEvalMinimalGlsl, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT);
+
+        VkPipelineTessellationStateCreateInfo tess_ci = vku::InitStructHelper();
+        tess_ci.patchControlPoints = 4u;
+
+        CreatePipelineHelper pipe(*this);
+        pipe.shader_stages_ = {pipe.vs_->GetStageCreateInfo(), tcs.GetStageCreateInfo(), tes.GetStageCreateInfo(),
+                               pipe.fs_->GetStageCreateInfo()};
+        pipe.ia_ci_.topology = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
+        pipe.tess_ci_ = tess_ci;
+        m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12587");
+        pipe.CreateGraphicsPipeline();
+        m_errorMonitor->VerifyFound();
+    }
+
+    const char tes_read[] = R"glsl(
+        #version 460
+        layout(triangles, equal_spacing, cw) in;
+        void main() {
+            gl_Position = vec4(gl_in[0].gl_PointSize);
+        }
+    )glsl";
+
+    {
+        VkShaderObj tcs(*m_device, kTessellationControlMinimalGlsl, VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT);
+        // ignore statless validation
+        m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-08740");
+        VkShaderObj tes(*m_device, tes_read, VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT);
+
+        VkPipelineTessellationStateCreateInfo tess_ci = vku::InitStructHelper();
+        tess_ci.patchControlPoints = 4u;
+
+        CreatePipelineHelper pipe(*this);
+        pipe.shader_stages_ = {pipe.vs_->GetStageCreateInfo(), tcs.GetStageCreateInfo(), tes.GetStageCreateInfo(),
+                               pipe.fs_->GetStageCreateInfo()};
+        pipe.ia_ci_.topology = VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
+        pipe.tess_ci_ = tess_ci;
+        m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-shaderTessellationAndGeometryPointSize-12587");
+        pipe.CreateGraphicsPipeline();
+        m_errorMonitor->VerifyFound();
+    }
 }
 
 TEST_F(NegativeGeometryTessellation, GeometryStreamsCapability) {
