@@ -6093,24 +6093,43 @@ virtual void PreCallRecordGetDynamicRenderingTilePropertiesQCOM(VkDevice device,
 virtual void PostCallRecordGetDynamicRenderingTilePropertiesQCOM(VkDevice device, const VkRenderingInfo* pRenderingInfo,
                                                                  VkTilePropertiesQCOM* pProperties,
                                                                  const RecordObject& record_obj) {}
-virtual bool PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+virtual bool PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                              const ErrorObject& error_obj) const {
+    return false;
+}
+virtual void PreCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                            const RecordObject& record_obj) {}
+virtual void PostCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                             const RecordObject& record_obj) {}
+virtual bool PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                              const ErrorObject& error_obj) const {
     return false;
 }
-virtual void PreCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+virtual void PreCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                            const RecordObject& record_obj) {}
-virtual void PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+virtual void PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                             const RecordObject& record_obj) {}
+virtual bool PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                 const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                                 const ErrorObject& error_obj) const {
+    return false;
+}
+virtual void PreCallRecordCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                               const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                               const RecordObject& record_obj) {}
+virtual void PostCallRecordCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                                const RecordObject& record_obj) {}
 virtual bool PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                                 const ErrorObject& error_obj) const {
     return false;
 }
 virtual void PreCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                              const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                              const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                               const RecordObject& record_obj) {}
 virtual void PostCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                               const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                               const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                                const RecordObject& record_obj) {}
 virtual bool PreCallValidateSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,
                                                   const VkLatencySleepModeInfoNV* pSleepModeInfo,

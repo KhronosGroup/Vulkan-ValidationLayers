@@ -4487,18 +4487,32 @@ void PostCallRecordGetDynamicRenderingTilePropertiesQCOM(VkDevice device, const 
                                                          VkTilePropertiesQCOM* pProperties,
                                                          const RecordObject& record_obj) override;
 
-void PreCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
-                                                   const RecordObject& record_obj) override;
-
-void PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+void PreCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                     const RecordObject& record_obj) override;
 
+void PostCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                     const RecordObject& record_obj) override;
+
+void PreCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                   const RecordObject& record_obj) override;
+
+void PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                    const RecordObject& record_obj) override;
+
+void PreCallRecordCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                       const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                       const RecordObject& record_obj) override;
+
+void PostCallRecordCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                        const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                        const RecordObject& record_obj) override;
+
 void PreCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                      const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                      const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                       const RecordObject& record_obj) override;
 
 void PostCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                       const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                       const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
                                                        const RecordObject& record_obj) override;
 
 void PreCallRecordSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain, const VkLatencySleepModeInfoNV* pSleepModeInfo,

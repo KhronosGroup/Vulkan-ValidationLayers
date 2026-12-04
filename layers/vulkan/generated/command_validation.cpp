@@ -1140,7 +1140,7 @@ static const vvl::unordered_map<Func, CommandValidationInfo> kCommandValidationT
 {Func::vkCmdCopyQueryPoolResultsToMemoryKHR, {
     "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-commandBuffer-recording",
     nullptr,
-    VK_QUEUE_TRANSFER_BIT, "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-commandBuffer-cmdpool",
+    VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT, "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-commandBuffer-cmdpool",
     CommandScope::Outside, "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-renderpass",
     CommandScope::Outside, "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-videocoding",
     "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-suspended",
@@ -2622,13 +2622,22 @@ static const vvl::unordered_map<Func, CommandValidationInfo> kCommandValidationT
     kVUIDUndefined,
     true, false, false,
 }},
-{Func::vkCmdConvertCooperativeVectorMatrixNV, {
-    "VUID-vkCmdConvertCooperativeVectorMatrixNV-commandBuffer-recording",
+{Func::vkCmdConvertCooperativeVectorMatrixEXT, {
+    "VUID-vkCmdConvertCooperativeVectorMatrixEXT-commandBuffer-recording",
     nullptr,
-    VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT, "VUID-vkCmdConvertCooperativeVectorMatrixNV-commandBuffer-cmdpool",
-    CommandScope::Outside, "VUID-vkCmdConvertCooperativeVectorMatrixNV-renderpass",
-    CommandScope::Outside, "VUID-vkCmdConvertCooperativeVectorMatrixNV-videocoding",
-    "VUID-vkCmdConvertCooperativeVectorMatrixNV-suspended",
+    VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT, "VUID-vkCmdConvertCooperativeVectorMatrixEXT-commandBuffer-cmdpool",
+    CommandScope::Outside, "VUID-vkCmdConvertCooperativeVectorMatrixEXT-renderpass",
+    CommandScope::Outside, "VUID-vkCmdConvertCooperativeVectorMatrixEXT-videocoding",
+    "VUID-vkCmdConvertCooperativeVectorMatrixEXT-suspended",
+    false, true, false,
+}},
+{Func::vkCmdConvertCooperativeVectorMatrixNV, {
+    "VUID-vkCmdConvertCooperativeVectorMatrixEXT-commandBuffer-recording",
+    nullptr,
+    VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT, "VUID-vkCmdConvertCooperativeVectorMatrixEXT-commandBuffer-cmdpool",
+    CommandScope::Outside, "VUID-vkCmdConvertCooperativeVectorMatrixEXT-renderpass",
+    CommandScope::Outside, "VUID-vkCmdConvertCooperativeVectorMatrixEXT-videocoding",
+    "VUID-vkCmdConvertCooperativeVectorMatrixEXT-suspended",
     false, true, false,
 }},
 {Func::vkCmdDispatchDataGraphARM, {

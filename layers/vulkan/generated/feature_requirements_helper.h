@@ -138,9 +138,11 @@ enum class Feature {
     cooperativeMatrixGetCoordinate,
     // VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT
     cooperativeMatrixProperties2,
-    // VkPhysicalDeviceCooperativeVectorFeaturesNV
+    // VkPhysicalDeviceCooperativeVectorFeaturesEXT
+    cooperativeVectorRobustBufferAccess,
+    // VkPhysicalDeviceCooperativeVectorFeaturesEXT, VkPhysicalDeviceCooperativeVectorFeaturesNV
     cooperativeVector,
-    // VkPhysicalDeviceCooperativeVectorFeaturesNV
+    // VkPhysicalDeviceCooperativeVectorFeaturesEXT, VkPhysicalDeviceCooperativeVectorFeaturesNV
     cooperativeVectorTraining,
     // VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR
     indirectMemoryCopy,
@@ -368,6 +370,8 @@ enum class Feature {
     externalMemoryRDMA,
     // VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX
     screenBufferImport,
+    // VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT
+    externalSemaphoreDrmSyncobj,
     // VkPhysicalDeviceFaultFeaturesEXT
     deviceFaultEXT,
     // VkPhysicalDeviceFaultFeaturesEXT, VkPhysicalDeviceFaultFeaturesKHR
@@ -716,36 +720,6 @@ enum class Feature {
     pipelineProtectedAccess,
     // VkPhysicalDevicePipelineRobustnessFeatures, VkPhysicalDeviceVulkan14Features
     pipelineRobustness,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    constantAlphaColorBlendFactors,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    events,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    imageView2DOn3DImage,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    imageViewFormatReinterpretation,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    imageViewFormatSwizzle,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    multisampleArrayImage,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    mutableComparisonSamplers,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    pointPolygons,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    samplerMipLodBias,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    separateStencilMaskRef,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    shaderSampleRateInterpolationFunctions,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    tessellationIsolines,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    tessellationPointMode,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    triangleFans,
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    vertexAttributeAccessBeyondStride,
     // VkPhysicalDevicePresentBarrierFeaturesNV
     presentBarrier,
     // VkPhysicalDevicePresentId2FeaturesKHR
@@ -928,7 +902,7 @@ enum class Feature {
     shaderDemoteToHelperInvocation,
     // VkPhysicalDeviceShaderDrawParametersFeatures, VkPhysicalDeviceVulkan11Features
     shaderDrawParameters,
-    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD
+    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD, VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT
     shaderEarlyAndLateFragmentTests,
     // VkPhysicalDeviceShaderEnqueueFeaturesAMDX
     shaderEnqueue,
@@ -1170,6 +1144,8 @@ enum class Feature {
     ycbcrDegamma,
     // VkPhysicalDeviceYcbcrImageArraysFeaturesEXT
     ycbcrImageArrays,
+    // VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV
+    ycbcrImageMipmaps,
     // VkPhysicalDeviceZeroInitializeDeviceMemoryFeaturesEXT
     zeroInitializeDeviceMemory,
 };

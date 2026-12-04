@@ -146,9 +146,11 @@ struct DeviceFeatures {
     bool cooperativeMatrixProperties2;
     // VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT
     bool cooperativeMatrixReductions;
-    // VkPhysicalDeviceCooperativeVectorFeaturesNV
+    // VkPhysicalDeviceCooperativeVectorFeaturesEXT
+    bool cooperativeVectorRobustBufferAccess;
+    // VkPhysicalDeviceCooperativeVectorFeaturesEXT, VkPhysicalDeviceCooperativeVectorFeaturesNV
     bool cooperativeVector;
-    // VkPhysicalDeviceCooperativeVectorFeaturesNV
+    // VkPhysicalDeviceCooperativeVectorFeaturesEXT, VkPhysicalDeviceCooperativeVectorFeaturesNV
     bool cooperativeVectorTraining;
     // VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR
     bool indirectMemoryCopy;
@@ -376,6 +378,8 @@ struct DeviceFeatures {
     bool externalMemoryRDMA;
     // VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX
     bool screenBufferImport;
+    // VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT
+    bool externalSemaphoreDrmSyncobj;
     // VkPhysicalDeviceFaultFeaturesEXT, VkPhysicalDeviceFaultFeaturesKHR
     bool deviceFault;
     // VkPhysicalDeviceFaultFeaturesEXT, VkPhysicalDeviceFaultFeaturesKHR
@@ -722,36 +726,6 @@ struct DeviceFeatures {
     bool pipelineProtectedAccess;
     // VkPhysicalDevicePipelineRobustnessFeatures, VkPhysicalDeviceVulkan14Features
     bool pipelineRobustness;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool constantAlphaColorBlendFactors;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool events;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool imageView2DOn3DImage;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool imageViewFormatReinterpretation;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool imageViewFormatSwizzle;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool multisampleArrayImage;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool mutableComparisonSamplers;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool pointPolygons;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool samplerMipLodBias;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool separateStencilMaskRef;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool shaderSampleRateInterpolationFunctions;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool tessellationIsolines;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool tessellationPointMode;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool triangleFans;
-    // VkPhysicalDevicePortabilitySubsetFeaturesKHR
-    bool vertexAttributeAccessBeyondStride;
     // VkPhysicalDevicePresentBarrierFeaturesNV
     bool presentBarrier;
     // VkPhysicalDevicePresentId2FeaturesKHR
@@ -934,7 +908,7 @@ struct DeviceFeatures {
     bool shaderDemoteToHelperInvocation;
     // VkPhysicalDeviceShaderDrawParametersFeatures, VkPhysicalDeviceVulkan11Features
     bool shaderDrawParameters;
-    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD
+    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD, VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT
     bool shaderEarlyAndLateFragmentTests;
     // VkPhysicalDeviceShaderEnqueueFeaturesAMDX
     bool shaderEnqueue;
@@ -1176,6 +1150,8 @@ struct DeviceFeatures {
     bool ycbcrDegamma;
     // VkPhysicalDeviceYcbcrImageArraysFeaturesEXT
     bool ycbcrImageArrays;
+    // VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV
+    bool ycbcrImageMipmaps;
     // VkPhysicalDeviceZeroInitializeDeviceMemoryFeaturesEXT
     bool zeroInitializeDeviceMemory;
 };

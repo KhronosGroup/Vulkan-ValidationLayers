@@ -638,6 +638,23 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                 }
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_EXT: {
+                VkPhysicalDeviceCooperativeVectorFeaturesEXT supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceCooperativeVectorFeaturesEXT* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceCooperativeVectorFeaturesEXT*>(current);
+                if (enabling->cooperativeVector && !supported.cooperativeVector) {
+                    ss << "VkPhysicalDeviceCooperativeVectorFeaturesEXT::cooperativeVector is not supported\n";
+                }
+                if (enabling->cooperativeVectorTraining && !supported.cooperativeVectorTraining) {
+                    ss << "VkPhysicalDeviceCooperativeVectorFeaturesEXT::cooperativeVectorTraining is not supported\n";
+                }
+                if (enabling->cooperativeVectorRobustBufferAccess && !supported.cooperativeVectorRobustBufferAccess) {
+                    ss << "VkPhysicalDeviceCooperativeVectorFeaturesEXT::cooperativeVectorRobustBufferAccess is not supported\n";
+                }
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_NV: {
                 VkPhysicalDeviceCooperativeVectorFeaturesNV supported = vku::InitStructHelper();
                 features_2.pNext = &supported;
@@ -1444,6 +1461,17 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                 break;
             }
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_FEATURES_EXT: {
+                VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT*>(current);
+                if (enabling->externalSemaphoreDrmSyncobj && !supported.externalSemaphoreDrmSyncobj) {
+                    ss << "VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT::externalSemaphoreDrmSyncobj is not supported\n";
+                }
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT: {
                 VkPhysicalDeviceFaultFeaturesEXT supported = vku::InitStructHelper();
                 features_2.pNext = &supported;
@@ -2469,61 +2497,6 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                 }
                 break;
             }
-#ifdef VK_ENABLE_BETA_EXTENSIONS
-            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR: {
-                VkPhysicalDevicePortabilitySubsetFeaturesKHR supported = vku::InitStructHelper();
-                features_2.pNext = &supported;
-                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
-                const VkPhysicalDevicePortabilitySubsetFeaturesKHR* enabling =
-                    reinterpret_cast<const VkPhysicalDevicePortabilitySubsetFeaturesKHR*>(current);
-                if (enabling->constantAlphaColorBlendFactors && !supported.constantAlphaColorBlendFactors) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::constantAlphaColorBlendFactors is not supported\n";
-                }
-                if (enabling->events && !supported.events) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::events is not supported\n";
-                }
-                if (enabling->imageViewFormatReinterpretation && !supported.imageViewFormatReinterpretation) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::imageViewFormatReinterpretation is not supported\n";
-                }
-                if (enabling->imageViewFormatSwizzle && !supported.imageViewFormatSwizzle) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::imageViewFormatSwizzle is not supported\n";
-                }
-                if (enabling->imageView2DOn3DImage && !supported.imageView2DOn3DImage) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::imageView2DOn3DImage is not supported\n";
-                }
-                if (enabling->multisampleArrayImage && !supported.multisampleArrayImage) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::multisampleArrayImage is not supported\n";
-                }
-                if (enabling->mutableComparisonSamplers && !supported.mutableComparisonSamplers) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::mutableComparisonSamplers is not supported\n";
-                }
-                if (enabling->pointPolygons && !supported.pointPolygons) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::pointPolygons is not supported\n";
-                }
-                if (enabling->samplerMipLodBias && !supported.samplerMipLodBias) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::samplerMipLodBias is not supported\n";
-                }
-                if (enabling->separateStencilMaskRef && !supported.separateStencilMaskRef) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::separateStencilMaskRef is not supported\n";
-                }
-                if (enabling->shaderSampleRateInterpolationFunctions && !supported.shaderSampleRateInterpolationFunctions) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::shaderSampleRateInterpolationFunctions is not supported\n";
-                }
-                if (enabling->tessellationIsolines && !supported.tessellationIsolines) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::tessellationIsolines is not supported\n";
-                }
-                if (enabling->tessellationPointMode && !supported.tessellationPointMode) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::tessellationPointMode is not supported\n";
-                }
-                if (enabling->triangleFans && !supported.triangleFans) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::triangleFans is not supported\n";
-                }
-                if (enabling->vertexAttributeAccessBeyondStride && !supported.vertexAttributeAccessBeyondStride) {
-                    ss << "VkPhysicalDevicePortabilitySubsetFeaturesKHR::vertexAttributeAccessBeyondStride is not supported\n";
-                }
-                break;
-            }
-#endif  // VK_ENABLE_BETA_EXTENSIONS
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_BARRIER_FEATURES_NV: {
                 VkPhysicalDevicePresentBarrierFeaturesNV supported = vku::InitStructHelper();
                 features_2.pNext = &supported;
@@ -3217,6 +3190,18 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                     reinterpret_cast<const VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD*>(current);
                 if (enabling->shaderEarlyAndLateFragmentTests && !supported.shaderEarlyAndLateFragmentTests) {
                     ss << "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD::shaderEarlyAndLateFragmentTests is not "
+                          "supported\n";
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_EXT: {
+                VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT*>(current);
+                if (enabling->shaderEarlyAndLateFragmentTests && !supported.shaderEarlyAndLateFragmentTests) {
+                    ss << "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT::shaderEarlyAndLateFragmentTests is not "
                           "supported\n";
                 }
                 break;
@@ -4438,6 +4423,17 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                     reinterpret_cast<const VkPhysicalDeviceYcbcrImageArraysFeaturesEXT*>(current);
                 if (enabling->ycbcrImageArrays && !supported.ycbcrImageArrays) {
                     ss << "VkPhysicalDeviceYcbcrImageArraysFeaturesEXT::ycbcrImageArrays is not supported\n";
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_MIPMAPS_FEATURES_NV: {
+                VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV*>(current);
+                if (enabling->ycbcrImageMipmaps && !supported.ycbcrImageMipmaps) {
+                    ss << "VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV::ycbcrImageMipmaps is not supported\n";
                 }
                 break;
             }

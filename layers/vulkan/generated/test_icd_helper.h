@@ -161,9 +161,6 @@ static const std::unordered_map<std::string, uint32_t> device_extension_map = {
     {VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME, VK_KHR_IMAGE_FORMAT_LIST_SPEC_VERSION},
     {VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME, VK_KHR_SAMPLER_YCBCR_CONVERSION_SPEC_VERSION},
     {VK_KHR_BIND_MEMORY_2_EXTENSION_NAME, VK_KHR_BIND_MEMORY_2_SPEC_VERSION},
-#ifdef VK_ENABLE_BETA_EXTENSIONS
-    {VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME, VK_KHR_PORTABILITY_SUBSET_SPEC_VERSION},
-#endif  // VK_ENABLE_BETA_EXTENSIONS
     {VK_KHR_MAINTENANCE_3_EXTENSION_NAME, VK_KHR_MAINTENANCE_3_SPEC_VERSION},
     {VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME, VK_KHR_DRAW_INDIRECT_COUNT_SPEC_VERSION},
     {VK_KHR_SHADER_SUBGROUP_EXTENDED_TYPES_EXTENSION_NAME, VK_KHR_SHADER_SUBGROUP_EXTENDED_TYPES_SPEC_VERSION},
@@ -582,14 +579,18 @@ static const std::unordered_map<std::string, uint32_t> device_extension_map = {
     {VK_VALVE_SHADER_MIXED_FLOAT_DOT_PRODUCT_EXTENSION_NAME, VK_VALVE_SHADER_MIXED_FLOAT_DOT_PRODUCT_SPEC_VERSION},
     {VK_SEC_THROTTLE_HINT_EXTENSION_NAME, VK_SEC_THROTTLE_HINT_SPEC_VERSION},
     {VK_ARM_DATA_GRAPH_NEURAL_ACCELERATOR_STATISTICS_EXTENSION_NAME, VK_ARM_DATA_GRAPH_NEURAL_ACCELERATOR_STATISTICS_SPEC_VERSION},
+    {VK_EXT_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_EXTENSION_NAME, VK_EXT_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_SPEC_VERSION},
     {VK_EXT_PRIMITIVE_RESTART_INDEX_EXTENSION_NAME, VK_EXT_PRIMITIVE_RESTART_INDEX_SPEC_VERSION},
     {VK_EXT_VERTEX_ADDRESS_BINDING_UNRESTRICTED_EXTENSION_NAME, VK_EXT_VERTEX_ADDRESS_BINDING_UNRESTRICTED_SPEC_VERSION},
     {VK_EXT_IMAGE_TILING_CONTROL_EXTENSION_NAME, VK_EXT_IMAGE_TILING_CONTROL_SPEC_VERSION},
     {VK_NV_COOPERATIVE_MATRIX_DECODE_VECTOR_EXTENSION_NAME, VK_NV_COOPERATIVE_MATRIX_DECODE_VECTOR_SPEC_VERSION},
+    {VK_EXT_COOPERATIVE_VECTOR_EXTENSION_NAME, VK_EXT_COOPERATIVE_VECTOR_SPEC_VERSION},
+    {VK_EXT_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_EXTENSION_NAME, VK_EXT_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_SPEC_VERSION},
     {VK_NV_PRIVATE_DATA_BASE_HANDLE_EXTENSION_NAME, VK_NV_PRIVATE_DATA_BASE_HANDLE_SPEC_VERSION},
     {VK_INTEL_DEVICE_INFO_EXTENSION_NAME, VK_INTEL_DEVICE_INFO_SPEC_VERSION},
     {VK_VALVE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_EXTENSION_NAME,
      VK_VALVE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_SPEC_VERSION},
+    {VK_NV_YCBCR_IMAGE_MIPMAPS_EXTENSION_NAME, VK_NV_YCBCR_IMAGE_MIPMAPS_SPEC_VERSION},
     {VK_GOOGLE_HDR_SMPTE_ST_209450_METADATA_EXTENSION_NAME, VK_GOOGLE_HDR_SMPTE_ST_209450_METADATA_SPEC_VERSION},
     {VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_ACCELERATION_STRUCTURE_SPEC_VERSION},
     {VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME, VK_KHR_RAY_TRACING_PIPELINE_SPEC_VERSION},
@@ -2211,13 +2212,19 @@ static VKAPI_ATTR VkResult VKAPI_CALL GetFramebufferTilePropertiesQCOM(VkDevice 
                                                                        VkTilePropertiesQCOM* pProperties);
 static VKAPI_ATTR VkResult VKAPI_CALL GetDynamicRenderingTilePropertiesQCOM(VkDevice device, const VkRenderingInfo* pRenderingInfo,
                                                                             VkTilePropertiesQCOM* pProperties);
+static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesEXT(
+    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties);
 static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
                                                                                      uint32_t* pPropertyCount,
-                                                                                     VkCooperativeVectorPropertiesNV* pProperties);
+                                                                                     VkCooperativeVectorPropertiesEXT* pProperties);
+static VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                        const VkConvertCooperativeVectorMatrixInfoEXT* pInfo);
 static VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                       const VkConvertCooperativeVectorMatrixInfoNV* pInfo);
+                                                                       const VkConvertCooperativeVectorMatrixInfoEXT* pInfo);
+static VKAPI_ATTR void VKAPI_CALL CmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                       const VkConvertCooperativeVectorMatrixInfoEXT* pInfos);
 static VKAPI_ATTR void VKAPI_CALL CmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                      const VkConvertCooperativeVectorMatrixInfoNV* pInfos);
+                                                                      const VkConvertCooperativeVectorMatrixInfoEXT* pInfos);
 static VKAPI_ATTR VkResult VKAPI_CALL SetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,
                                                             const VkLatencySleepModeInfoNV* pSleepModeInfo);
 static VKAPI_ATTR VkResult VKAPI_CALL LatencySleepNV(VkDevice device, VkSwapchainKHR swapchain,
@@ -3267,8 +3274,11 @@ static const std::unordered_map<std::string, void*> name_to_func_ptr_map = {
     {"vkCmdSetDepthClampRangeEXT", (void*)CmdSetDepthClampRangeEXT},
     {"vkGetFramebufferTilePropertiesQCOM", (void*)GetFramebufferTilePropertiesQCOM},
     {"vkGetDynamicRenderingTilePropertiesQCOM", (void*)GetDynamicRenderingTilePropertiesQCOM},
+    {"vkGetPhysicalDeviceCooperativeVectorPropertiesEXT", (void*)GetPhysicalDeviceCooperativeVectorPropertiesEXT},
     {"vkGetPhysicalDeviceCooperativeVectorPropertiesNV", (void*)GetPhysicalDeviceCooperativeVectorPropertiesNV},
+    {"vkConvertCooperativeVectorMatrixEXT", (void*)ConvertCooperativeVectorMatrixEXT},
     {"vkConvertCooperativeVectorMatrixNV", (void*)ConvertCooperativeVectorMatrixNV},
+    {"vkCmdConvertCooperativeVectorMatrixEXT", (void*)CmdConvertCooperativeVectorMatrixEXT},
     {"vkCmdConvertCooperativeVectorMatrixNV", (void*)CmdConvertCooperativeVectorMatrixNV},
     {"vkSetLatencySleepModeNV", (void*)SetLatencySleepModeNV},
     {"vkLatencySleepNV", (void*)LatencySleepNV},
@@ -6247,13 +6257,28 @@ static VKAPI_ATTR VkResult VKAPI_CALL GetDynamicRenderingTilePropertiesQCOM(VkDe
     return VK_SUCCESS;
 }
 
-static VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                       const VkConvertCooperativeVectorMatrixInfoNV* pInfo) {
+static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesEXT(
+    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties) {
     return VK_SUCCESS;
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                        const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
+    return VK_SUCCESS;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixNV(VkDevice device,
+                                                                       const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
+    return ConvertCooperativeVectorMatrixEXT(device, pInfo);
+}
+
+static VKAPI_ATTR void VKAPI_CALL CmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                       const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {}
+
 static VKAPI_ATTR void VKAPI_CALL CmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                      const VkConvertCooperativeVectorMatrixInfoNV* pInfos) {}
+                                                                      const VkConvertCooperativeVectorMatrixInfoEXT* pInfos) {
+    CmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos);
+}
 
 static VKAPI_ATTR VkResult VKAPI_CALL SetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,
                                                             const VkLatencySleepModeInfoNV* pSleepModeInfo) {

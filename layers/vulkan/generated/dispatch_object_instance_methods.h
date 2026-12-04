@@ -277,8 +277,10 @@ VkResult GetPhysicalDeviceOpticalFlowImageFormatsNV(VkPhysicalDevice physicalDev
                                                     const VkOpticalFlowImageFormatInfoNV* pOpticalFlowImageFormatInfo,
                                                     uint32_t* pFormatCount,
                                                     VkOpticalFlowImageFormatPropertiesNV* pImageFormatProperties);
+VkResult GetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+                                                         VkCooperativeVectorPropertiesEXT* pProperties);
 VkResult GetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
-                                                        VkCooperativeVectorPropertiesNV* pProperties);
+                                                        VkCooperativeVectorPropertiesEXT* pProperties);
 VkResult GetPhysicalDeviceQueueFamilyDataGraphPropertiesARM(VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex,
                                                             uint32_t* pQueueFamilyDataGraphPropertyCount,
                                                             VkQueueFamilyDataGraphPropertiesARM* pQueueFamilyDataGraphProperties);

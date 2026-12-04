@@ -8811,28 +8811,50 @@ void Device::PostCallRecordGetDynamicRenderingTilePropertiesQCOM(VkDevice device
     FinishReadObjectParentInstance(device, record_obj.location);
 }
 
-void Device::PreCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
-                                                           const RecordObject& record_obj) {
+void Device::PreCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                            const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
 }
 
-void Device::PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
-                                                            const RecordObject& record_obj) {
+void Device::PostCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                             const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
 }
 
-void Device::PreCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                              const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
-                                                              const RecordObject& record_obj) {
+void Device::PreCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                           const RecordObject& record_obj) {
+    PreCallRecordConvertCooperativeVectorMatrixEXT(device, pInfo, record_obj);
+}
+
+void Device::PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                            const RecordObject& record_obj) {
+    PostCallRecordConvertCooperativeVectorMatrixEXT(device, pInfo, record_obj);
+}
+
+void Device::PreCallRecordCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                               const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                               const RecordObject& record_obj) {
     StartWriteObject(commandBuffer, record_obj.location);
     // Host access to commandBuffer must be externally synchronized
 }
 
-void Device::PostCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                               const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
-                                                               const RecordObject& record_obj) {
+void Device::PostCallRecordCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                                const RecordObject& record_obj) {
     FinishWriteObject(commandBuffer, record_obj.location);
     // Host access to commandBuffer must be externally synchronized
+}
+
+void Device::PreCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                              const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                              const RecordObject& record_obj) {
+    PreCallRecordCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, record_obj);
+}
+
+void Device::PostCallRecordCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                               const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                               const RecordObject& record_obj) {
+    PostCallRecordCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, record_obj);
 }
 
 void Device::PreCallRecordLatencySleepNV(VkDevice device, VkSwapchainKHR swapchain, const VkLatencySleepInfoNV* pSleepInfo,

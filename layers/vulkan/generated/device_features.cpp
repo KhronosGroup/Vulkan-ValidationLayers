@@ -576,28 +576,6 @@ void GetEnabledDeviceFeatures(const VkDeviceCreateInfo* pCreateInfo, DeviceFeatu
                 features->shaderBFloat16CooperativeMatrix |= enabled->shaderBFloat16CooperativeMatrix == VK_TRUE;
                 break;
             }
-#ifdef VK_ENABLE_BETA_EXTENSIONS
-            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR: {
-                const VkPhysicalDevicePortabilitySubsetFeaturesKHR* enabled =
-                    reinterpret_cast<const VkPhysicalDevicePortabilitySubsetFeaturesKHR*>(pNext);
-                features->constantAlphaColorBlendFactors |= enabled->constantAlphaColorBlendFactors == VK_TRUE;
-                features->events |= enabled->events == VK_TRUE;
-                features->imageViewFormatReinterpretation |= enabled->imageViewFormatReinterpretation == VK_TRUE;
-                features->imageViewFormatSwizzle |= enabled->imageViewFormatSwizzle == VK_TRUE;
-                features->imageView2DOn3DImage |= enabled->imageView2DOn3DImage == VK_TRUE;
-                features->multisampleArrayImage |= enabled->multisampleArrayImage == VK_TRUE;
-                features->mutableComparisonSamplers |= enabled->mutableComparisonSamplers == VK_TRUE;
-                features->pointPolygons |= enabled->pointPolygons == VK_TRUE;
-                features->samplerMipLodBias |= enabled->samplerMipLodBias == VK_TRUE;
-                features->separateStencilMaskRef |= enabled->separateStencilMaskRef == VK_TRUE;
-                features->shaderSampleRateInterpolationFunctions |= enabled->shaderSampleRateInterpolationFunctions == VK_TRUE;
-                features->tessellationIsolines |= enabled->tessellationIsolines == VK_TRUE;
-                features->tessellationPointMode |= enabled->tessellationPointMode == VK_TRUE;
-                features->triangleFans |= enabled->triangleFans == VK_TRUE;
-                features->vertexAttributeAccessBeyondStride |= enabled->vertexAttributeAccessBeyondStride == VK_TRUE;
-                break;
-            }
-#endif  // VK_ENABLE_BETA_EXTENSIONS
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_CLOCK_FEATURES_KHR: {
                 const VkPhysicalDeviceShaderClockFeaturesKHR* enabled =
                     reinterpret_cast<const VkPhysicalDeviceShaderClockFeaturesKHR*>(pNext);
@@ -2127,6 +2105,12 @@ void GetEnabledDeviceFeatures(const VkDeviceCreateInfo* pCreateInfo, DeviceFeatu
                 features->dataGraphNeuralAcceleratorStatistics |= enabled->dataGraphNeuralAcceleratorStatistics == VK_TRUE;
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_FEATURES_EXT: {
+                const VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT*>(pNext);
+                features->externalSemaphoreDrmSyncobj |= enabled->externalSemaphoreDrmSyncobj == VK_TRUE;
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIMITIVE_RESTART_INDEX_FEATURES_EXT: {
                 const VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT* enabled =
                     reinterpret_cast<const VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT*>(pNext);
@@ -2151,6 +2135,20 @@ void GetEnabledDeviceFeatures(const VkDeviceCreateInfo* pCreateInfo, DeviceFeatu
                 features->cooperativeMatrixDecodeVector |= enabled->cooperativeMatrixDecodeVector == VK_TRUE;
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_EXT: {
+                const VkPhysicalDeviceCooperativeVectorFeaturesEXT* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceCooperativeVectorFeaturesEXT*>(pNext);
+                features->cooperativeVector |= enabled->cooperativeVector == VK_TRUE;
+                features->cooperativeVectorTraining |= enabled->cooperativeVectorTraining == VK_TRUE;
+                features->cooperativeVectorRobustBufferAccess |= enabled->cooperativeVectorRobustBufferAccess == VK_TRUE;
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_EXT: {
+                const VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT*>(pNext);
+                features->shaderEarlyAndLateFragmentTests |= enabled->shaderEarlyAndLateFragmentTests == VK_TRUE;
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_BASE_HANDLE_FEATURES_NV: {
                 const VkPhysicalDevicePrivateDataBaseHandleFeaturesNV* enabled =
                     reinterpret_cast<const VkPhysicalDevicePrivateDataBaseHandleFeaturesNV*>(pNext);
@@ -2161,6 +2159,12 @@ void GetEnabledDeviceFeatures(const VkDeviceCreateInfo* pCreateInfo, DeviceFeatu
                 const VkPhysicalDeviceBufferDeviceAddressAllocationAlignmentFeaturesVALVE* enabled =
                     reinterpret_cast<const VkPhysicalDeviceBufferDeviceAddressAllocationAlignmentFeaturesVALVE*>(pNext);
                 features->bufferDeviceAddressAllocationAlignment |= enabled->bufferDeviceAddressAllocationAlignment == VK_TRUE;
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_MIPMAPS_FEATURES_NV: {
+                const VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV*>(pNext);
+                features->ycbcrImageMipmaps |= enabled->ycbcrImageMipmaps == VK_TRUE;
                 break;
             }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HDR_SMPTE_ST_209450_FEATURES_GOOGLE: {

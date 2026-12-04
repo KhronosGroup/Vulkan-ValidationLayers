@@ -1056,6 +1056,12 @@ vvl::Extensions stateless::Context::IsValidFlagValue(vvl::FlagBitmask flag_bitma
                     return {vvl::Extension::_VK_FUCHSIA_external_semaphore};
                 }
             }
+            if (value & (VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_DRM_SYNCOBJ_BIT_EXT)) {
+                if ((instance_function && !IsExtSupported(extensions.vk_ext_external_semaphore_drm_syncobj)) ||
+                    (!instance_function && !IsExtEnabled(extensions.vk_ext_external_semaphore_drm_syncobj))) {
+                    return {vvl::Extension::_VK_EXT_external_semaphore_drm_syncobj};
+                }
+            }
             return {};
         case vvl::FlagBitmask::VkResolveModeFlagBits:
             if (value & (VK_RESOLVE_MODE_EXTERNAL_FORMAT_DOWNSAMPLE_BIT_ANDROID)) {
@@ -1405,11 +1411,6 @@ vvl::Extensions stateless::Context::IsValidFlag64Value(vvl::FlagBitmask flag_bit
                     return {vvl::Extension::_VK_NV_optical_flow};
                 }
             }
-            if (value & (VK_PIPELINE_STAGE_2_CONVERT_COOPERATIVE_VECTOR_MATRIX_BIT_NV)) {
-                if (!IsExtEnabled(extensions.vk_nv_cooperative_vector)) {
-                    return {vvl::Extension::_VK_NV_cooperative_vector};
-                }
-            }
             if (value & (VK_PIPELINE_STAGE_2_DATA_GRAPH_BIT_ARM)) {
                 if (!IsExtEnabled(extensions.vk_arm_data_graph)) {
                     return {vvl::Extension::_VK_ARM_data_graph};
@@ -1423,6 +1424,11 @@ vvl::Extensions stateless::Context::IsValidFlag64Value(vvl::FlagBitmask flag_bit
             if (value & (VK_PIPELINE_STAGE_2_MEMORY_DECOMPRESSION_BIT_EXT)) {
                 if (!IsExtEnabled(extensions.vk_ext_memory_decompression)) {
                     return {vvl::Extension::_VK_EXT_memory_decompression};
+                }
+            }
+            if (value & (VK_PIPELINE_STAGE_2_CONVERT_COOPERATIVE_VECTOR_MATRIX_BIT_EXT)) {
+                if (!IsExtEnabled(extensions.vk_nv_cooperative_vector) && !IsExtEnabled(extensions.vk_ext_cooperative_vector)) {
+                    return {vvl::Extension::_VK_NV_cooperative_vector, vvl::Extension::_VK_EXT_cooperative_vector};
                 }
             }
             return {};

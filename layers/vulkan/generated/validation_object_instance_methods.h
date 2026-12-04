@@ -1285,17 +1285,30 @@ virtual void PreCallRecordGetPhysicalDeviceOpticalFlowImageFormatsNV(
 virtual void PostCallRecordGetPhysicalDeviceOpticalFlowImageFormatsNV(
     VkPhysicalDevice physicalDevice, const VkOpticalFlowImageFormatInfoNV* pOpticalFlowImageFormatInfo, uint32_t* pFormatCount,
     VkOpticalFlowImageFormatPropertiesNV* pImageFormatProperties, const RecordObject& record_obj) {}
+virtual bool PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice,
+                                                                            uint32_t* pPropertyCount,
+                                                                            VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                            const ErrorObject& error_obj) const {
+    return false;
+}
+virtual void PreCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
+                                                                          VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                          const RecordObject& record_obj) {}
+virtual void PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice physicalDevice,
+                                                                           uint32_t* pPropertyCount,
+                                                                           VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                           const RecordObject& record_obj) {}
 virtual bool PreCallValidateGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
                                                                            uint32_t* pPropertyCount,
-                                                                           VkCooperativeVectorPropertiesNV* pProperties,
+                                                                           VkCooperativeVectorPropertiesEXT* pProperties,
                                                                            const ErrorObject& error_obj) const {
     return false;
 }
 virtual void PreCallRecordGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
-                                                                         VkCooperativeVectorPropertiesNV* pProperties,
+                                                                         VkCooperativeVectorPropertiesEXT* pProperties,
                                                                          const RecordObject& record_obj) {}
 virtual void PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount,
-                                                                          VkCooperativeVectorPropertiesNV* pProperties,
+                                                                          VkCooperativeVectorPropertiesEXT* pProperties,
                                                                           const RecordObject& record_obj) {}
 virtual bool PreCallValidateGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM(
     VkPhysicalDevice physicalDevice, uint32_t queueFamilyIndex, uint32_t* pQueueFamilyDataGraphPropertyCount,

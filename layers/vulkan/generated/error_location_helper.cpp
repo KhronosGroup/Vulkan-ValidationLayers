@@ -114,6 +114,7 @@ const char* String(Func func) {
     {"vkCmdClearColorImage", 21},
     {"vkCmdClearDepthStencilImage", 28},
     {"vkCmdControlVideoCodingKHR", 27},
+    {"vkCmdConvertCooperativeVectorMatrixEXT", 39},
     {"vkCmdConvertCooperativeVectorMatrixNV", 38},
     {"vkCmdCopyAccelerationStructureKHR", 34},
     {"vkCmdCopyAccelerationStructureNV", 33},
@@ -376,6 +377,7 @@ const char* String(Func func) {
     {"vkCmdWriteTimestamp2", 21},
     {"vkCmdWriteTimestamp2KHR", 24},
     {"vkCompileDeferredNV", 20},
+    {"vkConvertCooperativeVectorMatrixEXT", 36},
     {"vkConvertCooperativeVectorMatrixNV", 35},
     {"vkCopyAccelerationStructureKHR", 31},
     {"vkCopyAccelerationStructureToMemoryKHR", 39},
@@ -674,6 +676,7 @@ const char* String(Func func) {
     {"vkGetPhysicalDeviceCooperativeMatrixProperties2EXT", 51},
     {"vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR", 50},
     {"vkGetPhysicalDeviceCooperativeMatrixPropertiesNV", 49},
+    {"vkGetPhysicalDeviceCooperativeVectorPropertiesEXT", 50},
     {"vkGetPhysicalDeviceCooperativeVectorPropertiesNV", 49},
     {"vkGetPhysicalDeviceDescriptorSizeEXT", 37},
     {"vkGetPhysicalDeviceDirectFBPresentationSupportEXT", 50},
@@ -1032,12 +1035,12 @@ const char* String(Struct structure) {
     {"VkConditionalRenderingBeginInfo2EXT", 36},
     {"VkConditionalRenderingBeginInfoEXT", 35},
     {"VkConformanceVersion", 21},
-    {"VkConvertCooperativeVectorMatrixInfoNV", 39},
+    {"VkConvertCooperativeVectorMatrixInfoEXT", 40},
     {"VkCooperativeMatrixFlexibleDimensionsPropertiesNV", 50},
     {"VkCooperativeMatrixProperties2EXT", 34},
     {"VkCooperativeMatrixPropertiesKHR", 33},
     {"VkCooperativeMatrixPropertiesNV", 32},
-    {"VkCooperativeVectorPropertiesNV", 32},
+    {"VkCooperativeVectorPropertiesEXT", 33},
     {"VkCopyAccelerationStructureInfoKHR", 35},
     {"VkCopyAccelerationStructureToMemoryInfoKHR", 43},
     {"VkCopyBufferInfo2", 18},
@@ -1531,8 +1534,9 @@ const char* String(Struct structure) {
     {"VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT", 57},
     {"VkPhysicalDeviceCooperativeMatrixPropertiesKHR", 47},
     {"VkPhysicalDeviceCooperativeMatrixPropertiesNV", 46},
+    {"VkPhysicalDeviceCooperativeVectorFeaturesEXT", 45},
     {"VkPhysicalDeviceCooperativeVectorFeaturesNV", 44},
-    {"VkPhysicalDeviceCooperativeVectorPropertiesNV", 46},
+    {"VkPhysicalDeviceCooperativeVectorPropertiesEXT", 47},
     {"VkPhysicalDeviceCopyMemoryIndirectFeaturesKHR", 46},
     {"VkPhysicalDeviceCopyMemoryIndirectFeaturesNV", 45},
     {"VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR", 48},
@@ -1605,6 +1609,7 @@ const char* String(Struct structure) {
     {"VkPhysicalDeviceExternalMemoryHostPropertiesEXT", 48},
     {"VkPhysicalDeviceExternalMemoryRDMAFeaturesNV", 45},
     {"VkPhysicalDeviceExternalMemoryScreenBufferFeaturesQNX", 54},
+    {"VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT", 55},
     {"VkPhysicalDeviceExternalSemaphoreInfo", 38},
     {"VkPhysicalDeviceExternalTensorInfoARM", 38},
     {"VkPhysicalDeviceFaultFeaturesEXT", 33},
@@ -1750,8 +1755,6 @@ const char* String(Struct structure) {
     {"VkPhysicalDevicePipelineRobustnessFeatures", 43},
     {"VkPhysicalDevicePipelineRobustnessProperties", 45},
     {"VkPhysicalDevicePointClippingProperties", 40},
-    {"VkPhysicalDevicePortabilitySubsetFeaturesKHR", 45},
-    {"VkPhysicalDevicePortabilitySubsetPropertiesKHR", 47},
     {"VkPhysicalDevicePresentBarrierFeaturesNV", 41},
     {"VkPhysicalDevicePresentId2FeaturesKHR", 38},
     {"VkPhysicalDevicePresentIdFeaturesKHR", 37},
@@ -1825,6 +1828,7 @@ const char* String(Struct structure) {
     {"VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures", 55},
     {"VkPhysicalDeviceShaderDrawParametersFeatures", 45},
     {"VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD", 59},
+    {"VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT", 59},
     {"VkPhysicalDeviceShaderEnqueueFeaturesAMDX", 42},
     {"VkPhysicalDeviceShaderEnqueuePropertiesAMDX", 44},
     {"VkPhysicalDeviceShaderExpectAssumeFeatures", 43},
@@ -1928,6 +1932,7 @@ const char* String(Struct structure) {
     {"VkPhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT", 49},
     {"VkPhysicalDeviceYcbcrDegammaFeaturesQCOM", 41},
     {"VkPhysicalDeviceYcbcrImageArraysFeaturesEXT", 44},
+    {"VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV", 44},
     {"VkPhysicalDeviceZeroInitializeDeviceMemoryFeaturesEXT", 54},
     {"VkPhysicalDeviceZeroInitializeWorkgroupMemoryFeatures", 54},
     {"VkPipelineBinaryCreateInfoKHR", 30},
@@ -2348,6 +2353,7 @@ const char* String(Struct structure) {
     {"VkXYColorEXT", 13},
     {"VkXcbSurfaceCreateInfoKHR", 26},
     {"VkXlibSurfaceCreateInfoKHR", 27},
+    {"VkYcbcrImageMipmapsImageFormatPropertiesNV", 43},
     };
     return table[(int)structure].data();
 }
@@ -2617,7 +2623,6 @@ const char* String(Field field) {
     {"conservativePointAndLineRasterization", 38},
     {"conservativeRasterizationMode", 30},
     {"conservativeRasterizationPostDepthCoverage", 43},
-    {"constantAlphaColorBlendFactors", 31},
     {"constantCount", 14},
     {"constantID", 11},
     {"constantOffset", 15},
@@ -2645,6 +2650,7 @@ const char* String(Field field) {
     {"cooperativeMatrixWorkgroupScopeMaxWorkgroupSize", 48},
     {"cooperativeMatrixWorkgroupScopeReservedSharedMemory", 52},
     {"cooperativeVector", 18},
+    {"cooperativeVectorRobustBufferAccess", 36},
     {"cooperativeVectorSupportedStages", 33},
     {"cooperativeVectorTraining", 26},
     {"cooperativeVectorTrainingFloat16Accumulation", 45},
@@ -2956,7 +2962,6 @@ const char* String(Field field) {
     {"event", 6},
     {"eventCount", 11},
     {"eventID", 8},
-    {"events", 7},
     {"exclusiveScissor", 17},
     {"exclusiveScissorCount", 22},
     {"executableIndex", 16},
@@ -3022,6 +3027,7 @@ const char* String(Field field) {
     {"externalMemoryProperties", 25},
     {"externalMemoryRDMA", 19},
     {"externalQueue", 14},
+    {"externalSemaphoreDrmSyncobj", 28},
     {"externalSemaphoreFeatures", 26},
     {"extraCount", 11},
     {"extraPrimitiveOverestimationSize", 33},
@@ -3263,11 +3269,8 @@ const char* String(Field field) {
     {"imageUsage", 11},
     {"imageUsageFlags", 16},
     {"imageView", 10},
-    {"imageView2DOn3DImage", 21},
     {"imageViewBinding", 17},
     {"imageViewCaptureReplayDescriptorDataSize", 41},
-    {"imageViewFormatReinterpretation", 32},
-    {"imageViewFormatSwizzle", 23},
     {"imageViewIndex", 15},
     {"imageViewType", 14},
     {"imagelessFramebuffer", 21},
@@ -3888,7 +3891,6 @@ const char* String(Field field) {
     {"minTexelOffset", 15},
     {"minTileSize", 12},
     {"minUniformBufferOffsetAlignment", 32},
-    {"minVertexInputBindingStrideAlignment", 37},
     {"minVgprAllocation", 18},
     {"minWidth", 9},
     {"minX", 5},
@@ -3918,8 +3920,9 @@ const char* String(Field field) {
     {"multiDraw", 10},
     {"multiDrawIndirect", 18},
     {"multiLevelAccelerationStructure", 32},
+    {"multiLevelViews", 16},
+    {"multiLevelYcbcrConversion", 26},
     {"multiViewport", 14},
-    {"multisampleArrayImage", 22},
     {"multisampledRenderToSingleSampled", 34},
     {"multisampledRenderToSingleSampledEnable", 40},
     {"multisampledRenderToSwapchain", 30},
@@ -3930,7 +3933,6 @@ const char* String(Field field) {
     {"multiviewPerViewRenderAreas", 28},
     {"multiviewPerViewViewports", 26},
     {"multiviewTessellationShader", 28},
-    {"mutableComparisonSamplers", 26},
     {"mutableDescriptorType", 22},
     {"mutableDescriptorTypeListCount", 31},
     {"naluSliceEntryCount", 20},
@@ -4721,7 +4723,6 @@ const char* String(Field field) {
     {"planeReorderPossible", 21},
     {"planeStackIndex", 16},
     {"pointClippingBehavior", 22},
-    {"pointPolygons", 14},
     {"pointSizeGranularity", 21},
     {"pointSizeRange", 15},
     {"polygonMode", 12},
@@ -4742,6 +4743,7 @@ const char* String(Field field) {
     {"ppUsageCounts", 14},
     {"preTransform", 13},
     {"precedingExternallyEncodedBytes", 32},
+    {"preciseLevelDimensions", 23},
     {"predictionMode", 15},
     {"predictiveFrameSize", 20},
     {"predictiveQIndex", 17},
@@ -5058,7 +5060,6 @@ const char* String(Field field) {
     {"samplerHeapIndexStride", 23},
     {"samplerHeapOffset", 18},
     {"samplerIndex", 13},
-    {"samplerMipLodBias", 18},
     {"samplerMirrorClampToEdge", 25},
     {"samplerPushOffset", 18},
     {"samplerShaderRecordOffset", 26},
@@ -5091,7 +5092,6 @@ const char* String(Field field) {
     {"semaphoreType", 14},
     {"separateDepthStencilAttachmentAccess", 37},
     {"separateDepthStencilLayouts", 28},
-    {"separateStencilMaskRef", 23},
     {"sequenceCountAddress", 21},
     {"sequencesCount", 15},
     {"sequencesCountBuffer", 21},
@@ -5209,7 +5209,6 @@ const char* String(Field field) {
     {"shaderRoundingModeRTZFloat64", 29},
     {"shaderSMBuiltins", 17},
     {"shaderSMCount", 14},
-    {"shaderSampleRateInterpolationFunctions", 39},
     {"shaderSampledImageArrayDynamicIndexing", 39},
     {"shaderSampledImageArrayNonUniformIndexing", 42},
     {"shaderSampledImageArrayNonUniformIndexingNative", 48},
@@ -5522,8 +5521,6 @@ const char* String(Field field) {
     {"tensorViewCaptureReplayDescriptorDataSize", 42},
     {"tensorViewCount", 16},
     {"tensors", 8},
-    {"tessellationIsolines", 21},
-    {"tessellationPointMode", 22},
     {"tessellationShader", 19},
     {"texelBufferAlignment", 21},
     {"texelRate", 10},
@@ -5599,7 +5596,6 @@ const char* String(Field field) {
     {"triangleArray", 14},
     {"triangleArrayStride", 20},
     {"triangleCount", 14},
-    {"triangleFans", 13},
     {"triangles", 10},
     {"tuningMode", 11},
     {"tx", 3},
@@ -5661,7 +5657,6 @@ const char* String(Field field) {
     {"vendorInfoCount", 16},
     {"version", 8},
     {"vertexAddressBindingUnrestricted", 33},
-    {"vertexAttributeAccessBeyondStride", 34},
     {"vertexAttributeDescriptionCount", 32},
     {"vertexAttributeInstanceRateDivisor", 35},
     {"vertexAttributeInstanceRateZeroDivisor", 39},
@@ -5751,6 +5746,7 @@ const char* String(Field field) {
     {"ycbcrConversion", 16},
     {"ycbcrDegamma", 13},
     {"ycbcrImageArrays", 17},
+    {"ycbcrImageMipmaps", 18},
     {"ycbcrModel", 11},
     {"ycbcrRange", 11},
     {"ycoeff", 7},
@@ -5794,7 +5790,7 @@ const char* String(Enum value) {
     {"VkComponentTypeKHR", 19},
     {"VkCompressedTriangleFormatAMDX", 31},
     {"VkConservativeRasterizationModeEXT", 35},
-    {"VkCooperativeVectorMatrixLayoutNV", 34},
+    {"VkCooperativeVectorMatrixLayoutEXT", 35},
     {"VkCopyAccelerationStructureModeKHR", 35},
     {"VkCopyMicromapModeEXT", 22},
     {"VkCoverageModulationModeNV", 27},
@@ -6181,6 +6177,7 @@ const char* String(Extension extension) {
     {"VK_EXT_conditional_rendering", 29},
     {"VK_EXT_conservative_rasterization", 34},
     {"VK_EXT_cooperative_matrix_maintenance1", 39},
+    {"VK_EXT_cooperative_vector", 26},
     {"VK_EXT_custom_border_color", 27},
     {"VK_EXT_custom_resolve", 22},
     {"VK_EXT_debug_marker", 20},
@@ -6212,6 +6209,7 @@ const char* String(Extension extension) {
     {"VK_EXT_external_memory_dma_buf", 31},
     {"VK_EXT_external_memory_host", 28},
     {"VK_EXT_external_memory_metal", 29},
+    {"VK_EXT_external_semaphore_drm_syncobj", 38},
     {"VK_EXT_filter_cubic", 20},
     {"VK_EXT_fragment_density_map", 28},
     {"VK_EXT_fragment_density_map2", 29},
@@ -6285,6 +6283,7 @@ const char* String(Extension extension) {
     {"VK_EXT_shader_atomic_float", 27},
     {"VK_EXT_shader_atomic_float2", 28},
     {"VK_EXT_shader_demote_to_helper_invocation", 42},
+    {"VK_EXT_shader_early_and_late_fragment_tests", 44},
     {"VK_EXT_shader_float8", 21},
     {"VK_EXT_shader_image_atomic_int64", 33},
     {"VK_EXT_shader_long_vector", 26},
@@ -6419,7 +6418,6 @@ const char* String(Extension extension) {
     {"VK_KHR_pipeline_library", 24},
     {"VK_KHR_pipeline_library_group_handles", 38},
     {"VK_KHR_portability_enumeration", 31},
-    {"VK_KHR_portability_subset", 26},
     {"VK_KHR_present_id", 18},
     {"VK_KHR_present_id2", 19},
     {"VK_KHR_present_mode_fifo_latest_ready", 38},
@@ -6570,6 +6568,7 @@ const char* String(Extension extension) {
     {"VK_NV_viewport_array2", 22},
     {"VK_NV_viewport_swizzle", 23},
     {"VK_NV_win32_keyed_mutex", 24},
+    {"VK_NV_ycbcr_image_mipmaps", 26},
     {"VK_OHOS_external_memory", 24},
     {"VK_OHOS_surface", 16},
     {"VK_QCOM_cooperative_matrix_conversion", 38},
@@ -8006,10 +8005,6 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkDisplayPlaneCapabilities2KHR;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_BFLOAT16_FEATURES_KHR:
        return Struct::VkPhysicalDeviceShaderBfloat16FeaturesKHR;
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_FEATURES_KHR:
-       return Struct::VkPhysicalDevicePortabilitySubsetFeaturesKHR;
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PORTABILITY_SUBSET_PROPERTIES_KHR:
-       return Struct::VkPhysicalDevicePortabilitySubsetPropertiesKHR;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_CLOCK_FEATURES_KHR:
        return Struct::VkPhysicalDeviceShaderClockFeaturesKHR;
     case VK_STRUCTURE_TYPE_VIDEO_DECODE_H265_PROFILE_INFO_KHR:
@@ -9356,14 +9351,14 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkPhysicalDeviceRayTracingInvocationReorderPropertiesNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_INVOCATION_REORDER_FEATURES_NV:
        return Struct::VkPhysicalDeviceRayTracingInvocationReorderFeaturesNV;
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_PROPERTIES_NV:
-       return Struct::VkPhysicalDeviceCooperativeVectorPropertiesNV;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_PROPERTIES_EXT:
+       return Struct::VkPhysicalDeviceCooperativeVectorPropertiesEXT;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_NV:
        return Struct::VkPhysicalDeviceCooperativeVectorFeaturesNV;
-    case VK_STRUCTURE_TYPE_COOPERATIVE_VECTOR_PROPERTIES_NV:
-       return Struct::VkCooperativeVectorPropertiesNV;
-    case VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_NV:
-       return Struct::VkConvertCooperativeVectorMatrixInfoNV;
+    case VK_STRUCTURE_TYPE_COOPERATIVE_VECTOR_PROPERTIES_EXT:
+       return Struct::VkCooperativeVectorPropertiesEXT;
+    case VK_STRUCTURE_TYPE_CONVERT_COOPERATIVE_VECTOR_MATRIX_INFO_EXT:
+       return Struct::VkConvertCooperativeVectorMatrixInfoEXT;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_SPARSE_ADDRESS_SPACE_FEATURES_NV:
        return Struct::VkPhysicalDeviceExtendedSparseAddressSpaceFeaturesNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_SPARSE_ADDRESS_SPACE_PROPERTIES_NV:
@@ -9726,6 +9721,8 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkDataGraphPipelineNeuralStatisticsCreateInfoARM;
     case VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_SESSION_NEURAL_STATISTICS_CREATE_INFO_ARM:
        return Struct::VkDataGraphPipelineSessionNeuralStatisticsCreateInfoARM;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_DRM_SYNCOBJ_FEATURES_EXT:
+       return Struct::VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIMITIVE_RESTART_INDEX_FEATURES_EXT:
        return Struct::VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_ADDRESS_BINDING_UNRESTRICTED_FEATURES_EXT:
@@ -9736,6 +9733,10 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkImageTilingControlCreateInfoEXT;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_DECODE_VECTOR_FEATURES_NV:
        return Struct::VkPhysicalDeviceCooperativeMatrixDecodeVectorFeaturesNV;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_EXT:
+       return Struct::VkPhysicalDeviceCooperativeVectorFeaturesEXT;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_FEATURES_EXT:
+       return Struct::VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRIVATE_DATA_BASE_HANDLE_FEATURES_NV:
        return Struct::VkPhysicalDevicePrivateDataBaseHandleFeaturesNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_INFO_PROPERTIES_INTEL:
@@ -9746,6 +9747,10 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkPhysicalDeviceBufferDeviceAddressAllocationAlignmentPropertiesVALVE;
     case VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_ALIGNMENT_ALLOCATE_INFO_VALVE:
        return Struct::VkBufferDeviceAddressAlignmentAllocateInfoVALVE;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_YCBCR_IMAGE_MIPMAPS_FEATURES_NV:
+       return Struct::VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV;
+    case VK_STRUCTURE_TYPE_YCBCR_IMAGE_MIPMAPS_IMAGE_FORMAT_PROPERTIES_NV:
+       return Struct::VkYcbcrImageMipmapsImageFormatPropertiesNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HDR_SMPTE_ST_209450_FEATURES_GOOGLE:
        return Struct::VkPhysicalDeviceHdrSmpteSt209450FeaturesGOOGLE;
     case VK_STRUCTURE_TYPE_HDR_SMPTE_ST_209450_GOOGLE:
@@ -10013,6 +10018,12 @@ Func FindAlias(Func func) {
        return Func::vkCmdSetDepthBiasEnable;
     case Func::vkCmdSetPrimitiveRestartEnableEXT:
        return Func::vkCmdSetPrimitiveRestartEnable;
+    case Func::vkGetPhysicalDeviceCooperativeVectorPropertiesNV:
+       return Func::vkGetPhysicalDeviceCooperativeVectorPropertiesEXT;
+    case Func::vkConvertCooperativeVectorMatrixNV:
+       return Func::vkConvertCooperativeVectorMatrixEXT;
+    case Func::vkCmdConvertCooperativeVectorMatrixNV:
+       return Func::vkCmdConvertCooperativeVectorMatrixEXT;
     case Func::vkCmdEndRendering2EXT:
        return Func::vkCmdEndRendering2KHR;
 

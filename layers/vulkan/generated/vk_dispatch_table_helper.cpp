@@ -1437,16 +1437,26 @@ static VKAPI_ATTR VkResult VKAPI_CALL StubGetDynamicRenderingTilePropertiesQCOM(
                                                                                 VkTilePropertiesQCOM*) {
     return VK_SUCCESS;
 }
+static VKAPI_ATTR VkResult VKAPI_CALL StubGetPhysicalDeviceCooperativeVectorPropertiesEXT(VkPhysicalDevice, uint32_t*,
+                                                                                          VkCooperativeVectorPropertiesEXT*) {
+    return VK_SUCCESS;
+}
 static VKAPI_ATTR VkResult VKAPI_CALL StubGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice, uint32_t*,
-                                                                                         VkCooperativeVectorPropertiesNV*) {
+                                                                                         VkCooperativeVectorPropertiesEXT*) {
+    return VK_SUCCESS;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL StubConvertCooperativeVectorMatrixEXT(VkDevice,
+                                                                            const VkConvertCooperativeVectorMatrixInfoEXT*) {
     return VK_SUCCESS;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL StubConvertCooperativeVectorMatrixNV(VkDevice,
-                                                                           const VkConvertCooperativeVectorMatrixInfoNV*) {
+                                                                           const VkConvertCooperativeVectorMatrixInfoEXT*) {
     return VK_SUCCESS;
 }
+static VKAPI_ATTR void VKAPI_CALL StubCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer, uint32_t,
+                                                                           const VkConvertCooperativeVectorMatrixInfoEXT*) {}
 static VKAPI_ATTR void VKAPI_CALL StubCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer, uint32_t,
-                                                                          const VkConvertCooperativeVectorMatrixInfoNV*) {}
+                                                                          const VkConvertCooperativeVectorMatrixInfoEXT*) {}
 static VKAPI_ATTR VkResult VKAPI_CALL StubSetLatencySleepModeNV(VkDevice, VkSwapchainKHR, const VkLatencySleepModeInfoNV*) {
     return VK_SUCCESS;
 }
@@ -2259,7 +2269,9 @@ const auto& GetApiExtensionMap() {
         {"vkCmdSetDepthClampRangeEXT", {vvl::Extension::_VK_EXT_shader_object, vvl::Extension::_VK_EXT_depth_clamp_control}},
         {"vkGetFramebufferTilePropertiesQCOM", {vvl::Extension::_VK_QCOM_tile_properties}},
         {"vkGetDynamicRenderingTilePropertiesQCOM", {vvl::Extension::_VK_QCOM_tile_properties}},
+        {"vkConvertCooperativeVectorMatrixEXT", {vvl::Extension::_VK_EXT_cooperative_vector}},
         {"vkConvertCooperativeVectorMatrixNV", {vvl::Extension::_VK_NV_cooperative_vector}},
+        {"vkCmdConvertCooperativeVectorMatrixEXT", {vvl::Extension::_VK_EXT_cooperative_vector}},
         {"vkCmdConvertCooperativeVectorMatrixNV", {vvl::Extension::_VK_NV_cooperative_vector}},
         {"vkSetLatencySleepModeNV", {vvl::Extension::_VK_NV_low_latency2}},
         {"vkLatencySleepNV", {vvl::Extension::_VK_NV_low_latency2}},
@@ -4831,10 +4843,21 @@ void layer_init_device_dispatch_table(VkDevice device, VkLayerDispatchTable* tab
         table->GetDynamicRenderingTilePropertiesQCOM =
             (PFN_vkGetDynamicRenderingTilePropertiesQCOM)StubGetDynamicRenderingTilePropertiesQCOM;
     }
+    table->ConvertCooperativeVectorMatrixEXT =
+        (PFN_vkConvertCooperativeVectorMatrixEXT)gpa(device, "vkConvertCooperativeVectorMatrixEXT");
+    if (table->ConvertCooperativeVectorMatrixEXT == nullptr) {
+        table->ConvertCooperativeVectorMatrixEXT = (PFN_vkConvertCooperativeVectorMatrixEXT)StubConvertCooperativeVectorMatrixEXT;
+    }
     table->ConvertCooperativeVectorMatrixNV =
         (PFN_vkConvertCooperativeVectorMatrixNV)gpa(device, "vkConvertCooperativeVectorMatrixNV");
     if (table->ConvertCooperativeVectorMatrixNV == nullptr) {
         table->ConvertCooperativeVectorMatrixNV = (PFN_vkConvertCooperativeVectorMatrixNV)StubConvertCooperativeVectorMatrixNV;
+    }
+    table->CmdConvertCooperativeVectorMatrixEXT =
+        (PFN_vkCmdConvertCooperativeVectorMatrixEXT)gpa(device, "vkCmdConvertCooperativeVectorMatrixEXT");
+    if (table->CmdConvertCooperativeVectorMatrixEXT == nullptr) {
+        table->CmdConvertCooperativeVectorMatrixEXT =
+            (PFN_vkCmdConvertCooperativeVectorMatrixEXT)StubCmdConvertCooperativeVectorMatrixEXT;
     }
     table->CmdConvertCooperativeVectorMatrixNV =
         (PFN_vkCmdConvertCooperativeVectorMatrixNV)gpa(device, "vkCmdConvertCooperativeVectorMatrixNV");
@@ -5763,6 +5786,12 @@ void layer_init_instance_dispatch_table(VkInstance instance, VkLayerInstanceDisp
     if (table->GetPhysicalDeviceOpticalFlowImageFormatsNV == nullptr) {
         table->GetPhysicalDeviceOpticalFlowImageFormatsNV =
             (PFN_vkGetPhysicalDeviceOpticalFlowImageFormatsNV)StubGetPhysicalDeviceOpticalFlowImageFormatsNV;
+    }
+    table->GetPhysicalDeviceCooperativeVectorPropertiesEXT =
+        (PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT)gpa(instance, "vkGetPhysicalDeviceCooperativeVectorPropertiesEXT");
+    if (table->GetPhysicalDeviceCooperativeVectorPropertiesEXT == nullptr) {
+        table->GetPhysicalDeviceCooperativeVectorPropertiesEXT =
+            (PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesEXT)StubGetPhysicalDeviceCooperativeVectorPropertiesEXT;
     }
     table->GetPhysicalDeviceCooperativeVectorPropertiesNV =
         (PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesNV)gpa(instance, "vkGetPhysicalDeviceCooperativeVectorPropertiesNV");

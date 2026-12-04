@@ -1369,8 +1369,8 @@ ValidValue stateless::Context::IsValidEnumValue(VkComponentTypeKHR value) const 
         case VK_COMPONENT_TYPE_UINT16_KHR:
         case VK_COMPONENT_TYPE_UINT32_KHR:
         case VK_COMPONENT_TYPE_UINT64_KHR:
-        case VK_COMPONENT_TYPE_SINT8_PACKED_NV:
-        case VK_COMPONENT_TYPE_UINT8_PACKED_NV:
+        case VK_COMPONENT_TYPE_SINT8_PACKED_EXT:
+        case VK_COMPONENT_TYPE_UINT8_PACKED_EXT:
             return ValidValue::Valid;
         case VK_COMPONENT_TYPE_BFLOAT16_KHR:
             return IsExtEnabled(extensions.vk_khr_shader_bfloat16) ? ValidValue::Valid : ValidValue::NoExtension;
@@ -2277,12 +2277,12 @@ ValidValue stateless::Context::IsValidEnumValue(VkDepthClampModeEXT value) const
 }
 
 template <>
-ValidValue stateless::Context::IsValidEnumValue(VkCooperativeVectorMatrixLayoutNV value) const {
+ValidValue stateless::Context::IsValidEnumValue(VkCooperativeVectorMatrixLayoutEXT value) const {
     switch (value) {
-        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_NV:
-        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_NV:
-        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_INFERENCING_OPTIMAL_NV:
-        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_TRAINING_OPTIMAL_NV:
+        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_EXT:
+        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_EXT:
+        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_INFERENCING_OPTIMAL_EXT:
+        case VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_TRAINING_OPTIMAL_EXT:
             return ValidValue::Valid;
         default:
             return ValidValue::NotFound;
@@ -4223,11 +4223,11 @@ const char* stateless::Context::DescribeEnum(VkDepthClampModeEXT value) const {
 }
 
 template <>
-vvl::Extensions stateless::Context::GetEnumExtensions(VkCooperativeVectorMatrixLayoutNV value) const {
+vvl::Extensions stateless::Context::GetEnumExtensions(VkCooperativeVectorMatrixLayoutEXT value) const {
     return {};
 }
 template <>
-const char* stateless::Context::DescribeEnum(VkCooperativeVectorMatrixLayoutNV value) const {
+const char* stateless::Context::DescribeEnum(VkCooperativeVectorMatrixLayoutEXT value) const {
     return nullptr;
 }
 

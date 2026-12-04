@@ -2055,9 +2055,15 @@ void DispatchDevice::InitObjectDispatchVectors() {
     BUILD_DISPATCH_VECTOR(PreCallValidateGetDynamicRenderingTilePropertiesQCOM);
     BUILD_DISPATCH_VECTOR(PreCallRecordGetDynamicRenderingTilePropertiesQCOM);
     BUILD_DISPATCH_VECTOR(PostCallRecordGetDynamicRenderingTilePropertiesQCOM);
+    BUILD_DISPATCH_VECTOR(PreCallValidateConvertCooperativeVectorMatrixEXT);
+    BUILD_DISPATCH_VECTOR(PreCallRecordConvertCooperativeVectorMatrixEXT);
+    BUILD_DISPATCH_VECTOR(PostCallRecordConvertCooperativeVectorMatrixEXT);
     BUILD_DISPATCH_VECTOR(PreCallValidateConvertCooperativeVectorMatrixNV);
     BUILD_DISPATCH_VECTOR(PreCallRecordConvertCooperativeVectorMatrixNV);
     BUILD_DISPATCH_VECTOR(PostCallRecordConvertCooperativeVectorMatrixNV);
+    BUILD_DISPATCH_VECTOR(PreCallValidateCmdConvertCooperativeVectorMatrixEXT);
+    BUILD_DISPATCH_VECTOR(PreCallRecordCmdConvertCooperativeVectorMatrixEXT);
+    BUILD_DISPATCH_VECTOR(PostCallRecordCmdConvertCooperativeVectorMatrixEXT);
     BUILD_DISPATCH_VECTOR(PreCallValidateCmdConvertCooperativeVectorMatrixNV);
     BUILD_DISPATCH_VECTOR(PreCallRecordCmdConvertCooperativeVectorMatrixNV);
     BUILD_DISPATCH_VECTOR(PostCallRecordCmdConvertCooperativeVectorMatrixNV);

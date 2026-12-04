@@ -10,7 +10,7 @@
             "cmake_options": [
                 "-DVULKAN_HEADERS_ENABLE_TESTS=OFF"
             ],
-            "commit": "v1.4.369"
+            "commit": "v1.4.370"
         },
         {
             "name": "Vulkan-Utility-Libraries",
@@ -18,7 +18,7 @@
             "sub_dir": "Vulkan-Utility-Libraries",
             "build_dir": "Vulkan-Utility-Libraries/build",
             "install_dir": "Vulkan-Utility-Libraries/build/install",
-            "commit": "9eb2fc21e898f5a5f1b5da7c68aef0fd2c985672",
+            "commit": "v1.4.370",
             "deps": [
                 {
                     "var_name": "VULKAN_HEADERS_INSTALL_DIR",
@@ -106,7 +106,7 @@
             "sub_dir": "Vulkan-Loader",
             "build_dir": "Vulkan-Loader/build",
             "install_dir": "Vulkan-Loader/build/install",
-            "commit": "v1.4.369",
+            "commit": "v1.4.370",
             "build_step": "skip",
             "optional": [
                 "tests"
@@ -119,7 +119,7 @@
             "sub_dir": "Vulkan-Profiles",
             "build_dir": "Vulkan-Profiles/build",
             "install_dir": "Vulkan-Profiles/build/install",
-            "commit": "42ab32071ec62228a8302f08b96b3eeebcfd5256",
+            "commit": "v1.4.370",
             "build_step": "skip",
             "optional": [
                 "tests"

@@ -1877,17 +1877,29 @@ void BestPractices::PostCallRecordGetDynamicRenderingTilePropertiesQCOM(VkDevice
     bp_state::LogResult(*this, device, record_obj);
 }
 
-void bp_state::Instance::PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
-                                                                                      uint32_t* pPropertyCount,
-                                                                                      VkCooperativeVectorPropertiesNV* pProperties,
-                                                                                      const RecordObject& record_obj) {
+void bp_state::Instance::PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(
+    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties,
+    const RecordObject& record_obj) {
     bp_state::LogResult(*this, physicalDevice, record_obj);
 }
 
-void BestPractices::PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                   const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
-                                                                   const RecordObject& record_obj) {
+void bp_state::Instance::PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesNV(VkPhysicalDevice physicalDevice,
+                                                                                      uint32_t* pPropertyCount,
+                                                                                      VkCooperativeVectorPropertiesEXT* pProperties,
+                                                                                      const RecordObject& record_obj) {
+    PostCallRecordGetPhysicalDeviceCooperativeVectorPropertiesEXT(physicalDevice, pPropertyCount, pProperties, record_obj);
+}
+
+void BestPractices::PostCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                    const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                                    const RecordObject& record_obj) {
     bp_state::LogResult(*this, device, record_obj);
+}
+
+void BestPractices::PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device,
+                                                                   const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                                   const RecordObject& record_obj) {
+    PostCallRecordConvertCooperativeVectorMatrixEXT(device, pInfo, record_obj);
 }
 
 void BestPractices::PostCallRecordSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain,

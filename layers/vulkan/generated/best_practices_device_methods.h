@@ -822,7 +822,10 @@ void PostCallRecordGetDynamicRenderingTilePropertiesQCOM(VkDevice device, const 
                                                          VkTilePropertiesQCOM* pProperties,
                                                          const RecordObject& record_obj) override;
 
-void PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+void PostCallRecordConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                     const RecordObject& record_obj) override;
+
+void PostCallRecordConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
                                                     const RecordObject& record_obj) override;
 
 void PostCallRecordSetLatencySleepModeNV(VkDevice device, VkSwapchainKHR swapchain, const VkLatencySleepModeInfoNV* pSleepModeInfo,
