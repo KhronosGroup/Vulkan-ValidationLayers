@@ -36,7 +36,7 @@ void LogErrorPass::PrintDebugInfo() const {
 }
 
 void LogErrorPass::ClearErrorPayloadVariable(Function& function) {
-    // First time we clear, we add the private variable to the global scope
+    // First time we clear, create payload variable if not already present.
     if (module_.error_payload_variable_id_ == 0) {
         module_.error_payload_variable_id_ = module_.TakeNextId();
         const Type& uint32_type = type_manager_.GetTypeInt(32, false);
@@ -59,13 +59,21 @@ void LogErrorPass::ClearErrorPayloadVariable(Function& function) {
             new_inst->Fill({pointer_type.Id(), module_.error_payload_variable_id_, spv::StorageClassPrivate});
             type_manager_.AddVariable(std::move(new_inst), pointer_type);
         }
+    }
+
+    // Ensure clear constant always exists, even if variable was created by another pass.
+    if (error_payload_variable_clear_ == 0) {
+        const Variable* payload_var = type_manager_.FindVariableById(module_.error_payload_variable_id_);
+        assert(payload_var);
+        const Type* payload_struct_type = type_manager_.FindTypeById(payload_var->type_.inst_.Word(3));
+        assert(payload_struct_type && payload_struct_type->spv_type_ == SpvType::kStruct);
 
         const uint32_t uint32_0_id = type_manager_.GetConstantZeroUint32().Id();
         const uint32_t constant_id = module_.TakeNextId();
         {
-            auto new_inst = std::make_unique<Instruction>(8, spv::OpConstantComposite);
-            new_inst->Fill({struct_type.Id(), constant_id, uint32_0_id, uint32_0_id, uint32_0_id, uint32_0_id, uint32_0_id});
-            const Constant& clear_constant = type_manager_.AddConstant(std::move(new_inst), struct_type);
+            auto clear_inst = std::make_unique<Instruction>(8, spv::OpConstantComposite);
+            clear_inst->Fill({ payload_struct_type->Id(), constant_id, uint32_0_id, uint32_0_id, uint32_0_id, uint32_0_id, uint32_0_id });
+            const Constant& clear_constant = type_manager_.AddConstant(std::move(clear_inst), *payload_struct_type);
             error_payload_variable_clear_ = clear_constant.Id();
         }
     }
