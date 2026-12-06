@@ -37,6 +37,8 @@ const static OfflineFunction kOfflineFunctionBindless = {"inst_descriptor_indexi
                                                          instrumentation_descriptor_indexing_oob_comp_function_1_offset};
 const static OfflineFunction kOfflineFunctionBindlessCombined = {"inst_descriptor_indexing_oob_bindless_combined_image_sampler",
                                                                  instrumentation_descriptor_indexing_oob_comp_function_2_offset};
+const static OfflineFunction kOfflineFunctionVariableCount = {"inst_descriptor_indexing_variable_count",
+                                                              instrumentation_descriptor_indexing_oob_comp_function_3_offset};
 
 DescriptorIndexingOOBPass::DescriptorIndexingOOBPass(Module& module) : Pass(module, kOfflineModule) { module.use_bda_ = true; }
 
@@ -49,6 +51,19 @@ uint32_t DescriptorIndexingOOBPass::GetLinkFunctionId(bool is_combined_image_sam
     } else {
         return GetLinkFunction(link_bindless_id_, kOfflineFunctionBindless);
     }
+}
+
+uint32_t DescriptorIndexingOOBPass::GetBindingLayoutSizeId(const BindingLayout& binding_layout, uint32_t set_id, BasicBlock& block,
+                                                           InstructionIt* inst_it) {
+    if (!binding_layout.variable_count) {
+        return type_manager_.GetConstantUInt32(binding_layout.count).Id();  // normal case
+    }
+    // find the VARIABLE_DESCRIPTOR_COUNT value in the shader at runtime
+    const uint32_t uint32_type = type_manager_.GetTypeInt(32, false).Id();
+    const uint32_t function_def = GetLinkFunction(link_variable_count_id_, kOfflineFunctionVariableCount);
+    const uint32_t result_id = module_.TakeNextId();
+    block.CreateInstruction(spv::OpFunctionCall, {uint32_type, result_id, function_def, set_id}, inst_it);
+    return result_id;
 }
 
 uint32_t DescriptorIndexingOOBPass::CreateFunctionCall(BasicBlock& block, InstructionIt* inst_it, const InstructionMeta& meta) {
@@ -92,7 +107,7 @@ uint32_t DescriptorIndexingOOBPass::CreateFunctionCall(BasicBlock& block, Instru
 
     const auto& layout_lut = module_.interface_.instrumentation_dsl.set_index_to_bindings_layout_lut;
     BindingLayout binding_layout = layout_lut[interface.set][interface.binding];
-    const Constant& binding_layout_size = type_manager_.GetConstantUInt32(binding_layout.count);
+    const uint32_t binding_layout_size_id = GetBindingLayoutSizeId(binding_layout, set_constant.Id(), block, inst_it);
     const Constant& binding_layout_offset = type_manager_.GetConstantUInt32(binding_layout.start);
 
     const uint32_t inst_position = meta.target_instruction->GetPositionOffset();
@@ -104,7 +119,7 @@ uint32_t DescriptorIndexingOOBPass::CreateFunctionCall(BasicBlock& block, Instru
 
     block.CreateInstruction(spv::OpFunctionCall,
                             {bool_type, function_result, function_def, inst_position_id, set_constant.Id(), binding_constant.Id(),
-                             descriptor_index_id, binding_layout_size.Id(), binding_layout_offset.Id()},
+                             descriptor_index_id, binding_layout_size_id, binding_layout_offset.Id()},
                             inst_it);
 
     module_.need_log_error_ = true;
@@ -123,13 +138,14 @@ uint32_t DescriptorIndexingOOBPass::CreateFunctionCall(BasicBlock& block, Instru
         const uint32_t sampler_descriptor_index_id = CastToUint32(descriptor_path.sampler_index_id, block, inst_it);
 
         BindingLayout sampler_binding_layout = layout_lut[sampler_interface.set][sampler_interface.binding];
-        const Constant& sampler_binding_layout_size = type_manager_.GetConstantUInt32(sampler_binding_layout.count);
+        const uint32_t sampler_binding_layout_size_id =
+            GetBindingLayoutSizeId(sampler_binding_layout, sampler_set_constant.Id(), block, inst_it);
         const Constant& sampler_binding_layout_offset = type_manager_.GetConstantUInt32(sampler_binding_layout.start);
 
         block.CreateInstruction(
             spv::OpFunctionCall,
             {bool_type, valid_sampler, function_def, inst_position_id, sampler_set_constant.Id(), sampler_binding_constant.Id(),
-             sampler_descriptor_index_id, sampler_binding_layout_size.Id(), sampler_binding_layout_offset.Id()},
+             sampler_descriptor_index_id, sampler_binding_layout_size_id, sampler_binding_layout_offset.Id()},
             inst_it);
 
         function_result = module_.TakeNextId();  // valid_both
@@ -145,12 +161,17 @@ bool DescriptorIndexingOOBPass::RequiresInstrumentation(const Function& function
         return false;
     }
 
+    const DescriptorInterface& interface = meta.access_path->variable->interface_;
+    const BindingLayout& binding_layout =
+        module_.interface_.instrumentation_dsl.set_index_to_bindings_layout_lut[interface.set][interface.binding];
+
     // guaranteed to be valid already, save compiler time optimizing the check out
-    if (!meta.access_path->pointer_type->IsArray() && !module_.has_bindless_descriptors_) {
+    // (a variable count binding is not, it can be allocated with zero descriptors)
+    if (!meta.access_path->pointer_type->IsArray() && !module_.has_bindless_descriptors_ && !binding_layout.variable_count) {
         return false;
     }
 
-    if (meta.access_path->variable->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
+    if (interface.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return false;
     }

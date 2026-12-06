@@ -34,6 +34,7 @@ layout(buffer_reference, buffer_reference_align = 8, scalar) buffer InitializedS
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) buffer BoundDescriptorSetsSSBO {
     InitializedStatus descriptor_init_status;
     DescriptorEncodings descriptor_encodings[kDebugInputBindlessMaxDescSets];
+    uint variable_descriptor_counts[kDebugInputBindlessMaxDescSets];
 } gpuav;
 
 // Unlike the bindless version, we don't need to check for Uninitialized and Destroyed descriptors.
@@ -150,4 +151,12 @@ bool inst_descriptor_indexing_oob_bindless_combined_image_sampler(const uint ins
         return false;
     }
     return true;
+}
+
+// Only called for VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT bindings
+// the result is passed as |binding_layout_size|
+// This is done so we only pay the runtime shader cost if the use variable descriptor count
+// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13667
+uint inst_descriptor_indexing_variable_count(const uint desc_set) {
+    return gpuav.variable_descriptor_counts[desc_set];
 }
