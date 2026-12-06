@@ -58,11 +58,12 @@ void DescriptorSetSubState::BuildBindingLayouts() {
             start += binding->count;
         }
     }
+    descriptor_count_ = start;
 }
 
 void DescriptorSetSubState::CreateDescriptorEncodingBuffer() {
     VkBufferCreateInfo buffer_info = vku::InitStruct<VkBufferCreateInfo>();
-    buffer_info.size = base.GetNonInlineDescriptorCount() * sizeof(shader::DescriptorEncoding);
+    buffer_info.size = descriptor_count_ * sizeof(shader::DescriptorEncoding);
     buffer_info.usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 
     // The descriptor state buffer can be very large (4mb+ in some games). Allocating it as HOST_CACHED
@@ -331,7 +332,7 @@ VkDeviceAddress DescriptorSetSubState::GetDescriptorEncodingsAddress(Validator& 
     std::lock_guard guard(state_lock_);
     const uint32_t current_version = current_version_.load();
 
-    if (base.GetNonInlineDescriptorCount() == 0) {
+    if (descriptor_count_ == 0) {
         // no descriptors
         return 0;
     }

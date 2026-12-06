@@ -35,6 +35,8 @@ struct BoundDescriptorSetsSSBO {
     // Used to know if descriptors are initialized or not
     VkDeviceAddress descriptor_init_status;
     VkDeviceAddress descriptor_encodings[kDebugInputBindlessMaxDescSets];
+    // From VkDescriptorSetVariableDescriptorCountAllocateInfo
+    uint32_t variable_descriptor_counts[kDebugInputBindlessMaxDescSets];
 };
 
 // Outputs

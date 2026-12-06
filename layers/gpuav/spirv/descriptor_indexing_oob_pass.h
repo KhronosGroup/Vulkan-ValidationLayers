@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 #include "pass.h"
+#include "interface.h"
 
 namespace gpuav {
 namespace spirv {
@@ -43,6 +44,8 @@ class DescriptorIndexingOOBPass : public Pass {
     uint32_t CreateFunctionCall(BasicBlock& block, InstructionIt* inst_it, const InstructionMeta& meta);
 
     uint32_t GetLinkFunctionId(bool is_combined_image_sampler);
+    uint32_t GetBindingLayoutSizeId(const BindingLayout& binding_layout, uint32_t set_id, BasicBlock& block,
+                                    InstructionIt* inst_it);
 
     // < original ID, new CopyObject ID >
     vvl::unordered_map<uint32_t, uint32_t> copy_object_map_;
@@ -56,6 +59,7 @@ class DescriptorIndexingOOBPass : public Pass {
     uint32_t link_bindless_id_ = 0;
     uint32_t link_bindless_combined_image_sampler_id_ = 0;
     uint32_t link_non_bindless_id_ = 0;
+    uint32_t link_variable_count_id_ = 0;
 };
 
 }  // namespace spirv

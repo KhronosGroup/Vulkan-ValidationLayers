@@ -48,12 +48,15 @@ class DescriptorSetSubState : public vvl::DescriptorSetSubState {
     VkDeviceAddress GetDescriptorEncodingsAddress(Validator& gpuav);
 
     const std::vector<gpuav::spirv::BindingLayout> &GetBindingLayouts() const { return binding_layouts_; }
+    // Uses the allocated count of a variable count binding, not the layout's
+    uint32_t GetDescriptorCount() const { return descriptor_count_; }
 
   private:
     void BuildBindingLayouts();
     void CreateDescriptorEncodingBuffer();
 
     std::vector<gpuav::spirv::BindingLayout> binding_layouts_;
+    uint32_t descriptor_count_ = 0;
 
     // Since we will re-bind the same descriptor set many times, keeping a version allows us to know if things have changed and
     // worth re-saving the new information

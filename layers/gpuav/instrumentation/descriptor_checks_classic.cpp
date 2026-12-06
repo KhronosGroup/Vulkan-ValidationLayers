@@ -165,14 +165,20 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
             const uint32_t error_sub_code = GetSubError(error_record);
             switch (error_sub_code) {
                 case kErrorSubCode_DescriptorIndexing_Bounds: {
+                    const auto& dsl = descriptor_sets[set_num]->Layout();
                     strm << "(set = " << set_num << ", binding = " << binding_num << ") Index of " << descriptor_index
                          << " used to index descriptor array of length " << array_length << ".";
+                    if (dsl.GetDescriptorBindingFlagsFromBinding(binding_num) &
+                        VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT) {
+                        strm << "\nHint: The length comes from VkDescriptorSetVariableDescriptorCountAllocateInfo, the layout "
+                                "descriptorCount is "
+                             << dsl.GetDescriptorCountFromBinding(binding_num) << ".";
+                    }
                     out_error.vuid = vvl::CreateActionVuid(loc.function, vvl::ActionVUID::DESCRIPTOR_INDEX_OOB_10068);
                     error_found = true;
                 } break;
 
                 case kErrorSubCode_DescriptorIndexing_Uninitialized: {
-                    const auto& dsl = descriptor_sets[set_num]->Layout();
                     strm << "(set = " << set_num << ", binding = " << binding_num << ") Descriptor index " << descriptor_index
                          << " is uninitialized.";
 
@@ -180,12 +186,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                         strm << " (There is no array, but descriptor is viewed as having an array of length 1)";
                     }
 
-                    const VkDescriptorBindingFlags binding_flags = dsl.GetDescriptorBindingFlagsFromBinding(binding_num);
-                    if (binding_flags & VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT) {
-                        strm << " VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT was used and the original descriptorCount ("
-                             << dsl.GetDescriptorCountFromBinding(binding_num)
-                             << ") could have been reduced during AllocateDescriptorSets.";
-                    } else if (gpuav.enabled_features.nullDescriptor) {
+                    if (gpuav.enabled_features.nullDescriptor) {
                         strm << " nullDescriptor feature is on, but vkUpdateDescriptorSets was not called with VK_NULL_HANDLE for "
                                 "this "
                                 "descriptor.";
@@ -354,6 +355,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
             if (!bound_ds) {
                 continue;
             }
+            desc_sets_ssbo->variable_descriptor_counts[bound_ds_i] = bound_ds->GetVariableDescriptorCount();
 
             if (bound_ds->IsUpdateAfterBind()) {
                 continue;

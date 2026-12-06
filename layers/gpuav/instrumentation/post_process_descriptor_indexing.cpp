@@ -111,11 +111,11 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                 if (auto found =
                         cb_submit_info.bound_desc_sets_to_pp_buffer_map->find(desc_binding_cmd.bound_descriptor_sets[ds_i]);
                     found == cb_submit_info.bound_desc_sets_to_pp_buffer_map->end()) {
-                    // DescriptorSetSubState::GetPostProcessBufferSize() used to do a "auto guard = Lock()"
-                    // But the lock was only guarding against GPU-AV sub state, not the base state, so
-                    // base.GetNonInlineDescriptorCount() access were not fully protected
+                    // Matches GetBindingLayouts(), which uses the allocated variable descriptor count.
+                    // An OOB index only stays inside this buffer if the descriptor indexing OOB check wraps the access
+                    // (via safe mode) otherwise the shader writes past the end
                     const VkDeviceSize pp_buffer_size =
-                        desc_set_state.base.GetNonInlineDescriptorCount() * sizeof(shader::PostProcessDescriptorIndexSlot);
+                        desc_set_state.GetDescriptorCount() * sizeof(shader::PostProcessDescriptorIndexSlot);
 
                     if (pp_buffer_size == 0) {
                         continue;

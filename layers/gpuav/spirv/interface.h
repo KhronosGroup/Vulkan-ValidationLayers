@@ -56,10 +56,11 @@ namespace spirv {
 // the instrumentation.
 //
 // ** With Variable Descriptor Count, the buffer will only get smaller from the end.
-//    We will still validate as being "uninitialized" in that case.
+//    The actual count is only known per descriptor set, so it is read from BoundDescriptorSetsSSBO at runtime.
 struct BindingLayout {
     uint32_t start;
     uint32_t count;
+    bool variable_count = false;
 };
 
 // When instrumenting, we need information about the array of VkDescriptorSetLayouts. The core issue is that for pipelines, we
