@@ -76,6 +76,12 @@ bool CoreChecks::VerifyBoundMemoryIsDeviceVisible(const vvl::DeviceMemory* memor
 bool CoreChecks::ValidateMemoryIsBoundToImage(const LogObjectList& objlist, const vvl::Image& image_state, const Location& loc,
                                               const char* vuid) const {
     bool result = false;
+    if (image_state.Destroyed()) {
+        // Can be reached through a still-valid VkImageView whose VkImage was destroyed
+        // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/10549
+        result |= LogError(vuid, objlist, loc, "(%s) was destroyed.", FormatHandle(image_state).c_str());
+        return result;
+    }
     if (image_state.create_from_swapchain != VK_NULL_HANDLE) {
         if (!image_state.bind_swapchain) {
             result |= LogError(vuid, objlist, loc,

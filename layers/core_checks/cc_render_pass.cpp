@@ -3128,6 +3128,12 @@ bool CoreChecks::ValidateRenderingAttachmentInfo(const core::RenderingAttachment
     }
     const vvl::ImageView& image_view_state = *vvl_attachment.image_view_state;
 
+    if (image_view_state.image_state) {
+        skip |= ValidateMemoryIsBoundToImage(vvl_attachment.GetObjectList(), *image_view_state.image_state,
+                                             vvl_attachment.Loc().dot(Field::imageView),
+                                             "UNASSIGNED-VkRenderingAttachmentInfo-BoundResourceFreedMemoryAccess");
+    }
+
     skip |= ValidateRenderingAttachmentInfoResolveMode(vvl_attachment);
     skip |= ValidateRenderingAttachmentInfoMultisampledResolveMode(vvl_attachment);
     skip |= ValidateRenderingAttachmentInfoFeedbackLoop(vvl_attachment);
@@ -5317,11 +5323,10 @@ bool CoreChecks::ValidateFrameBufferAttachments(const VkFramebufferCreateInfo& c
         }
 
         // Verify that image memory is valid
-        if (auto image_data = Get<vvl::Image>(ivci.image)) {
-            // VU being worked on https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/5598
-            skip |= ValidateMemoryIsBoundToImage(LogObjectList(ivci.image), *image_data, attachment_loc,
-                                                 "UNASSIGNED-VkFramebufferCreateInfo-BoundResourceFreedMemoryAccess");
-        }
+        // VU being worked on https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/5598
+        // Use the view's reference because the image may already be removed from the map if it was destroyed
+        skip |= ValidateMemoryIsBoundToImage(LogObjectList(ivci.image), *image_state, attachment_loc,
+                                             "UNASSIGNED-VkFramebufferCreateInfo-BoundResourceFreedMemoryAccess");
 
         // Verify that view only has a single mip level
         if (subresource_range.levelCount != 1) {
