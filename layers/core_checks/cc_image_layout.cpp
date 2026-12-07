@@ -873,9 +873,11 @@ bool CoreChecks::ValidateFramebufferAndRenderPassLayouts(const vvl::CommandBuffe
 
 bool CoreChecks::ValidateRenderingAttachmentCurrentLayout(const core::RenderingAttachment& vvl_attachment) const {
     bool skip = false;
-    if (disabled[image_layout_validation]) {
+    if (disabled[image_layout_validation] || !vvl_attachment.cb_state) {
+        // vkGetDynamicRenderingTilePropertiesQCOM has no command buffer, so there is no tracked layout to check
         return skip;
     }
+    const vvl::CommandBuffer& cb_state = *vvl_attachment.cb_state;
 
     for (const bool resolve : {false, true}) {
         if (resolve && vvl_attachment.info.resolveMode == VK_RESOLVE_MODE_NONE) {
@@ -886,7 +888,7 @@ bool CoreChecks::ValidateRenderingAttachmentCurrentLayout(const core::RenderingA
             continue;
         }
         const vvl::Image& image_state = *image_view_state->image_state;
-        const auto image_layout_map = vvl_attachment.cb_state.GetImageLayoutMap(image_state.VkHandle());
+        const auto image_layout_map = cb_state.GetImageLayoutMap(image_state.VkHandle());
         if (!image_layout_map) {
             continue;
         };

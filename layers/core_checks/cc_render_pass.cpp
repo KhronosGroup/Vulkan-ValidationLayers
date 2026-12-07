@@ -4124,6 +4124,85 @@ bool CoreChecks::ValidateBeginRenderingMultisampledRenderToSingleSampled(const L
     return skip;
 }
 
+// Shared by vkCmdBeginRendering and vkGetDynamicRenderingTilePropertiesQCOM
+// QCOM extension can query, so |cb_state| can be null
+bool CoreChecks::ValidateRenderingInfo(const vvl::CommandBuffer* cb_state, const LogObjectList& objlist,
+                                       const VkRenderingInfo& rendering_info, const Location& rendering_info_loc) const {
+    bool skip = false;
+
+    // --- Color
+    for (uint32_t i = 0; i < rendering_info.colorAttachmentCount; ++i) {
+        const core::RenderingAttachment color_attachment(*this, cb_state, rendering_info, rendering_info.pColorAttachments[i],
+                                                         core::RenderingAttachment::Type::Color, objlist,
+                                                         rendering_info_loc.dot(Field::pColorAttachments, i));
+        skip |= ValidateBeginRenderingColorAttachment(color_attachment);
+    }
+
+    // --- Depth
+    std::optional<core::RenderingAttachment> depth_attachment;
+    if (rendering_info.pDepthAttachment) {
+        depth_attachment.emplace(*this, cb_state, rendering_info, *rendering_info.pDepthAttachment,
+                                 core::RenderingAttachment::Type::Depth, objlist, rendering_info_loc.dot(Field::pDepthAttachment));
+        skip |= ValidateBeginRenderingDepthAttachment(*depth_attachment);
+    }
+
+    // --- Stencil
+    std::optional<core::RenderingAttachment> stencil_attachment;
+    if (rendering_info.pStencilAttachment) {
+        stencil_attachment.emplace(*this, cb_state, rendering_info, *rendering_info.pStencilAttachment,
+                                   core::RenderingAttachment::Type::Stencil, objlist,
+                                   rendering_info_loc.dot(Field::pStencilAttachment));
+        skip |= ValidateBeginRenderingStencilAttachment(*stencil_attachment);
+    }
+
+    if (depth_attachment.has_value() && stencil_attachment.has_value()) {
+        skip |= ValidateBeginRenderingDepthAndStencilAttachment(*depth_attachment, *stencil_attachment);
+    }
+
+    // VK_AMD_mixed_attachment_samples / VK_NV_framebuffer_mixed_samples / VK_EXT_multisampled_render_to_single_sampled
+    skip |= ValidateBeginRenderingSampleCount(objlist, rendering_info, rendering_info_loc);
+
+    // VK_KHR_device_group
+    skip |= ValidateBeginRenderingDeviceGroup(objlist, rendering_info, rendering_info_loc);
+
+    // VK_EXT_fragment_density_map
+    if (const auto* fdm_attachment_info =
+            vku::FindStructInPNextChain<VkRenderingFragmentDensityMapAttachmentInfoEXT>(rendering_info.pNext)) {
+        skip |= ValidateBeginRenderingFragmentDensityMap(objlist, *fdm_attachment_info, rendering_info, rendering_info_loc);
+    }
+
+    // VK_KHR_fragment_shading_rate
+    if (const auto* fsr_attachment_info =
+            vku::FindStructInPNextChain<VkRenderingFragmentShadingRateAttachmentInfoKHR>(rendering_info.pNext)) {
+        skip |= ValidateBeginRenderingFragmentShadingRate(objlist, *fsr_attachment_info, rendering_info, rendering_info_loc);
+    }
+
+    // VK_ARM_performance_counters_by_region
+    if (const auto counters_begin_info =
+            vku::FindStructInPNextChain<VkRenderPassPerformanceCountersByRegionBeginInfoARM>(rendering_info.pNext)) {
+        uint32_t layer_or_view_count = 0;
+        if (rendering_info.viewMask != 0) {
+            layer_or_view_count = MostSignificantBit(rendering_info.viewMask) + 1;
+        } else {
+            layer_or_view_count = rendering_info.layerCount;
+        }
+
+        skip |= ValidateRenderPassPerformanceCountersByRegionBeginInfo(*counters_begin_info, objlist, 1u, layer_or_view_count,
+                                                                       rendering_info.renderArea, rendering_info_loc);
+    }
+
+    // VK_QCOM_tile_shading
+    if (enabled_features.tileShading) {
+        if (const auto* rp_tile_shading_ci =
+                vku::FindStructInPNextChain<VkRenderPassTileShadingCreateInfoQCOM>(rendering_info.pNext)) {
+            skip |= ValidateRenderingInfoTileShadingCreateInfo(cb_state, objlist, *rp_tile_shading_ci, rendering_info,
+                                                               rendering_info_loc);
+        }
+    }
+
+    return skip;
+}
+
 bool CoreChecks::PreCallValidateCmdBeginRendering(VkCommandBuffer commandBuffer, const VkRenderingInfo* pRenderingInfo,
                                                   const ErrorObject& error_obj) const {
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
@@ -4139,76 +4218,20 @@ bool CoreChecks::PreCallValidateCmdBeginRendering(VkCommandBuffer commandBuffer,
                          "buffer.\nHint: This can be allowed if the nestedCommandBuffer feature is enabled.");
     }
 
-    // --- Color
-    for (uint32_t i = 0; i < pRenderingInfo->colorAttachmentCount; ++i) {
-        const core::RenderingAttachment color_attachment(*cb_state, *pRenderingInfo, pRenderingInfo->pColorAttachments[i],
-                                                         rendering_info_loc.dot(Field::pColorAttachments, i),
-                                                         core::RenderingAttachment::Type::Color);
-        skip |= ValidateBeginRenderingColorAttachment(color_attachment);
-    }
-
-    // --- Depth
-    std::optional<core::RenderingAttachment> depth_attachment;
-    if (pRenderingInfo->pDepthAttachment) {
-        depth_attachment.emplace(*cb_state, *pRenderingInfo, *pRenderingInfo->pDepthAttachment,
-                                 rendering_info_loc.dot(Field::pDepthAttachment), core::RenderingAttachment::Type::Depth);
-        skip |= ValidateBeginRenderingDepthAttachment(*depth_attachment);
-    }
-
-    // --- Stencil
-    std::optional<core::RenderingAttachment> stencil_attachment;
-    if (pRenderingInfo->pStencilAttachment) {
-        stencil_attachment.emplace(*cb_state, *pRenderingInfo, *pRenderingInfo->pStencilAttachment,
-                                   rendering_info_loc.dot(Field::pStencilAttachment), core::RenderingAttachment::Type::Stencil);
-        skip |= ValidateBeginRenderingStencilAttachment(*stencil_attachment);
-    }
-
-    if (depth_attachment.has_value() && stencil_attachment.has_value()) {
-        skip |= ValidateBeginRenderingDepthAndStencilAttachment(*depth_attachment, *stencil_attachment);
-    }
+    const LogObjectList objlist(commandBuffer);
+    skip |= ValidateRenderingInfo(cb_state.get(), objlist, *pRenderingInfo, rendering_info_loc);
 
     skip |= ValidateBeginRenderingResume(*cb_state, *pRenderingInfo, rendering_info_loc);
 
-    const LogObjectList objlist(commandBuffer);
+    return skip;
+}
 
-    // VK_AMD_mixed_attachment_samples / VK_NV_framebuffer_mixed_samples / VK_EXT_multisampled_render_to_single_sampled
-    skip |= ValidateBeginRenderingSampleCount(objlist, *pRenderingInfo, rendering_info_loc);
-
-    // VK_KHR_device_group
-    skip |= ValidateBeginRenderingDeviceGroup(objlist, *pRenderingInfo, rendering_info_loc);
-
-    // VK_EXT_fragment_density_map
-    if (const auto* fdm_attachment_info =
-            vku::FindStructInPNextChain<VkRenderingFragmentDensityMapAttachmentInfoEXT>(pRenderingInfo->pNext)) {
-        skip |= ValidateBeginRenderingFragmentDensityMap(objlist, *fdm_attachment_info, *pRenderingInfo, rendering_info_loc);
-    }
-
-    // VK_KHR_fragment_shading_rate
-    if (const auto* fsr_attachment_info =
-            vku::FindStructInPNextChain<VkRenderingFragmentShadingRateAttachmentInfoKHR>(pRenderingInfo->pNext)) {
-        skip |= ValidateBeginRenderingFragmentShadingRate(objlist, *fsr_attachment_info, *pRenderingInfo, rendering_info_loc);
-    }
-
-    // VK_ARM_performance_counters_by_region
-    if (const auto counters_begin_info =
-            vku::FindStructInPNextChain<VkRenderPassPerformanceCountersByRegionBeginInfoARM>(pRenderingInfo->pNext)) {
-        uint32_t layer_or_view_count = 0;
-        if (pRenderingInfo->viewMask != 0) {
-            layer_or_view_count = MostSignificantBit(pRenderingInfo->viewMask) + 1;
-        } else {
-            layer_or_view_count = pRenderingInfo->layerCount;
-        }
-
-        skip |= ValidateRenderPassPerformanceCountersByRegionBeginInfo(*counters_begin_info, objlist, 1u, layer_or_view_count,
-                                                                       pRenderingInfo->renderArea, rendering_info_loc);
-    }
-
-    // VK_QCOM_tile_shading
-    if (const auto* rp_tile_shading_ci =
-            vku::FindStructInPNextChain<VkRenderPassTileShadingCreateInfoQCOM>(pRenderingInfo->pNext)) {
-        skip |= ValidateBeginRenderingTileShadingCreateInfo(*cb_state, *rp_tile_shading_ci, *pRenderingInfo, rendering_info_loc);
-    }
-
+bool CoreChecks::PreCallValidateGetDynamicRenderingTilePropertiesQCOM(VkDevice device, const VkRenderingInfo* pRenderingInfo,
+                                                                      VkTilePropertiesQCOM* pProperties,
+                                                                      const ErrorObject& error_obj) const {
+    bool skip = false;
+    const LogObjectList objlist(device);
+    skip |= ValidateRenderingInfo(nullptr, objlist, *pRenderingInfo, error_obj.location.dot(Field::pRenderingInfo));
     return skip;
 }
 
@@ -4744,19 +4767,18 @@ bool CoreChecks::ValidateBeginRenderingDepthAndStencilAttachment(const core::Ren
     return skip;
 }
 
-bool CoreChecks::ValidateBeginRenderingTileShadingCreateInfo(const vvl::CommandBuffer& cb_state,
-                                                             const VkRenderPassTileShadingCreateInfoQCOM& rp_tile_shading_ci,
-                                                             const VkRenderingInfo& rendering_info,
-                                                             const Location& rendering_info_loc) const {
+bool CoreChecks::ValidateRenderingInfoTileShadingCreateInfo(const vvl::CommandBuffer* cb_state, const LogObjectList& objlist,
+                                                            const VkRenderPassTileShadingCreateInfoQCOM& rp_tile_shading_ci,
+                                                            const VkRenderingInfo& rendering_info,
+                                                            const Location& rendering_info_loc) const {
     bool skip = false;
     const bool has_rp_enable_bit = (rp_tile_shading_ci.flags & VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM) != 0;
-    const bool has_rp_per_tile_exec_bit = (rp_tile_shading_ci.flags & VK_TILE_SHADING_RENDER_PASS_PER_TILE_EXECUTION_BIT_QCOM) != 0;
     const auto* fragment_density_map_info =
             vku::FindStructInPNextChain<VkRenderingFragmentDensityMapAttachmentInfoEXT>(rendering_info.pNext);
 
     if (fragment_density_map_info && fragment_density_map_info->imageView != VK_NULL_HANDLE && has_rp_enable_bit) {
-        const LogObjectList objlist(cb_state.Handle(), fragment_density_map_info->imageView);
-        skip |= LogError("VUID-VkRenderingInfo-imageView-10643", objlist,
+        const LogObjectList fdm_objlist(objlist, fragment_density_map_info->imageView);
+        skip |= LogError("VUID-VkRenderingInfo-imageView-10643", fdm_objlist,
                          rendering_info_loc.pNext(Struct::VkRenderingFragmentDensityMapAttachmentInfoEXT, Field::imageView),
                          "is not VK_NULL_HANDLE, but VkRenderPassTileShadingCreateInfoQCOM::flags (%s) includes "
                          "VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM bit.",
@@ -4766,29 +4788,35 @@ bool CoreChecks::ValidateBeginRenderingTileShadingCreateInfo(const vvl::CommandB
     for (uint32_t index = 0; index < rendering_info.colorAttachmentCount; ++index) {
         if (rendering_info.pColorAttachments[index].resolveMode == VK_RESOLVE_MODE_EXTERNAL_FORMAT_DOWNSAMPLE_BIT_ANDROID &&
             has_rp_enable_bit) {
-            const LogObjectList objlist(cb_state.Handle(), rendering_info.pColorAttachments[index].resolveImageView);
-            skip |= LogError("VUID-VkRenderingInfo-resolveMode-10644", objlist,
-                             rendering_info_loc.dot(Field::pColorAttachments, index).dot(Field::resolveMode),
-                             "is VK_RESOLVE_MODE_EXTERNAL_FORMAT_DOWNSAMPLE_BIT_ANDROID, but "
-                             "VkRenderPassTileShadingCreateInfoQCOM::flags (%s) includes VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM bit",
-                             string_VkTileShadingRenderPassFlagsQCOM(rp_tile_shading_ci.flags).c_str());
+            const LogObjectList resolve_objlist(objlist, rendering_info.pColorAttachments[index].resolveImageView);
+            skip |= LogError(
+                "VUID-VkRenderingInfo-resolveMode-10644", resolve_objlist,
+                rendering_info_loc.dot(Field::pColorAttachments, index).dot(Field::resolveMode),
+                "is VK_RESOLVE_MODE_EXTERNAL_FORMAT_DOWNSAMPLE_BIT_ANDROID, but "
+                "VkRenderPassTileShadingCreateInfoQCOM::flags (%s) includes VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM bit",
+                string_VkTileShadingRenderPassFlagsQCOM(rp_tile_shading_ci.flags).c_str());
         }
     }
 
-    if (has_rp_enable_bit && (cb_state.begin_info_flags & VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT) != 0) {
-        skip |= LogError("VUID-vkCmdBeginRendering-flags-10641", cb_state.Handle(),
-                         rendering_info_loc.pNext(Struct::VkRenderPassTileShadingCreateInfoQCOM, Field::flags),
-                         "(%s) includes VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM bit, but commandBuffer "
-                         "is being recorded with VkCommandBufferUsageFlags (%s).",
-                         string_VkTileShadingRenderPassFlagsQCOM(rp_tile_shading_ci.flags).c_str(),
-                         string_VkCommandBufferUsageFlags(cb_state.begin_info_flags).c_str());
-    }
+    // Command buffer state is not available in vkGetDynamicRenderingTilePropertiesQCOM
+    if (cb_state) {
+        const bool has_rp_per_tile_exec_bit =
+            (rp_tile_shading_ci.flags & VK_TILE_SHADING_RENDER_PASS_PER_TILE_EXECUTION_BIT_QCOM) != 0;
+        if (has_rp_enable_bit && (cb_state->begin_info_flags & VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT) != 0) {
+            skip |= LogError("VUID-vkCmdBeginRendering-flags-10641", objlist,
+                             rendering_info_loc.pNext(Struct::VkRenderPassTileShadingCreateInfoQCOM, Field::flags),
+                             "(%s) includes VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM bit, but commandBuffer "
+                             "is being recorded with VkCommandBufferUsageFlags (%s).",
+                             string_VkTileShadingRenderPassFlagsQCOM(rp_tile_shading_ci.flags).c_str(),
+                             string_VkCommandBufferUsageFlags(cb_state->begin_info_flags).c_str());
+        }
 
-    if (has_rp_per_tile_exec_bit) {
-        skip |= LogError("VUID-vkCmdBeginRendering-flags-10642", cb_state.Handle(),
-                         rendering_info_loc.pNext(Struct::VkRenderPassTileShadingCreateInfoQCOM, Field::flags),
-                         "(%s) includes VK_TILE_SHADING_RENDER_PASS_PER_TILE_EXECUTION_BIT_QCOM bit.",
-                         string_VkTileShadingRenderPassFlagsQCOM(rp_tile_shading_ci.flags).c_str());
+        if (has_rp_per_tile_exec_bit) {
+            skip |= LogError("VUID-vkCmdBeginRendering-flags-10642", objlist,
+                             rendering_info_loc.pNext(Struct::VkRenderPassTileShadingCreateInfoQCOM, Field::flags),
+                             "(%s) includes VK_TILE_SHADING_RENDER_PASS_PER_TILE_EXECUTION_BIT_QCOM bit.",
+                             string_VkTileShadingRenderPassFlagsQCOM(rp_tile_shading_ci.flags).c_str());
+        }
     }
 
     return skip;

@@ -300,15 +300,19 @@ struct RenderingAttachment {
         Stencil,
     };
 
-    RenderingAttachment(const vvl::CommandBuffer& cb_state, const VkRenderingInfo& rendering_info,
-                        const VkRenderingAttachmentInfo& info, const Location& loc, Type type);
+    RenderingAttachment(const CoreChecks& validator, const vvl::CommandBuffer* cb_state, const VkRenderingInfo& rendering_info,
+                        const VkRenderingAttachmentInfo& info, Type type, const LogObjectList& objlist, const Location& loc);
 
-    const vvl::CommandBuffer& cb_state;
+    // can be null for vkGetDynamicRenderingTilePropertiesQCOM queries
+    const vvl::CommandBuffer* cb_state;
+
     const VkRenderingInfo& rendering_info;
 
     const VkRenderingAttachmentInfo& info;
-    vvl::LocationCapture loc;
     const Type type;
+
+    const LogObjectList& objlist;
+    vvl::LocationCapture loc;
 
     std::shared_ptr<const vvl::ImageView> image_view_state;
     std::shared_ptr<const vvl::ImageView> resolve_view_state;
