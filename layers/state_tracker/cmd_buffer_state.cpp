@@ -518,9 +518,6 @@ void CommandBuffer::NotifyInvalidate(const StateObject::NodeList& invalid_nodes,
             broken_bindings.emplace(invalid_nodes[0]->Handle(), log_list);
         }
     }
-    for (auto& item : sub_states_) {
-        item.second->NotifyInvalidate(invalid_nodes, unlink);
-    }
     StateObject::NotifyInvalidate(invalid_nodes, unlink);
 }
 

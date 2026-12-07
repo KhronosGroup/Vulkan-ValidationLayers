@@ -89,12 +89,6 @@ class SyncEventsContext {
     void ApplyBarrier(const SyncExecScope& src, const SyncExecScope& dst, ResourceUsageTag tag);
     void ApplyTaggedWait(VkQueueFlags queue_flags, ResourceUsageTag tag);
 
-    void Destroy(const vvl::Event* event_state) {
-        auto sync_it = map_.find(event_state);
-        if (sync_it != map_.end()) {
-            map_.erase(sync_it);
-        }
-    }
     void Clear() { map_.clear(); }
     bool Empty() const { return map_.empty(); }
 

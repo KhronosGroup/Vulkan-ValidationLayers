@@ -1024,8 +1024,6 @@ class CommandBufferSubState {
     virtual void RecordDecodeVideo(vvl::VideoSession &vs_state, const VkVideoDecodeInfoKHR &decode_info, const Location &loc) {}
     virtual void RecordEncodeVideo(vvl::VideoSession &vs_state, const VkVideoEncodeInfoKHR &encode_info, const Location &loc) {}
 
-    virtual void NotifyInvalidate(const StateObject::NodeList &invalid_nodes, bool unlink) {}
-
     virtual void Submit(Queue& queue_state, const QueueSubmission& submission, uint32_t cb_index) {}
 
     VulkanTypedHandle Handle() const;

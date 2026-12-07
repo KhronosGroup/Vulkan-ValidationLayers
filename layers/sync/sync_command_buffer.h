@@ -263,7 +263,6 @@ class CommandBufferContext final : public ResourceUsageInfoProvider, public Debu
 
     ResourceUsageTag RecordNextSubpass(vvl::Func command);
     ResourceUsageTag RecordEndRenderPass(vvl::Func command);
-    void RecordDestroyEvent(vvl::Event* event_state);
 
     void RecordExecutedCommandBuffer(const CommandBufferRecordingPtr& secondary_recording);
 
@@ -359,8 +358,6 @@ class CommandBufferSubState : public vvl::CommandBufferSubState {
     CommandBufferContext cb_context;
 
     CommandBufferSubState(SyncValidator& dev, vvl::CommandBuffer& cb);
-
-    void NotifyInvalidate(const vvl::StateObject::NodeList& invalid_nodes, bool unlink) override;
 
     void End() override;
     void Reset(const Location& loc) override;
