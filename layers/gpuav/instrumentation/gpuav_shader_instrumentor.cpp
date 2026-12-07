@@ -839,7 +839,8 @@ void GpuShaderInstrumentor::PostCallRecordCreateShadersEXT(VkDevice device, uint
         }
 
         instrumented_shaders_map_.insert_or_assign(instrumentation_data.unique_shader_id, VK_NULL_HANDLE, VK_NULL_HANDLE,
-                                                   shader_handle, std::move(code), std::move(instrumentation_data.status.device));
+                                                   shader_handle, 0u, std::move(code),
+                                                   std::move(instrumentation_data.status.device));
     }
 }
 
@@ -1639,7 +1640,7 @@ void GpuShaderInstrumentor::PostCallRecordPipelineCreationShaderInstrumentation(
         }
 
         instrumented_shaders_map_.insert_or_assign(instrumentation_metadata.unique_shader_id, pipeline_state.VkHandle(),
-                                                   shader_module_handle, VK_NULL_HANDLE, std::move(code),
+                                                   shader_module_handle, VK_NULL_HANDLE, stage_state_i, std::move(code),
                                                    std::move(instrumentation_metadata.status.device));
         SubState(pipeline_state).instrumented_shader_ids.push_back(instrumentation_metadata.unique_shader_id);
     }
@@ -1849,7 +1850,7 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentationGP
                     original_spirv_copy = modified_module_state->spirv->words_;
                 }
                 instrumented_shaders_map_.insert_or_assign(unique_shader_id, modified_library_ci->pLibraries[modified_lib_i],
-                                                           instrumented_shader_module, VK_NULL_HANDLE,
+                                                           instrumented_shader_module, VK_NULL_HANDLE, stage_state_i,
                                                            std::move(original_spirv_copy), std::move(stage_status.device));
                 // Owned by the library, every pipeline linked with it re-uses the instrumented library
                 modified_lib_sub_state.instrumented_shader_ids.push_back(unique_shader_id);

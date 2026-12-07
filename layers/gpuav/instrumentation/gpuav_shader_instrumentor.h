@@ -67,6 +67,10 @@ struct InstrumentedShader {
     VkPipeline pipeline;
     VkShaderModule shader_module;
     VkShaderEXT shader_object;
+    // Index into vvl::Pipeline::stage_states (SPIR-V ids are only unique per module)
+    // Zero for shader objects
+    // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/9741
+    uint32_t stage_state_index;
     // We keep the original SPIR-V so we can match up where the error occurred to map to shader source files
     std::vector<uint32_t> original_spirv;
 
