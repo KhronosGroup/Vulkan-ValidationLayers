@@ -1802,14 +1802,19 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateBeginRenderingDepthAndStencilAttachment(const core::RenderingAttachment& depth_attachment,
                                                          const core::RenderingAttachment& stencil_attachment) const;
     bool ValidateBeginRenderingExternalDownsample(const core::RenderingAttachment& vvl_attachment) const;
-    bool ValidateBeginRenderingTileShadingCreateInfo(const vvl::CommandBuffer& cb_state,
-                                                     const VkRenderPassTileShadingCreateInfoQCOM& rp_tile_shading_ci,
-                                                     const VkRenderingInfo& rendering_info,
-                                                     const Location& rendering_info_loc) const;
+    bool ValidateRenderingInfoTileShadingCreateInfo(const vvl::CommandBuffer* cb_state, const LogObjectList& objlist,
+                                                    const VkRenderPassTileShadingCreateInfoQCOM& rp_tile_shading_ci,
+                                                    const VkRenderingInfo& rendering_info,
+                                                    const Location& rendering_info_loc) const;
+    bool ValidateRenderingInfo(const vvl::CommandBuffer* cb_state, const LogObjectList& objlist,
+                               const VkRenderingInfo& rendering_info, const Location& rendering_info_loc) const;
     bool PreCallValidateCmdBeginRenderingKHR(VkCommandBuffer commandBuffer, const VkRenderingInfoKHR* pRenderingInfo,
                                              const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdBeginRendering(VkCommandBuffer commandBuffer, const VkRenderingInfo* pRenderingInfo,
                                           const ErrorObject& error_obj) const override;
+    bool PreCallValidateGetDynamicRenderingTilePropertiesQCOM(VkDevice device, const VkRenderingInfo* pRenderingInfo,
+                                                              VkTilePropertiesQCOM* pProperties,
+                                                              const ErrorObject& error_obj) const override;
     bool ValidateRenderingAttachmentInfo(const core::RenderingAttachment& vvl_attachment) const;
     bool ValidateRenderingAttachmentInfoResolveMode(const core::RenderingAttachment& vvl_attachment) const;
     bool ValidateRenderingAttachmentInfoMultisampledResolveMode(const core::RenderingAttachment& vvl_attachment) const;
