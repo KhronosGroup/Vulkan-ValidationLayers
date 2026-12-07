@@ -474,10 +474,10 @@ bool Device::ValidateSamplerCreateInfo(const VkSamplerCreateInfo& create_info, c
     }
 
     // Check mipLodBias to device limit
-    if (create_info.mipLodBias > phys_dev_props.limits.maxSamplerLodBias) {
+    if (std::abs(create_info.mipLodBias) > phys_dev_props.limits.maxSamplerLodBias) {
         skip |= LogError("VUID-VkSamplerCreateInfo-mipLodBias-01069", device, create_info_loc.dot(Field::mipLodBias),
-                         "(%f) is greater than maxSamplerLodBias (%f)", create_info.mipLodBias,
-                         phys_dev_props.limits.maxSamplerLodBias);
+                         "(%f) magnitude (%f) is greater than maxSamplerLodBias (%f)", create_info.mipLodBias,
+                         std::abs(create_info.mipLodBias), phys_dev_props.limits.maxSamplerLodBias);
     }
 
     if (vku::FindStructInPNextChain<VkSamplerYcbcrConversionInfo>(create_info.pNext)) {
