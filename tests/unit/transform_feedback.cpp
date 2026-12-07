@@ -1164,6 +1164,36 @@ TEST_F(NegativeTransformFeedback, InvalidCounterBuffers) {
     m_command_buffer.End();
 }
 
+TEST_F(NegativeTransformFeedback, BindIndividualBuffers) {
+    RETURN_IF_SKIP(InitBasicTransformFeedback());
+    InitRenderTarget();
+
+    CreatePipelineHelper pipe(*this);
+    auto vs = VkShaderObj::CreateFromASM(this, kXfbVsSource, VK_SHADER_STAGE_VERTEX_BIT);
+    pipe.shader_stages_[0] = vs.GetStageCreateInfo();
+    pipe.CreateGraphicsPipeline();
+
+    const VkBufferUsageFlags usage =
+        VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT | VK_BUFFER_USAGE_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT;
+    vkt::Buffer buffer_a(*m_device, 1024, usage);
+    vkt::Buffer buffer_b(*m_device, 1024, usage);
+    vkt::Buffer buffer_c(*m_device, 1024, usage);
+    const VkDeviceSize offsets[3] = {};
+    VkBuffer buffer_handles[] = {buffer_a, buffer_b, buffer_c};
+    const VkDeviceSize counter_offsets[3] = {128, 256, 512};
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderPass(m_renderPassBeginInfo);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    vk::CmdBindTransformFeedbackBuffersEXT(m_command_buffer, 0, 1, &buffer_a.handle(), offsets, nullptr);
+    vk::CmdBindTransformFeedbackBuffersEXT(m_command_buffer, 1, 1, &buffer_b.handle(), offsets, nullptr);
+    vk::CmdBindTransformFeedbackBuffersEXT(m_command_buffer, 2, 1, &buffer_c.handle(), offsets, nullptr);
+    vk::CmdBeginTransformFeedbackEXT(m_command_buffer, 0u, 3u, buffer_handles, counter_offsets);
+    vk::CmdEndTransformFeedbackEXT(m_command_buffer, 0u, 0u, nullptr, nullptr);
+    m_command_buffer.EndRenderPass();
+    m_command_buffer.End();
+}
+
 TEST_F(NegativeTransformFeedback, ExecuteSecondaryCommandBuffersWithDynamicRenderPass) {
     TEST_DESCRIPTION("Call CmdExecuteCommandBuffers when transform feedback is active");
     SetTargetApiVersion(VK_API_VERSION_1_3);

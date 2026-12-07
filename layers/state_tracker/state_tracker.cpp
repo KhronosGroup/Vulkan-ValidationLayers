@@ -6838,7 +6838,7 @@ void DeviceState::PostCallRecordCmdBindTransformFeedbackBuffersEXT(VkCommandBuff
                                                                    const VkDeviceSize* pOffsets, const VkDeviceSize* pSizes,
                                                                    const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    cb_state->transform_feedback_buffers_bound = bindingCount;
+    cb_state->transform_feedback_buffers_bound = std::max(cb_state->transform_feedback_buffers_bound, firstBinding + bindingCount);
 }
 
 void DeviceState::PostCallRecordCmdBindTransformFeedbackBuffers2EXT(VkCommandBuffer commandBuffer, uint32_t firstBinding,
@@ -6846,7 +6846,7 @@ void DeviceState::PostCallRecordCmdBindTransformFeedbackBuffers2EXT(VkCommandBuf
                                                                     const VkBindTransformFeedbackBuffer2InfoEXT* pBindingInfos,
                                                                     const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    cb_state->transform_feedback_buffers_bound = bindingCount;
+    cb_state->transform_feedback_buffers_bound = std::max(cb_state->transform_feedback_buffers_bound, firstBinding + bindingCount);
     for (uint32_t i = 0; i < bindingCount; ++i) {
         TrackDeviceAddressRange(*cb_state, pBindingInfos[i].addressRange.address, pBindingInfos[i].addressRange.size,
                                 VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT);
