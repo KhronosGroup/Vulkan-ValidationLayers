@@ -503,7 +503,7 @@ class ShaderObjectSubState : public vvl::ShaderObjectSubState {
     // Created and cached on first call, one per descriptor mode
     VkPipelineLayout GetPipelineLayoutUnion(const LastBound& last_bound, const Location& loc, vvl::DescriptorMode mode) const;
 
-    // We need to keep incase the user calls vkGetShaderBinaryDataEXT
+    // We need to keep in case the user calls vkGetShaderBinaryDataEXT
     vku::safe_VkShaderCreateInfoEXT original_create_info;
     VkShaderEXT original_handle = VK_NULL_HANDLE;
 

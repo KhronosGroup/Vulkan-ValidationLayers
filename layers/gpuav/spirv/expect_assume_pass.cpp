@@ -30,8 +30,8 @@ const static OfflineFunction kOfflineFunction = {"inst_assume_true", instrumenta
 
 // This currently only checks for OpAssumeKHR and NOT OpExpectKHR
 //
-// The origianl idea was to add both, but after more investigation decided that OpExpectKHR is a perf hint and at best would be
-// warning (not an error). In some shader is likley to be wrong and this would result in a lot of spam. Even if you decided to mute
+// The original idea was to add both, but after more investigation decided that OpExpectKHR is a perf hint and at best would be
+// warning (not an error). Some shaders are likely to be wrong and this would result in a lot of spam. Even if you decided to mute
 // the VUID, now we have an issue where our slot for errors are being consumed by a warning that might not be reported even.
 //
 // I still think it makes sense to keep this pass instead of folding into (the ever growing) sanitizer pass for now

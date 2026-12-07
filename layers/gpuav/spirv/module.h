@@ -147,7 +147,7 @@ class Module {
   private:
     // This is here to emulate the
     //  spirv-opt --set-spec-const-default-value <values> --freeze-spec-const --fold-spec-const-op-composite
-    // Normally done, but by doing it internally, we can both be faster (not re-prasing the SPIR-V) and most importantly, preserve
+    // Normally done, but by doing it internally, we can both be faster (not re-parsing the SPIR-V) and most importantly, preserve
     // the |position_offset| value to know the index of the instructions from the original operation
     void SetSpecConstantValue(Instruction* inst, const Type& type, vvl::unordered_map<uint32_t, uint32_t>& id_to_spec_id);
     bool ConstantFold(Instruction* inst, const Type& type);

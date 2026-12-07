@@ -119,7 +119,7 @@ bool DescriptorClassGeneralBufferPass::RequiresInstrumentation(const Function& f
     }
 
     if (meta.access_path->ac_indexes.empty()) {
-        // Apperently thie is possible, but not sure if this means we should consider this offset zero into the buffer, as that
+        // Apparently this is possible, but not sure if this means we should consider this offset zero into the buffer, as that
         // technically not allowed with typed pointers, so for now just skip these as seems no actual code generators produce this
         // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12618
         return false;

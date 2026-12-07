@@ -38,7 +38,7 @@ namespace spirv {
 static constexpr uint32_t kLinkedInstruction = vvl::kNoIndex32;
 
 // This constructor is really our "parse incoming SPIR-V" logic for GPU-AV
-// It will build up the Module object which will be modified, and when done, dumpped back out to SPIR-V
+// It will build up the Module object which will be modified, and when done, dumped back out to SPIR-V
 Module::Module(vvl::span<const uint32_t> words, DebugReport* debug_report, const DeviceSettings& settings,
                const InstrumentationInterface& interface, spirv::InstrumentationStatus& out_status)
     : type_manager_(*this),
@@ -112,7 +112,7 @@ Module::Module(vvl::span<const uint32_t> words, DebugReport* debug_report, const
                 break;
             case spv::OpLine:
             case spv::OpNoLine:
-                // OpLine must not be groupped in between other debug operations
+                // OpLine must not be grouped in between other debug operations
                 // https://github.com/KhronosGroup/SPIRV-Tools/issues/5513
                 types_values_constants_.emplace_back(std::move(new_inst));
                 break;
@@ -706,7 +706,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
                 case SpvType::kPointer: {
                     auto it = id_swap_map.find(new_inst->ResultId());
                     if (it != id_swap_map.end()) {
-                        // already had a OpTypeForwardPointer, so will automatically need a new a new OpTypePointer
+                        // already had a OpTypeForwardPointer, so will automatically need a new OpTypePointer
                         type_id = it->second;  // id_swap_map will just update with same value
                         new_inst->ReplaceResultId(type_id);
                         new_inst->ReplaceLinkedId(id_swap_map);
@@ -765,7 +765,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
 
         } else if (ConstantOperation(opcode) || IsSpecConstant(opcode)) {
             if (opcode == spv::OpSpecConstant) {
-                // Replace LinkConstants with a OpCostant
+                // Replace LinkConstants with a OpConstant
                 uint32_t new_op_constant[4];
                 new_op_constant[0] = (4 << 16) | spv::OpConstant;
                 new_op_constant[1] = new_inst->Word(1);
@@ -780,7 +780,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
                 }
                 new_inst.reset(new Instruction(new_op_constant, kLinkedInstruction));
             } else if (opcode == spv::OpSpecConstantOp) {
-                // Apply the SpecConstantOp and generate a new OpCostant
+                // Apply the SpecConstantOp and generate a new OpConstant
                 uint32_t new_op_constant[4];
                 new_op_constant[0] = (4 << 16) | spv::OpConstant;
                 new_op_constant[1] = new_inst->Word(1);
@@ -803,7 +803,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
             // time failing most the searches.
             //
             // If length is 5, it is a 64-bit constant, which we don't care about
-            // (we want lenght of 4 as that means it is 32-bit)
+            // (we want length of 4 as that means it is 32-bit)
             if (opcode == spv::OpConstant && new_inst->Length() == 4) {
                 const uint32_t constant_value = new_inst->Word(3);
                 if (type.spv_type_ == SpvType::kInt && type.meta_.scalar.bit_width == 32) {
@@ -832,8 +832,8 @@ void Module::LinkFunctions(const LinkInfo& info) {
             // Currently we use the fact the only private variable that are struct are for error payload
             if (pointer_type->spv_type_ == SpvType::kStruct && is_private_var &&
                 ((info.module.flags & UseErrorPayloadVariable) != 0)) {
-                // TODO - This a hack because SharedMemoryDataRace can inject init_shadow, but never have anything to validate, so
-                // we don't actually need the error logging
+                // TODO - This is a hack because SharedMemoryDataRace can inject init_shadow, but never have anything to
+                // validate, so we don't actually need the error logging
                 if (error_payload_variable_id_ != 0) {
                     // Variable already is in shader, just mark the new result ID
                     AddInterfaceVariables(error_payload_variable_id_, storage_class);
@@ -926,7 +926,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
         // Add function and copy all instructions to it, while adjusting any IDs
         Function& new_function = functions_.emplace_back(*this);
         // We make things simpler by just putting everything in the first BasicBlock
-        // (We need it in a block incase we want to alter this function later with something like DebugPrintf)
+        // (We need it in a block in case we want to alter this function later with something like DebugPrintf)
         BasicBlock* link_basic_block = nullptr;
         offset = link_function.offline.offset;
         while (offset < info.module.word_count) {
@@ -940,7 +940,7 @@ void Module::LinkFunctions(const LinkInfo& info) {
                 new_inst->UpdateWord(2, link_function.id);
                 // We originally tried to use DontInline...
                 // - Most drivers don't actually support it (NVIDIA 553.31+ supports it)
-                // - There is zero way to truely check if it supported or not
+                // - There is zero way to truly check if it supported or not
                 // - We reworked our functions to be smaller because we have to assume it will be inlined
                 //
                 // ... With all of that, we still "try" as it "should" be faster if it is not inlined

@@ -145,7 +145,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
             std::ostringstream strm;
 
             if (descriptor_binding_index == vvl::kNoIndex32) {
-                assert(false);  // This means we have hit a situtation where there are no descriptors bound
+                assert(false);  // This means we have hit a situation where there are no descriptors bound
                 return false;
             }
             const DescriptorSetBindings& desc_set_bindings = cb.shared_resources_cache.Get<DescriptorSetBindings>();
@@ -242,7 +242,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
             std::ostringstream strm;
 
             if (descriptor_binding_index == vvl::kNoIndex32) {
-                assert(false);  // This means we have hit a situtation where there are no descriptors bound
+                assert(false);  // This means we have hit a situation where there are no descriptors bound
                 return false;
             }
             const DescriptorSetBindings& desc_set_bindings = cb.shared_resources_cache.Get<DescriptorSetBindings>();
@@ -383,7 +383,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                 // [For Classic mode] If no descriptor set was bound in command buffer, we still need "something" to be in the slot
                 // or else it will be marked as invalid for not being updated
                 if (dummy_buffer_range.buffer == VK_NULL_HANDLE) {
-                    // Caputre the dummy_buffer_range so if found multiple time, only allocate it once
+                    // Capture the dummy_buffer_range so if found multiple time, only allocate it once
                     dummy_buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange(64);
                 }
                 out_update.buffer = dummy_buffer_range.buffer;

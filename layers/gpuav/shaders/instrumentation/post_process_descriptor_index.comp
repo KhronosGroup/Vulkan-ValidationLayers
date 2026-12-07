@@ -29,7 +29,7 @@ layout(buffer_reference, buffer_reference_align = 4, scalar) buffer DescriptorIn
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstPostProcess, scalar) buffer PostProcessSSBO {
     // There is a chance 2 sets are aliased to the same pointer
     // ex - descriptor_index_post_process_buffers[0] == descriptor_index_post_process_buffers[1]
-    // But that is ok as we use the variable_id to extract thet set on the CPU
+    // But that is ok as we use the variable_id to extract that set on the CPU
     DescriptorIndexPostProcess descriptor_index_post_process_buffers[kDebugInputBindlessMaxDescSets];
 } gpuav;
 

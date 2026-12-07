@@ -216,7 +216,7 @@ void DestroyComputePipelineHelper(VkDevice device, VkDescriptorSetLayout specifi
 
 vvl::DescriptorMode GetDescriptorMode(const vvl::CommandBuffer& cb_state) {
     // Descriptor Heaps disturb every bind point,
-    // so if it was the last used descripor mode, use it to bind pipelines/resources
+    // so if it was the last used descriptor mode, use it to bind pipelines/resources
     // no matter what
     vvl::DescriptorMode descriptor_mode = cb_state.GetLastUsedDescriptorMode();
     if (descriptor_mode != vvl::DescriptorMode::DescriptorModeHeap) {

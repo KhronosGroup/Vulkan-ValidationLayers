@@ -194,7 +194,7 @@ uint32_t DescriptorHeapPass::CreateFunctionCall(BasicBlock& block, InstructionIt
                 const uint32_t copy_id = module_.TakeNextId();
                 const_cast<Instruction*>(meta.target_instruction)->ReplaceOperandId(image_id, copy_id);
 
-                // incase the OpSampledImage is shared, copy the previous OpCopyObject
+                // in case the OpSampledImage is shared, copy the previous OpCopyObject
                 auto copied = copy_object_map_.find(image_id);
                 if (copied != copy_object_map_.end()) {
                     image_id = copied->second;
@@ -396,7 +396,7 @@ uint32_t DescriptorHeapPass::CreateFunctionCall(BasicBlock& block, InstructionIt
 
     module_.need_log_error_ = true;
 
-    // We return a uint (instead of bool) incase we need to read the offset for |descriptor_hashing|
+    // We return a uint (instead of bool) in case we need to read the offset for |descriptor_hashing|
     if (return_uint) {
         const uint32_t function_offset_result = function_result;
         function_result = module_.TakeNextId();
@@ -570,7 +570,7 @@ DescriptorHeapPass::UntypedLayout DescriptorHeapPass::GetUntypedLayout(const Typ
     const Type* descriptor_array = nullptr;
 
     // If there is no |has_heap_offset_member_index|
-    // This means we are pointing to the start of the struct, which is heap offset zero... not memeber zero
+    // This means we are pointing to the start of the struct, which is heap offset zero... not member zero
     // https://gitlab.khronos.org/spirv/SPIR-V/-/work_items/965
     if (pointer_type.spv_type_ == SpvType::kStruct && has_heap_offset_member_index) {
         const Instruction* offset_decoration =
@@ -622,7 +622,7 @@ bool DescriptorHeapPass::RequiresInstrumentation(const Function& function, const
         return false;  // not supported yet
     }
 
-    // We look for mappings here incase we can't find it, we can skip safely
+    // We look for mappings here in case we can't find it, we can skip safely
     meta.mapping_index_resource = GetMapping(*meta.access_path, false);
     if (descriptor_path.sampler_variable) {
         meta.mapping_index_sampler = GetMapping(*meta.access_path, true);

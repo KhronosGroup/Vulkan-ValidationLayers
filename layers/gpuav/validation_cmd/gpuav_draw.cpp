@@ -433,7 +433,7 @@ void CountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, const Locati
 
                 const VkDeviceSize draw_size = (api_stride * (count - 1) + api_offset + api_struct_size_byte);
 
-                // Discussed that if drawCount is largeer than the buffer, it is still capped by the maxDrawCount on the CPU (which
+                // Discussed that if drawCount is larger than the buffer, it is still capped by the maxDrawCount on the CPU (which
                 // we would have checked is in the buffer range). We decided that we still want to give a warning, but the nothing
                 // is invalid here. https://gitlab.khronos.org/vulkan/vulkan/-/issues/3991
                 skip |= gpuav.LogWarning("WARNING-GPU-AV-drawCount", context.objlist, context.loc_with_debug_region,

@@ -193,7 +193,7 @@ void GetBindingEncodings(const Binding& binding, shader::DescriptorEncoding* des
 template <>
 void GetBindingEncodings(const vvl::InlineUniformBinding& binding, shader::DescriptorEncoding* descriptor_encodings,
                          uint32_t& index) {
-    // While not techincally a "null descriptor" we want to skip it as if it is one
+    // While not technically a "null descriptor" we want to skip it as if it is one
     descriptor_encodings[index++] =
         shader::DescriptorEncoding(DescriptorClass::InlineUniform, shader::kNullDescriptor, vvl::kNoIndex32);
 }

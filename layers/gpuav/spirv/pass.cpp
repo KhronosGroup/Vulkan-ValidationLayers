@@ -89,7 +89,7 @@ static uint32_t GetNormalizedExecutionModel(VkShaderStageFlagBits shader_stage) 
     return shader::kExecutionModel_Unknown;
 }
 
-// To reduce having to load this information everytime we do a OpFunctionCall, instead just create it once per Function block and
+// To reduce having to load this information every time we do a OpFunctionCall, instead just create it once per Function block and
 // reference it each time
 uint32_t Pass::GetStageInfo(Function& function, const BasicBlock& target_block_it, InstructionIt& out_inst_it) {
     // Cached so only need to compute this once
@@ -780,7 +780,7 @@ InjectConditionalData Pass::InjectFunctionPre(Function& function, const BasicBlo
     inst_it = original_block.instructions_.erase(inst_it);
     valid_block.CreateInstruction(spv::OpBranch, {merge_block_label});
 
-    // If thre is a result, we need to create an additional BasicBlock to hold the |else| case, then after we create a Phi node to
+    // If there is a result, we need to create an additional BasicBlock to hold the |else| case, then after we create a Phi node to
     // hold the result
     const uint32_t target_inst_id = target_inst.ResultId();
     if (shader_abort) {
@@ -988,7 +988,7 @@ void DescriptroIndexPushConstantAccess::Update(const Module& module, Instruction
     }
 
     if ((*inst_it)->Operand(0) != pc_variable->Id()) {
-        return;  // Access chain is not aimmed at the Push Constant
+        return;  // Access chain is not aimed at the Push Constant
     }
 
     const Constant* member_index_constant = module.type_manager_.FindConstantById((*inst_it)->Operand(1));

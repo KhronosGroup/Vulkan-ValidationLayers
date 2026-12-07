@@ -67,13 +67,13 @@ const uint kMaxErrorsPerCmd = 6;
 
 // Instead of having to create a variable and pass it in each time for every function call made, we use these values to map
 // constants in the GLSL to be updated with constant values known when we are doing the linking at GPU-AV runtime.
-// (Basically our own implementaiton of Specialization Constant)
+// (Basically our own implementation of Specialization Constant)
 const uint kLinkShaderId = 0x0DEAD001;
 const uint kInstErrorBufferLengthId = 0x0DEAD002;
 // Set by VK_LAYER_DESCRIPTOR_HASHING_TOTAL_DESCRIPTORS
 const uint kDescriptorHashingCapacity = 0x0DEAD003;
 
-// This is just a placeholder, honestly could be anything, will be replaced when linking to the runtime descriptor set choosen
+// This is just a placeholder, honestly could be anything, will be replaced when linking to the runtime descriptor set chosen
 const int kInstDefaultDescriptorSet = 7;
 
 // Binding index inside the descriptor set used by instrumentation validation.

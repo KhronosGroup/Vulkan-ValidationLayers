@@ -216,7 +216,7 @@ const Type* TypeManager::FindFunctionType(const Instruction& inst) const {
 // ONLY USE IF NEEDED!
 // The goal of Function::FindInstruction is you should know the instruction is in the Function.
 // For walking the indexes of an access chain in this pass, we want a global lookup
-// This manily happens because the value of the index could be both a OpConstant value or loaded in the function.
+// This mainly happens because the value of the index could be both a OpConstant value or loaded in the function.
 const Type* TypeManager::FindTypeGlobal(const Function& function, uint32_t id) const {
     if (auto ret = function.FindInstruction(id)) {
         return FindTypeById(ret->TypeId());
@@ -602,7 +602,7 @@ const Constant& TypeManager::CreateConstantUInt32(uint32_t value) {
     return AddConstant(std::move(new_inst), type);
 }
 
-// Used when not sure if 8-bit float, 64-bit int, or something inbetween
+// Used when not sure if 8-bit float, 64-bit int, or something in between
 const Constant& TypeManager::CreateConstantScalar(uint64_t value, const Type& type, uint32_t result_id) {
     const bool is_64bit = type.Is64Bit();
 
@@ -792,8 +792,8 @@ const CooperativeMatrixAccess TypeManager::BuildCooperativeMatrixAccess(const Fu
     info.type = FindTypeById(coop_mat_type_id);
     assert(info.type && info.type->spv_type_ == SpvType::kCooperativeMatrixKHR);
 
-    // Currently we don't save/cache the size of each type because we still need to extract the rows/column info. This the tradeoff
-    // of having a simplified single Type class
+    // Currently we don't save/cache the size of each type because we still need to extract the rows/column info.
+    // This is the tradeoff of having a simplified single Type class
     const Type* component_type = FindTypeById(info.type->inst_.Word(2));
     info.component_size = GetTypeBytesSize(*component_type);
 
@@ -840,7 +840,7 @@ const Variable& TypeManager::AddVariable(std::unique_ptr<Instruction> new_inst, 
     } else if (new_variable->StorageClass() == spv::StorageClassOutput) {
         output_variables_.push_back(new_variable);
     } else if (new_variable->StorageClass() == spv::StorageClassPushConstant) {
-        // If multiple entrypoints, will be overriden.
+        // If multiple entrypoints, will be overridden.
         // Will be sorted out afterwards while building the module
         push_constant_variable_ = new_variable;
     } else if (new_variable->StorageClass() == spv::StorageClassWorkgroup) {

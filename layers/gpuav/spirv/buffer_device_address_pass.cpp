@@ -116,7 +116,7 @@ bool BufferDeviceAddressPass::RequiresInstrumentation(const Function& function, 
     // struct is loaded, we have to assume the entire struct is loaded and the entire memory is accessed (see
     // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/8089)
     meta.access_size = type_manager_.GetTypeBytesSize(*meta.access_path->access_type);
-    // Will mark this is a struct acess to inform the user
+    // Will mark this is a struct access to inform the user
     meta.type_is_struct = meta.access_path->access_type->spv_type_ == SpvType::kStruct;
 
     meta.target_instruction = &inst;

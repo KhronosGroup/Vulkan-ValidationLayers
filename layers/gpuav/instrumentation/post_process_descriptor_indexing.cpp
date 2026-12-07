@@ -65,7 +65,7 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                 // [For Classic mode] If no descriptor set was bound in command buffer, we still need "something" to be in the slot
                 // or else it will be marked as invalid for not being updated
                 if (dummy_buffer_range.buffer == VK_NULL_HANDLE) {
-                    // Caputre the dummy_buffer_range so if found multiple time, only allocate it once
+                    // Capture the dummy_buffer_range so if found multiple time, only allocate it once
                     dummy_buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange(64);
                 }
                 out_update.buffer = dummy_buffer_range.buffer;

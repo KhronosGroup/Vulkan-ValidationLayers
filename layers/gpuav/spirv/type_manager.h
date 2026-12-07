@@ -55,7 +55,7 @@ static constexpr bool ConstantOperation(uint32_t opcode) {
 // There is a LOT that can be done with types, but for simplicity it only does what is needed.
 // The main thing is to try find the type so we don't add a duplicate (but not end of the world if 1 or 2 are duplicated as a
 // trade-off to doing complex logic to resolve more complex types). The class also takes advantage that while Instrumenting we are
-// always aware of our types we are adding or just explictly found.
+// always aware of our types we are adding or just explicitly found.
 struct Type {
     Type(SpvType spv_type, const Instruction& inst, const TypeManager& type_manager);
 
@@ -150,7 +150,7 @@ struct Variable {
 
     const DescriptorInterface interface_;
 
-    // Help used to know if you have a PushConstant, Input/Output, etc instead
+    // Helper used to know if you have a PushConstant, Input/Output, etc instead
     bool IsDescriptor() const {
         return interface_.IsHeap() || (interface_.set != vvl::kNoIndex32 && interface_.binding != vvl::kNoIndex32);
     }
@@ -285,11 +285,11 @@ class TypeManager {
     std::vector<const Variable*> shared_memory_variables_;
     std::vector<const Variable*> task_payload_variables_;
 
-    // Save the length of a struct so we don't have to look it up everytime
+    // Save the length of a struct so we don't have to look it up every time
     // <struct_id, struct size>
     vvl::unordered_map<uint32_t, uint32_t> struct_size_map_;
 
-    // The use of OpUndef is sometime misused, we store all OpUndef here as way to check if we have it one by accident
+    // The use of OpUndef is sometimes misused, we store all OpUndef here as way to check if we have it one by accident
     // <undef id, type id>
     vvl::unordered_map<uint32_t, uint32_t> undef_ids_;
 

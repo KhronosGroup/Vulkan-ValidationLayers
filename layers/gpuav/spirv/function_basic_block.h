@@ -28,7 +28,7 @@ class Module;
 struct Function;
 
 // Core data structure of module.
-// We use the vector for Instruction because inside a block these should be together in memory. We should rarly need to update
+// We use the vector for Instruction because inside a block these should be together in memory. We should rarely need to update
 // randomly in a block, for those cases, we just need to manage the iterator The unique_ptr allows us to create instructions outside
 // module scope and bring them back.
 using Instruction = ::spirv::Instruction;
@@ -62,11 +62,11 @@ struct BasicBlock {
     // Set after all functions are discovered (so can assume will be non-null when needed)
     Function* function_ = nullptr;
 
-    // For blocks that are a Loop hader, points to the Merge Target
+    // For blocks that are a Loop header, points to the Merge Target
     uint32_t loop_header_merge_target_ = 0;
     bool IsLoopHeader() const { return loop_header_merge_target_ != 0; }
 
-    // If block terminates with OpBranchConditional/OpSwtich, mark the ID they point to
+    // If block terminates with OpBranchConditional/OpSwitch, mark the ID they point to
     uint32_t selection_merge_target_ = 0;
     uint32_t branch_conditional_true_ = 0;
     uint32_t branch_conditional_false_ = 0;
