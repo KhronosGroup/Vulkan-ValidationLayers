@@ -243,11 +243,11 @@ class StagingBuffer {
 // Used to allocate and submit GPU-AV's own command buffers
 class CommandPool {
   public:
-    CommandPool(Validator &gpuav, uint32_t queue_family_i, const Location &loc);
+    CommandPool(Validator& gpuav, uint32_t queue_family_i);
     ~CommandPool();
     // Returned command buffer is ready to be used,
     // corresponding fence has been waited upon.
-    std::pair<VkCommandBuffer, VkFence> GetCommandBuffer();
+    std::pair<VkCommandBuffer, VkFence> GetCommandBuffer(const Location& loc);
 
   private:
     Validator &gpuav_;
@@ -255,6 +255,10 @@ class CommandPool {
     std::vector<VkCommandBuffer> cmd_buffers_{};
     std::vector<VkFence> fences_{};
     uint32_t cmd_buffer_ring_head_ = 0;
+
+    // This is an issue because GPU-AV creates a CommandPool with 512 fences and we might fail creating them
+    // See https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13849
+    const char* error_ = nullptr;
 };
 
 // Cache a single object of type T. Key is *only* based on typeid(T)

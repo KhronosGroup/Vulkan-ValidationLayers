@@ -54,7 +54,7 @@ CommandBufferSubState::CommandBufferSubState(Validator& gpuav, vvl::CommandBuffe
     AllocateResources(loc);
 }
 
-CommandBufferSubState::~CommandBufferSubState() {}
+CommandBufferSubState::~CommandBufferSubState() { ResetCBState(true); }
 
 void CommandBufferSubState::AllocateResources(const Location& loc) {
     VkResult result = VK_SUCCESS;
@@ -306,8 +306,8 @@ bool CommandBufferSubState::PreSubmit(QueueSubState& queue, uint64_t seq, const 
         }
 
         vko::CommandPool& cb_pool =
-            queue.shared_resources_cache.GetOrCreate<vko::CommandPool>(gpuav_, queue.base.queue_family_index, loc);
-        auto [per_pre_submission_cb, fence] = cb_pool.GetCommandBuffer();
+            queue.shared_resources_cache.GetOrCreate<vko::CommandPool>(gpuav_, queue.base.queue_family_index);
+        auto [per_pre_submission_cb, fence] = cb_pool.GetCommandBuffer(loc);
         if (per_pre_submission_cb == VK_NULL_HANDLE) {
             return false;
         }
@@ -343,8 +343,8 @@ bool CommandBufferSubState::PostSubmit(QueueSubState& queue, const Location& loc
     VVL_ZoneScoped;
     if (!on_post_cb_submission_functions.empty()) {
         vko::CommandPool& cb_pool =
-            queue.shared_resources_cache.GetOrCreate<vko::CommandPool>(gpuav_, queue.base.queue_family_index, loc);
-        auto [per_post_submission_cb, fence] = cb_pool.GetCommandBuffer();
+            queue.shared_resources_cache.GetOrCreate<vko::CommandPool>(gpuav_, queue.base.queue_family_index);
+        auto [per_post_submission_cb, fence] = cb_pool.GetCommandBuffer(loc);
         if (per_post_submission_cb == VK_NULL_HANDLE) {
             return false;
         }
