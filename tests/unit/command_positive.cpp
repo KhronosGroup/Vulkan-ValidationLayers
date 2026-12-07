@@ -983,6 +983,18 @@ TEST_F(PositiveCommand, ArmSchedulingControls) {
     m_command_buffer.End();
 }
 
+TEST_F(PositiveCommand, BeginCommandBufferDiscardsBufferReference) {
+    RETURN_IF_SKIP(Init());
+    vkt::Buffer buffer(*m_device, 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+
+    m_command_buffer.Begin();
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, 4, 0);
+
+    m_command_buffer.Begin();
+    buffer.Destroy();
+    m_command_buffer.End();
+}
+
 TEST_F(PositiveCommand, CommandBufferReset) {
     TEST_DESCRIPTION("https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/8487");
     // was created with VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT

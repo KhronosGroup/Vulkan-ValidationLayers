@@ -1472,7 +1472,7 @@ static void SetRenderingInputAttachmentIndices(CommandBuffer::RenderingAttachmen
 }
 
 void CommandBuffer::Begin(const VkCommandBufferBeginInfo* pBeginInfo) {
-    if (IsRecorded(state)) {
+    if (state != CbState::New) {
         Location loc(Func::vkBeginCommandBuffer);
         Reset(loc);
     }
