@@ -1,4 +1,4 @@
-/* Copyright (c) 2024-2025 LunarG, Inc.
+/* Copyright (c) 2024-2026 LunarG, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,7 +23,7 @@ namespace spirv {
 enum LinkFlags {
     // GLSL can't use the optional Initializer operand for OpVariables
     // This will make all private variables set to zero
-    // Currently only does Uint32, but could expand to be all types if we find more usecases
+    // Currently only does Uint32, but could expand to be all types if we find more use cases
     ZeroInitializeUintPrivateVariables = 0x00000001,
     // Swap the private ErrorPayload struct variable with error_payload_variable_id
     UseErrorPayloadVariable = 0x00000002,

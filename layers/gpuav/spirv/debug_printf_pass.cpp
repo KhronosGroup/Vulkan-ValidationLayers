@@ -258,7 +258,7 @@ void DebugPrintfPass::CreateFunctionCall(BasicBlock& block, InstructionIt* inst_
     };
 
     ParamMeta param_meta;
-    // where we find the first arugment in OpExtInst instruction
+    // where we find the first argument in OpExtInst instruction
     const uint32_t first_argument_offset = 6;
     const uint32_t argument_count = meta.target_instruction->Length() - first_argument_offset;
     for (uint32_t i = 0; i < argument_count; i++) {
@@ -567,7 +567,7 @@ bool DebugPrintfPass::Instrument() {
 
                 CreateFunctionCall(current_block, &inst_it, meta);
 
-                // remove the OpExtInst incase they don't support VK_KHR_non_semantic_info
+                // remove the OpExtInst in case they don't support VK_KHR_non_semantic_info
                 if (!module_.settings_.support_non_semantic_info) {
                     inst_it = block_instructions.erase(inst_it);
                     inst_it--;
@@ -586,7 +586,7 @@ void DebugPrintfPass::PostProcess() {
         CreateBufferWriteFunction(number_of_args, function_id, output_buffer_variable_id);
     }
 
-    // remove the everything else possible incase they don't support VK_KHR_non_semantic_info
+    // remove the everything else possible in case they don't support VK_KHR_non_semantic_info
     if (!module_.settings_.support_non_semantic_info) {
         bool other_non_semantic = false;
         for (auto inst_it = module_.ext_inst_imports_.begin(); inst_it != module_.ext_inst_imports_.end(); ++inst_it) {
@@ -631,7 +631,7 @@ bool DebugPrintfPass::Validate(const Function& current_function, const Instructi
         char modifier[32];
     };
 
-    // where we find the first arugment in OpExtInst instruction
+    // where we find the first argument in OpExtInst instruction
     const uint32_t first_argument_offset = 6;
 
     if (meta.target_instruction->Length() < first_argument_offset) {
@@ -824,7 +824,7 @@ bool DebugPrintfPass::Validate(const Function& current_function, const Instructi
         const Type* argument_type = type_manager_.FindTypeGlobal(current_function, argument_id);
         if (!argument_type) {
             module_.InternalWarning(tag, "Unable find OpExtInst ID type");
-            return true;  // possibily our error, so leave a warning
+            return true;  // possibly our error, so leave a warning
         }
 
         // first strip/validate vectors

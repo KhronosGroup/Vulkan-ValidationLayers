@@ -86,7 +86,7 @@ uint32_t DescriptorIndexingOOBPass::CreateFunctionCall(BasicBlock& block, Instru
                 const uint32_t copy_id = module_.TakeNextId();
                 const_cast<Instruction*>(meta.target_instruction)->ReplaceOperandId(image_id, copy_id);
 
-                // incase the OpSampledImage is shared, copy the previous OpCopyObject
+                // in case the OpSampledImage is shared, copy the previous OpCopyObject
                 auto copied = copy_object_map_.find(image_id);
                 if (copied != copy_object_map_.end()) {
                     image_id = copied->second;

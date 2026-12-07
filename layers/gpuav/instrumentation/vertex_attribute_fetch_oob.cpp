@@ -100,7 +100,7 @@ static std::pair<std::optional<VertexAttributeFetchLimit>, std::optional<VertexA
                 }
             } else {
                 // For the current attribute type, if stride is 0, the same vertex data chunk will be accessed by all vertex shader
-                // instances See https://docs.vulkan.org/spec/latest/chapters/fxvertex.html#fxvertex-input-address-calculation
+                // instances. See https://docs.vulkan.org/spec/latest/chapters/fxvertex.html#fxvertex-input-address-calculation
                 if (vertex_buffer_remaining_size >= attribute_size) {
                     // attribute won't be limiting
                     continue;

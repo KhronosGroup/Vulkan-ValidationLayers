@@ -93,7 +93,7 @@ class Pass {
     Module& module_;
     TypeManager& type_manager_;  // reference here since passes use this a lot
 
-    // As various things are modifiying the instruction streams, we need to get back to where we were.
+    // As various things are modifying the instruction streams, we need to get back to where we were.
     // (normally set in the RequiresInstrumentation call)
     InstructionIt FindTargetInstruction(BasicBlock& block, const Instruction& target_instruction) const;
 

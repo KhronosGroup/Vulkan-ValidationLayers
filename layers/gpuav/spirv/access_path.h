@@ -61,7 +61,7 @@ struct AccessPath {
 
     // List of OpAccessChains from the variable to the "access"
     // - The front() will be closest to the OpVariable
-    // - The back() will be closest to the exact spot accesssed
+    // - The back() will be closest to the exact spot accessed
     // This is on purpose as we really will want to loop the OpAccessChain in reserve SSA order
     //
     // Note: GLSL will try to always create a single large OpAccessChain

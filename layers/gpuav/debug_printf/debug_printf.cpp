@@ -167,7 +167,7 @@ static std::vector<Substring> ParseFormatString(const std::string& format_string
 #pragma GCC diagnostic ignored "-Wformat-security"
 #endif
 
-// The contents each "printf" is writting to the output buffer streams
+// The contents each "printf" is writing to the output buffer streams
 //
 // We make sure the first few bytes match the header of the shader instrumentation
 // (this allows it easier to parse the shader debug info the same)
@@ -347,7 +347,7 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
                 current_value = static_cast<const uint32_t*>(current_value) + offset;
 
             } else {
-                // incase where someone just printing a string with no arguments to it
+                // in case where someone just printing a string with no arguments to it
                 needed = std::snprintf(nullptr, 0, substring.string.c_str()) + 1;
                 temp_string.resize(needed);
                 std::snprintf(&temp_string[0], needed, substring.string.c_str());

@@ -55,7 +55,7 @@ using uint = unsigned int;
 const int kHeader_ErrorRecordSizeOffset = 0;
 
 // We compress the |shader id|, |error group| and |error sub code| in a single dword
-// |shader id| is used to map back the VkShaderMoudle/Pipeline/ShaderObject
+// |shader id| is used to map back the VkShaderModule/Pipeline/ShaderObject
 // |error group| maps to which instrumentation pass is from
 // |error sub code| is how we can map things to a single VUID
 const int kHeader_ShaderIdErrorOffset = 1;
@@ -89,7 +89,7 @@ const int kInst_LogError_ParameterOffset_2 = kHeaderSize + 2;
 // | Error Group | Error Sub Group | Instrumented Shader Id |
 //
 // These limits are reasonable and will be awhile until we go past them
-// When moved to slang from GLSL, can add staic asserts
+// When moved to slang from GLSL, can add static asserts
 const int kErrorSubCode_Shift = 18;
 const int kErrorSubCode_Mask = 0x3F << kErrorSubCode_Shift;  // 32 slot
 const int kErrorGroup_Shift = 24;

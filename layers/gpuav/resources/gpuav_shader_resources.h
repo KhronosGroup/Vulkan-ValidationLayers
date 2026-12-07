@@ -53,7 +53,7 @@ struct BindingLayout {
 };
 
 // Represented as a uvec2 in the shader
-// For each descriptor index we have a "slot" to mark what happend on the GPU.
+// For each descriptor index we have a "slot" to mark what happened on the GPU.
 struct PostProcessDescriptorIndexSlot {
     // see gpuav_shaders_constants.h for how we split this metadata up
     uint32_t meta_data;

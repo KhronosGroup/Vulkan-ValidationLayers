@@ -24,7 +24,7 @@ uniform PushConstants {
     DescriptorEncodingUpdateShaderPushData pc;
 };
 
-// With VK_KHR_push_descriptor descriptor set update can be done by a vkCmd executed by a commnand buffer:
+// With VK_KHR_push_descriptor descriptor set update can be done by a vkCmd executed by a command buffer:
 // Such updates happen on the GPU timeline, this compute shader is in charge of propagating such updates
 // to the GPU-AV descriptor state tracking system.
 // See gpuav_descriptor_set.cpp for compute shader usage details.

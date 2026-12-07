@@ -257,7 +257,7 @@ void GpuShaderInstrumentor::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateI
     SetupDescriptorBuffers(loc);
     SetupDescriptorHeap(loc);
 
-    // Settings we will want for every SPIR-V instrumention pass
+    // Settings we will want for every SPIR-V instrumentation pass
     instrumentation_device_settings_.output_buffer_descriptor_set = instrumentation_desc_set_bind_index_;
     instrumentation_device_settings_.safe_mode = gpuav_settings.safe_mode;
     instrumentation_device_settings_.shader_abort = false;  // set after GPU-AV knows the features are supported
@@ -1503,8 +1503,8 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentation(
                                                 : pipeline_state.descriptor_buffer_mode ? vvl::DescriptorModeBuffer
                                                                                         : vvl::DescriptorModeClassic;
 
-    // With no sets, SelectDescriptorModeFromDSL had to guess the mode at vkCreatePipelineLayout this which could be wrong.
-    // This is a edge case, as anything with no set is a very simple shader (almost always from test), so if it happens
+    // With no sets, SelectDescriptorModeFromDSL had to guess the mode at vkCreatePipelineLayout time which could be wrong.
+    // This is an edge case, as anything with no set is a very simple shader (almost always from test), so if it happens
     // just use the layout that is bound at draw time instead
     // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13848
     const auto app_pipeline_layout = pipeline_state.PipelineLayoutState();
@@ -2030,7 +2030,7 @@ void GpuShaderInstrumentor::InstrumentShader(const vvl::span<const uint32_t>& in
     }
 
     // Post Process instrumentation passes assume the things inside are valid, but putting at the end, things above will wrap checks
-    // in a if/else, this means they will be gaurded as if they were inside the above passes
+    // in an if/else, this means they will be guarded as if they were inside the above passes
     if (gpuav_settings.shader_instrumentation.post_process_descriptor_indexing) {
         if (interface.descriptor_mode == vvl::DescriptorModeClassic) {
             spirv::PostProcessDescriptorIndexingPass pass(module);

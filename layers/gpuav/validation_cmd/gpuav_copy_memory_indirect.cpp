@@ -144,7 +144,7 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
         DispatchCmdDispatch(cb_state.VkHandle(), work_group_count, 1, 1);
 
         // If in safe mode, invalid copies specified in the indirect buffer will be set to "safe" values by the validation shader,
-        // so accesses to it need to be synchronised.
+        // so accesses to it need to be synchronized.
         if (gpuav.gpuav_settings.safe_mode) {
             VkMemoryBarrier memory_barrier = vku::InitStructHelper();
             memory_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;

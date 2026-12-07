@@ -57,7 +57,7 @@ struct VertexAttributeFetchOff {
 
 namespace spirv {
 
-// Validating validating that gl_VertexID is an index within bound vertex buffers
+// Validating that gl_VertexID is an index within bound vertex buffers
 class VertexAttributeFetchOobPass : public Pass {
   public:
     VertexAttributeFetchOobPass(Module& module);

@@ -99,7 +99,7 @@ bool DescriptorClassTexelBufferPass::RequiresInstrumentation(const Function& fun
     const uint32_t arrayed = image_type->inst_.Operand(3);
     const uint32_t multi_sampling = image_type->inst_.Operand(4);
     if (depth != 0 || arrayed != 0 || multi_sampling != 0) {
-        // TODO - Currently don't support caculating these for getting the OOB offset, so not worst continuing
+        // TODO - Currently don't support calculating these for getting the OOB offset, so not worth continuing
         return false;
     }
 

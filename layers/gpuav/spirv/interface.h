@@ -38,7 +38,7 @@ struct Module;
 namespace gpuav {
 namespace spirv {
 
-// Each descriptor set can be tought as a linear, single buffer of descriptors (ignoring binding and arrays for the moment)
+// Each descriptor set can be thought as a linear, single buffer of descriptors (ignoring binding and arrays for the moment)
 //
 // Example:
 //    layout(binding = 0) buffer a[4];

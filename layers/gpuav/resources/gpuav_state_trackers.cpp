@@ -299,7 +299,7 @@ bool CommandBufferSubState::PreSubmit(QueueSubState& queue, uint64_t seq, const 
         // assume work previously done in corresponding on_pre_cb_submission_functions
         // lambdas => they will always see a valid submission.gpuav
         //
-        // If this assumption is to breack, it will fail loudly anyway
+        // If this assumption is to break, it will fail loudly anyway
         if (!queue_submission.resources_manager) {
             vko::GpuResourcesManagerCache& cache = queue.shared_resources_cache.GetOrCreate<vko::GpuResourcesManagerCache>(gpuav_);
             queue_submission.resources_manager = cache.Get();
@@ -409,7 +409,7 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
         });
     }
 
-    // CommandBuffer::Destroy can happen on an other thread,
+    // CommandBuffer::Destroy can happen on another thread,
     // so when getting here after acquiring command buffer's lock,
     // make sure there are still things to process
     if (error_output_buffer_range_.buffer == VK_NULL_HANDLE) {
