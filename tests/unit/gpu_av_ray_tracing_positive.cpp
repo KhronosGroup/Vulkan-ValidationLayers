@@ -2356,6 +2356,80 @@ TEST_F(PositiveGpuAVRayTracing, BlasReference1DescriptorHeap) {
     ASSERT_EQ(debug_buffer_ptr[2], 1);
 }
 
+TEST_F(PositiveGpuAVRayTracing, VariableIdClashMissShaders) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/9741");
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredFeature(vkt::Feature::rayTracingPipeline);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+    AddRequiredFeature(vkt::Feature::descriptorBindingPartiallyBound);
+    RETURN_IF_SKIP(InitGpuAvFrameworkForRayTracing({}, false));
+    RETURN_IF_SKIP(InitState());
+
+    vkt::rt::Pipeline pipeline(*this, m_device);
+
+    // Cull mask of 0 means every ray misses
+    const char* ray_gen = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+        layout(set = 0, binding = 0) uniform accelerationStructureEXT tlas;
+        layout(location = 0) rayPayloadEXT vec4 hit;
+        void main() {
+            traceRayEXT(tlas, gl_RayFlagsOpaqueEXT, 0x0, 0, 0, 0, vec3(0), 0.1, vec3(0, 0, 1), 1000.0, 0);
+            traceRayEXT(tlas, gl_RayFlagsOpaqueEXT, 0x0, 0, 0, 1, vec3(0), 0.1, vec3(0, 0, 1), 1000.0, 0);
+        }
+    )glsl";
+    pipeline.SetGlslRayGenShader(ray_gen);
+
+    // Both compile to the same OpVariable id for |tex|
+    const char* miss_2d = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+        layout(set = 0, binding = 1) uniform sampler2D tex;
+        layout(location = 0) rayPayloadInEXT vec4 hit;
+        void main() { hit = textureLod(tex, vec2(0), 0.0); }
+    )glsl";
+    const char* miss_3d = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+        layout(set = 0, binding = 2) uniform sampler3D tex;
+        layout(location = 0) rayPayloadInEXT vec4 hit;
+        void main() { hit = textureLod(tex, vec3(0), 0.0); }
+    )glsl";
+    pipeline.AddGlslMissShader(miss_2d);
+    pipeline.AddGlslMissShader(miss_3d);
+
+    auto image_ci = vkt::Image::ImageCreateInfo2D(16, 16, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT);
+    vkt::Image image_2d(*m_device, image_ci, vkt::set_layout);
+    vkt::ImageView image_view_2d = image_2d.CreateView();
+    image_ci.imageType = VK_IMAGE_TYPE_3D;
+    vkt::Image image_3d(*m_device, image_ci, vkt::set_layout);
+    vkt::ImageView image_view_3d = image_3d.CreateView(VK_IMAGE_VIEW_TYPE_3D);
+    vkt::Sampler sampler(*m_device, SafeSaneSamplerCreateInfo());
+
+    pipeline.AddDescriptorIndexingBinding(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 0);
+    pipeline.AddDescriptorIndexingBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT);
+    pipeline.AddDescriptorIndexingBinding(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2, VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT);
+    pipeline.CreateDescriptorIndexingSet();
+    pipeline.Build();
+
+    vkt::as::BuildGeometryInfoKHR tlas(vkt::as::blueprint::BuildOnDeviceTopLevel(*m_device, *m_default_queue, m_command_buffer));
+    pipeline.GetDescriptorIndexingSet().WriteDescriptorAccelStruct(0, 1, &tlas.GetDstAS()->handle());
+    pipeline.GetDescriptorIndexingSet().WriteDescriptorImageInfo(1, image_view_2d, sampler);
+    pipeline.GetDescriptorIndexingSet().WriteDescriptorImageInfo(2, image_view_3d, sampler);
+    pipeline.GetDescriptorIndexingSet().UpdateDescriptorSets();
+
+    m_command_buffer.Begin();
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline.GetPipelineLayout(), 0, 1,
+                              &pipeline.GetDescriptorIndexingSet().set_, 0, nullptr);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline);
+    vkt::rt::TraceRaysSbt trace_rays_sbt = pipeline.GetTraceRaysSbt();
+    vk::CmdTraceRaysKHR(m_command_buffer, &trace_rays_sbt.ray_gen_sbt, &trace_rays_sbt.miss_sbt, &trace_rays_sbt.hit_sbt,
+                        &trace_rays_sbt.callable_sbt, 1, 1, 1);
+    m_command_buffer.End();
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
 TEST_F(PositiveGpuAVRayTracing, BuildStateSnapshotFollowsExecutionOrder) {
     TEST_DESCRIPTION(
         "Build a BLAS twice with a different geometry count, submitting the smaller build last, then update it. The update must "

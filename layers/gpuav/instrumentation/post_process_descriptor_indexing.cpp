@@ -221,11 +221,14 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                     if (!shader_object_state) {
                         continue;
                     }
-                    ASSERT_AND_CONTINUE(shader_object_state->stage.entrypoint);
                 } else {
                     assert(false);
                     continue;
                 }
+                const ShaderStageState& stage_state =
+                    pipeline_state ? pipeline_state->stage_states[it->second.stage_state_index] : shader_object_state->stage;
+                ASSERT_AND_CONTINUE(stage_state.entrypoint);
+                const auto& variable_map = stage_state.entrypoint->resource_interface_variable_map;
 
                 context.SetOriginalSpirv(&it->second.original_spirv);
 
@@ -244,26 +247,9 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                     auto descriptor_binding = desc_set->GetBinding(descriptor_access.binding);
                     ASSERT_AND_CONTINUE(descriptor_binding);
 
-                    const ::spirv::ResourceInterfaceVariable* resource_variable = nullptr;
-                    if (pipeline_state) {
-                        for (const ShaderStageState& stage_state : pipeline_state->stage_states) {
-                            ASSERT_AND_CONTINUE(stage_state.entrypoint);
-                            auto variable_it =
-                                stage_state.entrypoint->resource_interface_variable_map.find(descriptor_access.variable_id);
-                            if (variable_it != stage_state.entrypoint->resource_interface_variable_map.end()) {
-                                resource_variable = variable_it->second;
-                                break;  // Only need to find a single entry point
-                            }
-                        }
-                    } else if (shader_object_state) {
-                        ASSERT_AND_CONTINUE(shader_object_state->stage.entrypoint);
-                        auto variable_it = shader_object_state->stage.entrypoint->resource_interface_variable_map.find(
-                            descriptor_access.variable_id);
-                        if (variable_it != shader_object_state->stage.entrypoint->resource_interface_variable_map.end()) {
-                            resource_variable = variable_it->second;
-                        }
-                    }
-                    ASSERT_AND_CONTINUE(resource_variable);
+                    const auto variable_it = variable_map.find(descriptor_access.variable_id);
+                    ASSERT_AND_CONTINUE(variable_it != variable_map.end());
+                    const ::spirv::ResourceInterfaceVariable* resource_variable = variable_it->second;
 
                     // If we already validated/updated the descriptor on the CPU, don't redo it now in GPU-AV Post
                     // Processing
