@@ -5782,3 +5782,15 @@ TEST_F(PositiveSyncVal, WaitEventTransitionRemaining3dSlices) {
     m_command_buffer.WaitEvent(event, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, barrier);
     m_command_buffer.End();
 }
+
+TEST_F(PositiveSyncVal, BeginCommandBufferImplicitReset) {
+    RETURN_IF_SKIP(InitSyncVal());
+    vkt::Buffer buffer(*m_device, 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+
+    m_command_buffer.Begin();
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, 4, 0);
+
+    m_command_buffer.Begin();
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, 4, 0);
+    m_command_buffer.End();
+}
