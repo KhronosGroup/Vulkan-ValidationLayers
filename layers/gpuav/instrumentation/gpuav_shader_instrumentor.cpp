@@ -1498,6 +1498,23 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentation(
         IsPipelineSelectedForInstrumentation(modified_pipeline_ci.pNext, VK_NULL_HANDLE, loc);
 
     PipelineSubState& pipeline_sub_state = SubState(pipeline_state);
+
+    const vvl::DescriptorMode descriptor_mode = pipeline_state.descriptor_heap_mode     ? vvl::DescriptorModeHeap
+                                                : pipeline_state.descriptor_buffer_mode ? vvl::DescriptorModeBuffer
+                                                                                        : vvl::DescriptorModeClassic;
+
+    // With no sets, SelectDescriptorModeFromDSL had to guess the mode at vkCreatePipelineLayout this which could be wrong.
+    // This is a edge case, as anything with no set is a very simple shader (almost always from test), so if it happens
+    // just use the layout that is bound at draw time instead
+    // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13848
+    const auto app_pipeline_layout = pipeline_state.PipelineLayoutState();
+    if (app_pipeline_layout && app_pipeline_layout->set_layouts.list.empty() && descriptor_mode != vvl::DescriptorModeHeap) {
+        const VkPipelineLayout instrumented_layout = pipeline_sub_state.GetPipelineLayoutUnion(loc, descriptor_mode);
+        if (instrumented_layout != VK_NULL_HANDLE) {
+            modified_pipeline_ci.layout = instrumented_layout;
+        }
+    }
+
     for (uint32_t stage_state_i = 0; stage_state_i < stages_count; ++stage_state_i) {
         const auto& stage_state = pipeline_state.stage_states[stage_state_i];
         auto modified_module_state = std::const_pointer_cast<vvl::ShaderModule>(stage_state.module_state);
@@ -1543,9 +1560,7 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentation(
             (pipeline_state.create_flags & VK_PIPELINE_CREATE_RAY_TRACING_SKIP_TRIANGLES_BIT_KHR) != 0;
         interface.max_shader_binding_table_record_index =
             phys_dev_ext_props.ray_tracing_invocation_reorder_props.maxShaderBindingTableRecordIndex;
-        interface.descriptor_mode = pipeline_state.descriptor_heap_mode     ? vvl::DescriptorModeHeap
-                                    : pipeline_state.descriptor_buffer_mode ? vvl::DescriptorModeBuffer
-                                                                            : vvl::DescriptorModeClassic;
+        interface.descriptor_mode = descriptor_mode;
 
         InstrumentShader(modified_module_state->spirv->words_, interface, instrumentation_metadata.status, instrumented_spirv);
 

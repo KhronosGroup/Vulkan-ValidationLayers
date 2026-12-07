@@ -706,6 +706,52 @@ TEST_F(PositiveGpuAVDescriptorBuffer, DispatchIndirect) {
     m_default_queue->SubmitAndWait(m_command_buffer);
 }
 
+TEST_F(PositiveGpuAVDescriptorBuffer, GetDescriptorUnusedBdaNoSets) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13848");
+    RETURN_IF_SKIP(InitBasicDescriptorBuffer({}, false));
+
+    vkt::Buffer buffer_data(*m_device, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vkt::device_address);
+    uint32_t* data = (uint32_t*)buffer_data.Memory().Map();
+    data[0] = 0;
+
+    // Never bound anywhere, only here to make GPU-AV think descriptor buffers are in use
+    vkt::Buffer descriptor_buffer(*m_device, 1024, VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT, vkt::device_address);
+    vkt::DescriptorGetInfo get_info(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, buffer_data, 16);
+    vk::GetDescriptorEXT(device(), get_info, descriptor_buffer_properties.storageBufferDescriptorSize,
+                         descriptor_buffer.Memory().Map());
+
+    const char* cs_source = R"glsl(
+        #version 450
+        #extension GL_EXT_buffer_reference : require
+        layout(buffer_reference, std430) buffer Ptr { uint a; };
+        layout(push_constant) uniform PC { Ptr ptr; } pc;
+        void main() {
+            pc.ptr.a = 42;
+        }
+    )glsl";
+
+    VkPushConstantRange push_constant_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(VkDeviceAddress)};
+    VkPipelineLayoutCreateInfo plci = vku::InitStructHelper();
+    plci.pushConstantRangeCount = 1;
+    plci.pPushConstantRanges = &push_constant_range;
+    vkt::PipelineLayout pipeline_layout(*m_device, plci);
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cs_ = VkShaderObj(*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.CreateComputePipeline();
+
+    const VkDeviceAddress address = buffer_data.Address();
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdPushConstants(m_command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(address), &address);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    ASSERT_EQ(data[0], 42u);
+}
+
 TEST_F(PositiveGpuAVDescriptorBuffer, CombinedImageSampler) {
     const VkLayerSettingEXT layer_setting{OBJECT_LAYER_NAME, "descriptor_hashing", VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &kVkTrue};
     SetTargetApiVersion(VK_API_VERSION_1_2);
