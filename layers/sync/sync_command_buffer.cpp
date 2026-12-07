@@ -23,7 +23,6 @@
 #include "state_tracker/descriptor_sets.h"
 #include "state_tracker/image_state.h"
 #include "state_tracker/buffer_state.h"
-#include "state_tracker/event_state.h"
 #include "state_tracker/ray_tracing_state.h"
 #include "state_tracker/render_pass_state.h"
 #include "state_tracker/shader_module.h"
@@ -944,8 +943,6 @@ ResourceUsageTag CommandBufferContext::RecordEndRenderPass(vvl::Func command) {
     return store_tag;
 }
 
-void CommandBufferContext::RecordDestroyEvent(vvl::Event* event_state) { events_context_.Destroy(event_state); }
-
 bool CommandBufferContext::NeedsCommandStorage() const {
     const auto& settings = sync_state_.syncval_settings;
     return settings.full_validation || (settings.record_time_validation && !cb_state_->IsPrimary());
@@ -1369,18 +1366,6 @@ void CommandBufferSubState::End() {
 }
 
 void CommandBufferSubState::Reset(const Location& loc) { cb_context.Reset(); }
-
-void CommandBufferSubState::NotifyInvalidate(const vvl::StateObject::NodeList& invalid_nodes, bool unlink) {
-    for (auto& obj : invalid_nodes) {
-        switch (obj->Type()) {
-            case kVulkanObjectTypeEvent:
-                cb_context.RecordDestroyEvent(static_cast<vvl::Event*>(obj.get()));
-                break;
-            default:
-                break;
-        }
-    }
-}
 
 void CommandBufferSubState::RecordCopyBuffer(vvl::Buffer& src_buffer_state, vvl::Buffer& dst_buffer_state, uint32_t region_count,
                                              const VkBufferCopy* p_regions, const Location& loc) {
