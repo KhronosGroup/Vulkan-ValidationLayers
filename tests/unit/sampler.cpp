@@ -181,6 +181,11 @@ TEST_F(NegativeSampler, BasicUsage) {
     sampler_info.mipLodBias = NearestGreater(m_device->Physical().limits_.maxSamplerLodBias);
     CreateSamplerTest(sampler_info, "VUID-VkSamplerCreateInfo-mipLodBias-01069");
     sampler_info.mipLodBias = sampler_info_ref.mipLodBias;
+
+    // Smaller mipLodBias than negative of the max limit
+    sampler_info.mipLodBias = NearestSmaller(-m_device->Physical().limits_.maxSamplerLodBias);
+    CreateSamplerTest(sampler_info, "VUID-VkSamplerCreateInfo-mipLodBias-01069");
+    sampler_info.mipLodBias = sampler_info_ref.mipLodBias;
 }
 
 TEST_F(NegativeSampler, AllocationCount) {
