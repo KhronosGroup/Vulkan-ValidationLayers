@@ -119,8 +119,10 @@ uint64_t vvl::Queue::PreSubmit(std::vector<vvl::QueueSubmission>&& submissions) 
             }
         }
     }
-    for (auto& item : sub_states_) {
-        item.second->PreSubmit(submissions);
+    for (auto it = sub_states_.begin(); it != sub_states_.end();) {
+        // Advance before the call, GPU-AV removes its own sub state if it aborts
+        auto& sub_state = *(it++)->second;
+        sub_state.PreSubmit(submissions);
     }
     {
         auto guard = Lock();
@@ -151,12 +153,14 @@ void vvl::Queue::PostSubmit() {
     auto guard = Lock();
     if (!submissions_.empty()) {
         if (first_seq_to_post_process_ != 0) {
-            for (auto& item : sub_states_) {
+            for (auto it = sub_states_.begin(); it != sub_states_.end();) {
+                // Advance before the call, GPU-AV removes its own sub state if it aborts
+                auto& sub_state = *(it++)->second;
                 for (vvl::QueueSubmission& submission : submissions_) {
                     if (submission.seq < first_seq_to_post_process_) {
                         continue;
                     }
-                    if (!item.second->PostSubmit(submission)) {
+                    if (!sub_state.PostSubmit(submission)) {
                         break;
                     }
                 }

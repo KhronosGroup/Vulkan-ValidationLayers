@@ -667,13 +667,16 @@ void StagingBuffer::CmdCopyDeviceToHost(VkCommandBuffer cb) const {
     // => will wait for cb's fence before reading.
 }
 
-CommandPool::CommandPool(Validator& gpuav, uint32_t queue_family_i, const Location& loc) : gpuav_(gpuav) {
+CommandPool::CommandPool(Validator& gpuav, uint32_t queue_family_i) : gpuav_(gpuav) {
     VkCommandPoolCreateInfo cmd_pool_ci = vku::InitStructHelper();
     cmd_pool_ci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     cmd_pool_ci.queueFamilyIndex = queue_family_i;
     VkResult result = DispatchCreateCommandPool(gpuav_.device, &cmd_pool_ci, nullptr, &cmd_pool_);
     if (result != VK_SUCCESS) {
-        gpuav_.InternalError(LogObjectList(), loc, "Failed to create command buffer pool");
+        // Do not call InternalError here, it destroys the cache this object is being inserted into
+        cmd_pool_ = VK_NULL_HANDLE;
+        error_ = "Failed to create command buffer pool";
+        return;
     }
 
     VkCommandBufferAllocateInfo cmd_buf_ai = vku::InitStructHelper();
@@ -684,7 +687,8 @@ CommandPool::CommandPool(Validator& gpuav, uint32_t queue_family_i, const Locati
     cmd_buffers_.resize(cmd_buf_ai.commandBufferCount);
     result = DispatchAllocateCommandBuffers(gpuav_.device, &cmd_buf_ai, cmd_buffers_.data());
     if (result != VK_SUCCESS) {
-        gpuav_.InternalError(LogObjectList(), loc, "Failed to create command buffers");
+        error_ = "Failed to create command buffers";
+        return;
     }
 
     for (VkCommandBuffer cb : cmd_buffers_) {
@@ -697,7 +701,9 @@ CommandPool::CommandPool(Validator& gpuav, uint32_t queue_family_i, const Locati
         fence_ci.flags = VK_FENCE_CREATE_SIGNALED_BIT;
         result = DispatchCreateFence(gpuav_.device, &fence_ci, nullptr, &fence);
         if (result != VK_SUCCESS) {
-            gpuav_.InternalError(LogObjectList(), loc, "Failed to create fences");
+            fence = VK_NULL_HANDLE;
+            error_ = "Failed to create fences";
+            return;
         }
     }
 }
@@ -709,8 +715,13 @@ CommandPool::~CommandPool() {
     }
 }
 
-std::pair<VkCommandBuffer, VkFence> CommandPool::GetCommandBuffer() {
+std::pair<VkCommandBuffer, VkFence> CommandPool::GetCommandBuffer(const Location& loc) {
     VVL_ZoneScoped;
+    if (error_) {
+        gpuav_.InternalError(LogObjectList(), loc, error_);
+        return {VK_NULL_HANDLE, VK_NULL_HANDLE};
+    }
+
     const size_t cb_i = cmd_buffer_ring_head_++ % cmd_buffers_.size();
 
     VkResult result = DispatchWaitForFences(gpuav_.device, 1, &fences_[cb_i], VK_TRUE, UINT64_MAX);
