@@ -157,6 +157,8 @@ struct LastBound {
     float GetMinSampleShading() const;
     std::string DescribeSampleShading() const;
 
+    bool IsPreRasterRobustBufferAccess2(bool device_rba2) const;
+
     VkShaderEXT GetShaderObject(ShaderObjectStage stage) const;
     vvl::ShaderObject *GetShaderObjectState(ShaderObjectStage stage) const;
     const vvl::ShaderObject *GetShaderObjectStateIfValid(ShaderObjectStage stage) const;

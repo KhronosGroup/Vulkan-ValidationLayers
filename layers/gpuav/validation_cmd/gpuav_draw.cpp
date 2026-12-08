@@ -761,16 +761,8 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
         return;
     }
 
-    if (gpuav.modified_features.robustBufferAccess2) {
+    if (last_bound.IsPreRasterRobustBufferAccess2(gpuav.modified_features.robustBufferAccess2)) {
         return;
-    }
-
-    if (gpuav.enabled_features.pipelineRobustness && last_bound.pipeline_state) {
-        const auto robustness_ci =
-            vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(last_bound.pipeline_state->GraphicsCreateInfo().pNext);
-        if (robustness_ci && robustness_ci->vertexInputs) {
-            return;
-        }
     }
     // TODO https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/12657
     if (cb_state.base.GetDescriptorMode() == vvl::DescriptorModeBuffer) {

@@ -873,6 +873,32 @@ std::string LastBound::DescribeSampleShading() const {
     return ss.str();
 }
 
+bool LastBound::IsPreRasterRobustBufferAccess2(bool device_rba2) const {
+    if (!pipeline_state || !pipeline_state->pre_raster_state) {
+        return device_rba2;
+    }
+    // For a pipeline library, only the pre-raster library's create info applies
+    const vvl::Pipeline& pre_raster_pipeline = pipeline_state->pre_raster_state->parent;
+    const auto* pipeline_robustness =
+        vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pre_raster_pipeline.GraphicsCreateInfo().pNext);
+    for (const auto& stage_ci : pre_raster_pipeline.shader_stages_ci) {
+        if ((stage_ci.stage & PreRasterState::ValidShaderStages()) == 0) {
+            continue;
+        }
+        // A stage's struct takes precedence over the pipeline's
+        const auto* stage_robustness = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_ci.pNext);
+        const auto* robustness = stage_robustness ? stage_robustness : pipeline_robustness;
+        const bool robust_buffer_access2 =
+            (robustness && robustness->vertexInputs != VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DEVICE_DEFAULT)
+                ? robustness->vertexInputs == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2
+                : device_rba2;
+        if (!robust_buffer_access2) {
+            return false;
+        }
+    }
+    return true;
+}
+
 VkShaderEXT LastBound::GetShaderObject(ShaderObjectStage stage) const {
     if (!IsValidShaderObjectBound(stage) || GetShaderObjectState(stage) == nullptr) {
         return VK_NULL_HANDLE;

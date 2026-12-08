@@ -75,6 +75,13 @@ struct InstrumentationDescriptorSetLayouts {
     std::vector<std::vector<spirv::BindingLayout>> set_index_to_bindings_layout_lut;
 };
 
+// Map the various ways to enable/disable robustness here
+struct InstrumentationRobustness {
+    bool uniform_buffer = false;
+    bool storage_buffer = false;
+    bool vertex_input = false;
+};
+
 // Top level struct to hold all the things we want to pass in from the Vulkan GPU-AV code into the SPIR-V instrumentation passes
 struct InstrumentationInterface {
     // Used to do a look up the corresponding shader handle GpuShaderInstrumentor::instrumented_shaders_map_
@@ -93,7 +100,7 @@ struct InstrumentationInterface {
     // Used for MeshPass to know if a task will be used as well
     bool has_task_shader = false;
 
-    bool robust_buffer_access = false;
+    InstrumentationRobustness robustness;
 
     // ray tracing validation
     bool pipeline_has_skip_aabbs_flag = false;

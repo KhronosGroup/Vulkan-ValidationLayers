@@ -41,7 +41,8 @@ const static OfflineFunction kOfflineFunctionCoopMat = {"inst_descriptor_class_g
 
 DescriptorClassGeneralBufferPass::DescriptorClassGeneralBufferPass(Module& module)
     : Pass(module, kOfflineModule),
-      has_robustness(module.interface_.robust_buffer_access),
+      has_uniform_robustness(module.interface_.robustness.uniform_buffer),
+      has_storage_robustness(module.interface_.robustness.storage_buffer),
       has_coop_mat_robustness(module.settings_.enabled_features->cooperativeMatrixRobustBufferAccess) {
     module.use_bda_ = true;
 }
@@ -109,10 +110,6 @@ bool DescriptorClassGeneralBufferPass::RequiresInstrumentation(const Function& f
     }
 
     bool is_coop_mat = opcode == spv::OpCooperativeMatrixLoadKHR || opcode == spv::OpCooperativeMatrixStoreKHR;
-    if ((is_coop_mat && has_coop_mat_robustness) || (!is_coop_mat && has_robustness)) {
-        return false;
-    }
-
     meta.access_path = module_.GetAccessPath(function, inst);
     if (!meta.access_path || !meta.access_path->IsValidDescriptor()) {
         return false;
@@ -128,6 +125,13 @@ bool DescriptorClassGeneralBufferPass::RequiresInstrumentation(const Function& f
     uint32_t storage_class = meta.access_path->variable->StorageClass();
     // The idea is General Buffer will not include any UniformConstant descriptor type
     if (storage_class != spv::StorageClassUniform && storage_class != spv::StorageClassStorageBuffer) {
+        return false;
+    }
+
+    // Uses the descriptor type as a SPIR-V 1.0 SSBO is in the Uniform storage class
+    const bool is_uniform_buffer = meta.access_path->descriptor.type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    const bool has_robustness = is_uniform_buffer ? has_uniform_robustness : has_storage_robustness;
+    if ((is_coop_mat && has_coop_mat_robustness) || (!is_coop_mat && has_robustness)) {
         return false;
     }
 
