@@ -787,6 +787,32 @@ TEST_F(NegativeExternalMemorySync, SyncFdSemaphoreTimelineDependency) {
     m_default_queue->Wait();
 }
 
+TEST_F(NegativeExternalMemorySync, SyncFdSemaphoreExportWithPendingWait) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+    RETURN_IF_SKIP(Init());
+
+    const auto handle_type = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+    if (!SemaphoreExportImportSupported(Gpu(), VK_SEMAPHORE_TYPE_BINARY, handle_type)) {
+        GTEST_SKIP() << "Semaphore does not support export and import through FD handle";
+    }
+
+    VkExportSemaphoreCreateInfo export_info = vku::InitStructHelper();
+    export_info.handleTypes = handle_type;
+    VkSemaphoreCreateInfo semaphore_ci = vku::InitStructHelper(&export_info);
+    vkt::Semaphore semaphore(*m_device, semaphore_ci);
+
+    m_default_queue->Submit(vkt::no_cmd, vkt::Signal(semaphore));
+    m_default_queue->Submit(vkt::no_cmd, vkt::Wait(semaphore));
+
+    int fd_handle = -1;
+    m_errorMonitor->SetDesiredError("VUID-VkSemaphoreGetFdInfoKHR-handleType-01134");
+    semaphore.ExportHandle(fd_handle, handle_type);
+    m_errorMonitor->VerifyFound();
+
+    m_default_queue->Wait();
+}
+
 TEST_F(NegativeExternalMemorySync, SyncFdExportFromImportedSemaphore) {
     TEST_DESCRIPTION("Export from semaphore with imported payload that does not support export");
     SetTargetApiVersion(VK_API_VERSION_1_1);
