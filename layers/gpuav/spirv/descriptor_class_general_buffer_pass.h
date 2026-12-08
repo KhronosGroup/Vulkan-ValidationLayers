@@ -58,7 +58,8 @@ class DescriptorClassGeneralBufferPass : public Pass {
     uint32_t link_function_id_ = 0;
     uint32_t link_coop_mat_function_id_ = 0;
 
-    const bool has_robustness;
+    const bool has_uniform_robustness;
+    const bool has_storage_robustness;
     const bool has_coop_mat_robustness;
 };
 

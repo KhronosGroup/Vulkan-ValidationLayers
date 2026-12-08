@@ -303,31 +303,7 @@ bool CoreChecks::ValidateCmdDrawIndexedBufferSize(const vvl::CommandBuffer& cb_s
     }
 
     // robustBufferAccess2 must be enabled for all pre-rasterization shaders.
-    // Pipelines can override the device feature with VkPipelineRobustnessCreateInfo::vertexInputs
-    bool robust_buffer_access2 = enabled_features.robustBufferAccess2;
-    const vvl::Pipeline* pipeline = cb_state.GetLastBoundGraphics().pipeline_state;
-    if (enabled_features.pipelineRobustness && pipeline && pipeline->pre_raster_state) {
-        const vvl::Pipeline& pre_raster_pipeline = pipeline->pre_raster_state->parent;
-        const auto* pipeline_robustness =
-            vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pre_raster_pipeline.GraphicsCreateInfo().pNext);
-        for (const auto& stage_ci : pre_raster_pipeline.shader_stages_ci) {
-            if ((stage_ci.stage & PreRasterState::ValidShaderStages()) == 0) {
-                continue;
-            }
-            // A stage's struct takes precedence over the pipeline's
-            const auto* stage_robustness = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_ci.pNext);
-            const auto* robustness = stage_robustness ? stage_robustness : pipeline_robustness;
-            if (robustness && robustness->vertexInputs != VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DEVICE_DEFAULT) {
-                robust_buffer_access2 = robustness->vertexInputs == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2;
-            } else {
-                robust_buffer_access2 = enabled_features.robustBufferAccess2;
-            }
-            if (!robust_buffer_access2) {
-                break;
-            }
-        }
-    }
-    if (robust_buffer_access2) {
+    if (cb_state.GetLastBoundGraphics().IsPreRasterRobustBufferAccess2(enabled_features.robustBufferAccess2)) {
         return skip;
     }
 

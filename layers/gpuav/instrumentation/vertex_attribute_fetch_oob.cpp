@@ -154,7 +154,8 @@ static std::pair<std::optional<VertexAttributeFetchLimit>, std::optional<VertexA
 void RegisterVertexAttributeFetchOobValidation(Validator& gpuav, CommandBufferSubState& cb) {
     if (!gpuav.gpuav_settings.shader_instrumentation.vertex_attribute_fetch_oob) {
         return;
-    } else if (gpuav.modified_features.robustBufferAccess) {
+    } else if (gpuav.modified_features.robustBufferAccess && !gpuav.enabled_features.pipelineRobustness) {
+        // VK_EXT_pipeline_robustness can set VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_DISABLED so always need to keep on
         return;
     }
 
