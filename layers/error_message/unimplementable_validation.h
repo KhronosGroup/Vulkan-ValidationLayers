@@ -809,6 +809,10 @@ const char* unimplementable_validation[] = {
     "VUID-VkMemoryDedicatedAllocateInfo-image-01878",
     "VUID-VkMemoryDedicatedAllocateInfo-buffer-01879",
     "VUID-VkMemoryDedicatedAllocateInfoTensorARM-tensor-09859",
+    // Overlaps with 03254, which is stricter (the signal must be submitted, and so must anything it depends on)
+    // and is reported for the same state.
+    // 1135 is only unique in a spec without timeline semaphores.
+    "VUID-VkSemaphoreGetFdInfoKHR-handleType-01135",
 };
 
 // These are things that "could be done" but require a crazy amount of work, for no real usecase
