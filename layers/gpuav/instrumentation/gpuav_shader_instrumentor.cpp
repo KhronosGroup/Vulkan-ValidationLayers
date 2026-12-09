@@ -1248,18 +1248,13 @@ void SetShaderModule(vku::safe_VkComputePipelineCreateInfo& create_info,
 }
 
 template <typename CreateInfo, typename StageInfo>
-StageInfo& GetShaderStageCI(CreateInfo& ci, VkShaderStageFlagBits stage) {
-    static StageInfo null_stage{};
-    for (uint32_t i = 0; i < ci.stageCount; ++i) {
-        if (ci.pStages[i].stage == stage) {
-            return ci.pStages[i];
-        }
-    }
-    return null_stage;
+StageInfo& GetShaderStageCI(CreateInfo& ci, uint32_t stage_i) {
+    assert(stage_i < ci.stageCount);
+    return ci.pStages[stage_i];
 }
 
 template <>
-vku::safe_VkPipelineShaderStageCreateInfo& GetShaderStageCI(vku::safe_VkComputePipelineCreateInfo& ci, VkShaderStageFlagBits) {
+vku::safe_VkPipelineShaderStageCreateInfo& GetShaderStageCI(vku::safe_VkComputePipelineCreateInfo& ci, uint32_t) {
     return ci.stage;
 }
 
@@ -1540,9 +1535,8 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentation(
         // ---
         vku::safe_VkShaderModuleCreateInfo* modified_shader_module_ci = nullptr;
         {
-            const VkShaderStageFlagBits stage = stage_state.GetStage();
             auto& stage_ci =
-                GetShaderStageCI<SafeCreateInfo, vku::safe_VkPipelineShaderStageCreateInfo>(modified_pipeline_ci, stage);
+                GetShaderStageCI<SafeCreateInfo, vku::safe_VkPipelineShaderStageCreateInfo>(modified_pipeline_ci, stage_state_i);
             modified_shader_module_ci =
                 const_cast<vku::safe_VkShaderModuleCreateInfo*>(reinterpret_cast<const vku::safe_VkShaderModuleCreateInfo*>(
                     vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(stage_ci.pNext)));
@@ -1606,9 +1600,8 @@ bool GpuShaderInstrumentor::PreCallRecordPipelineCreationShaderInstrumentation(
         }
 
         if (stage_state.heap.descriptor_heap_mode) {
-            const VkShaderStageFlagBits stage = stage_state.GetStage();
             auto& stage_ci =
-                GetShaderStageCI<SafeCreateInfo, vku::safe_VkPipelineShaderStageCreateInfo>(modified_pipeline_ci, stage);
+                GetShaderStageCI<SafeCreateInfo, vku::safe_VkPipelineShaderStageCreateInfo>(modified_pipeline_ci, stage_state_i);
             AddDescriptorHeapMappings(reinterpret_cast<VkBaseOutStructure*>(&stage_ci));
         }
     }
