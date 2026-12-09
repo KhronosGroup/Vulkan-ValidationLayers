@@ -214,18 +214,36 @@ void DestroyComputePipelineHelper(VkDevice device, VkDescriptorSetLayout specifi
     }
 }
 
-vvl::DescriptorMode GetDescriptorMode(const vvl::CommandBuffer& cb_state) {
+vvl::DescriptorMode PickDescriptorModeToBindBuffers(const vvl::CommandBuffer& cb_state) {
     // Descriptor Heaps disturb every bind point,
     // so if it was the last used descriptor mode, use it to bind pipelines/resources
     // no matter what
-    vvl::DescriptorMode descriptor_mode = cb_state.GetLastUsedDescriptorMode();
-    if (descriptor_mode != vvl::DescriptorMode::DescriptorModeHeap) {
-        descriptor_mode = cb_state.GetLastBoundCompute().GetActionDescriptorMode();
+    const vvl::DescriptorMode last_used_mode = cb_state.GetLastUsedDescriptorMode();
+    if (last_used_mode == vvl::DescriptorMode::DescriptorModeHeap) {
+        return last_used_mode;
+    }
+
+    // Else use descriptor mode for last bound compute pipeline.
+    //
+    // BUT if this compute pipeline mode is heap, careful:
+    // If a mode other that heap was last used on *any* bind point,
+    // and binding a heap disturbs all other binding methods at every bind points,
+    // we would need to rebind them.
+    // That sucks.
+    // In this intricate case, we force using classic descriptor mode instead: nothing is disturbed,
+    // as no heap was bound anyway (we would have hit the first early return above
+
+    vvl::DescriptorMode descriptor_mode = cb_state.GetLastBoundCompute().GetActionDescriptorMode();
+    if (descriptor_mode == vvl::DescriptorMode::DescriptorModeHeap &&
+        last_used_mode != vvl::DescriptorMode::DescriptorModeUnknown) {
+        descriptor_mode = vvl::DescriptorMode::DescriptorModeClassic;
     }
     return descriptor_mode;
 }
 
-vvl::DescriptorMode GetDescriptorMode(const CommandBufferSubState& cb_state) { return GetDescriptorMode(cb_state.base); }
+vvl::DescriptorMode PickDescriptorModeToBindBuffers(const CommandBufferSubState& cb_state) {
+    return PickDescriptorModeToBindBuffers(cb_state.base);
+}
 
 VkDescriptorSet GetDescriptorSetHelper(CommandBufferSubState& cb_state, VkDescriptorSetLayout desc_set_layout) {
     return cb_state.gpu_resources_manager.GetManagedDescriptorSet(desc_set_layout);

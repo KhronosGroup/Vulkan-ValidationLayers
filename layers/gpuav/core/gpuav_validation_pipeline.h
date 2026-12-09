@@ -73,8 +73,8 @@ void DestroyComputePipelineHelper(VkDevice device, VkDescriptorSetLayout specifi
                                   std::optional<VkShaderModule> desc_heap_shader_module,
                                   std::optional<VkPipeline> desc_heap_pipeline);
 
-vvl::DescriptorMode GetDescriptorMode(const vvl::CommandBuffer& cb_state);
-vvl::DescriptorMode GetDescriptorMode(const CommandBufferSubState& cb_state);
+vvl::DescriptorMode PickDescriptorModeToBindBuffers(const vvl::CommandBuffer& cb_state);
+vvl::DescriptorMode PickDescriptorModeToBindBuffers(const CommandBufferSubState& cb_state);
 VkDescriptorSet GetDescriptorSetHelper(CommandBufferSubState& cb_state, VkDescriptorSetLayout desc_set_layout);
 
 void BindDescSetShaderResourcesHelper(Validator& gpuav, CommandBufferSubState& cb_state, VkPipelineLayout pipeline_layout,
@@ -127,8 +127,8 @@ class ComputePipeline {
     [[nodiscard]] bool BindShaderResources(Validator& gpuav, CommandBufferSubState& cb_state,
                                            const ShaderResources& shader_resources,
                                            const std::optional<ErrorLogging>& error_logging = std::nullopt) {
-        const vvl::DescriptorMode descriptor_mode = internal::GetDescriptorMode(cb_state);
-        if (IsValueIn(descriptor_mode, {vvl::DescriptorModeClassic, vvl::DescriptorModeUnknown})) {
+        const vvl::DescriptorMode picked_descriptor_mode = internal::PickDescriptorModeToBindBuffers(cb_state);
+        if (IsValueIn(picked_descriptor_mode, {vvl::DescriptorModeClassic, vvl::DescriptorModeUnknown})) {
             std::vector<VkWriteDescriptorSet> desc_writes = shader_resources.GetDescriptorWrites();
             VkDescriptorSet desc_set = VK_NULL_HANDLE;
             if (!desc_writes.empty()) {
@@ -145,7 +145,7 @@ class ComputePipeline {
                                                        sizeof(shader_resources.push_constants), &shader_resources.push_constants,
                                                        error_logging);
             return true;
-        } else if (descriptor_mode == vvl::DescriptorModeHeap) {
+        } else if (picked_descriptor_mode == vvl::DescriptorModeHeap) {
             internal::BindDescHeapShaderResourcesHelper(gpuav, cb_state, shader_resources.GetDescriptorWrites(),
                                                         sizeof(shader_resources.push_constants), &shader_resources.push_constants,
                                                         error_logging);
@@ -156,28 +156,28 @@ class ComputePipeline {
 
     void BindPushConstants(Validator& gpuav, CommandBufferSubState& cb_state, const ShaderResources& shader_resources) {
         if constexpr (sizeof(shader_resources.push_constants) >= 4) {
-            const vvl::DescriptorMode descriptor_mode = internal::GetDescriptorMode(cb_state);
-            internal::BindPushConstants(gpuav, cb_state, desc_set_pipeline_layout, descriptor_mode,
+            const vvl::DescriptorMode picked_descriptor_mode = internal::PickDescriptorModeToBindBuffers(cb_state);
+            internal::BindPushConstants(gpuav, cb_state, desc_set_pipeline_layout, picked_descriptor_mode,
                                         sizeof(shader_resources.push_constants), &shader_resources.push_constants);
         }
     }
 
     [[nodiscard]] bool BindComputePipeline(Validator& gpuav, CommandBufferSubState& cb_state) {
-        const vvl::DescriptorMode descriptor_mode = internal::GetDescriptorMode(cb_state);
-        const VkPipeline pipe_to_bind = IsValueIn(descriptor_mode, {vvl::DescriptorModeClassic, vvl::DescriptorModeUnknown})
+        const vvl::DescriptorMode picked_descriptor_mode = internal::PickDescriptorModeToBindBuffers(cb_state);
+        const VkPipeline pipe_to_bind = IsValueIn(picked_descriptor_mode, {vvl::DescriptorModeClassic, vvl::DescriptorModeUnknown})
                                             ? desc_set_pipeline
-                                        : descriptor_mode == vvl::DescriptorModeHeap ? desc_heap_pipeline
-                                                                                     : VK_NULL_HANDLE;
+                                        : picked_descriptor_mode == vvl::DescriptorModeHeap ? desc_heap_pipeline
+                                                                                            : VK_NULL_HANDLE;
 
         return internal::BindComputePipeline(&gpuav, cb_state, pipe_to_bind);
     }
 
     [[nodiscard]] bool BindComputePipeline(vvl::CommandBuffer& cb_state) {
-        const vvl::DescriptorMode descriptor_mode = internal::GetDescriptorMode(cb_state);
-        const VkPipeline pipe_to_bind = IsValueIn(descriptor_mode, {vvl::DescriptorModeClassic, vvl::DescriptorModeUnknown})
+        const vvl::DescriptorMode picked_descriptor_mode = internal::PickDescriptorModeToBindBuffers(cb_state);
+        const VkPipeline pipe_to_bind = IsValueIn(picked_descriptor_mode, {vvl::DescriptorModeClassic, vvl::DescriptorModeUnknown})
                                             ? desc_set_pipeline
-                                        : descriptor_mode == vvl::DescriptorModeHeap ? desc_heap_pipeline
-                                                                                     : VK_NULL_HANDLE;
+                                        : picked_descriptor_mode == vvl::DescriptorModeHeap ? desc_heap_pipeline
+                                                                                            : VK_NULL_HANDLE;
 
         return internal::BindComputePipeline(nullptr, cb_state, pipe_to_bind);
     }
