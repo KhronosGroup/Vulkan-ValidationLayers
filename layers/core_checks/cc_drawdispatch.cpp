@@ -2728,9 +2728,9 @@ bool CoreChecks::ValidateDrawDepthStencilAttachments(const LastBound& last_bound
             LogObjectList objlist = cb_state.GetObjectList(VK_PIPELINE_BIND_POINT_GRAPHICS);
             objlist.add(attachment->Handle());
             skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::DEPTH_READ_ONLY_06886), objlist, loc,
-                             "depthWriteEnable is VK_TRUE, but %s (%s created with %s) has a layout %s which is READ_ONLY.",
-                             attachment_info.Describe(cb_state, i).c_str(), FormatHandle(attachment->Handle()).c_str(),
-                             FormatHandle(attachment->image_state->Handle()).c_str(), string_VkImageLayout(attachment_info.layout));
+                             "depthWriteEnable is VK_TRUE, but %s (created with %s, format %s) has a layout %s which is READ_ONLY.",
+                             attachment_info.Describe(cb_state, i).c_str(), FormatHandle(attachment->image_state->Handle()).c_str(),
+                             string_VkFormat(attachment->create_info.format), string_VkImageLayout(attachment_info.layout));
         }
 
         if (attachment_info.IsStencil() && last_bound_state.IsStencilTestEnable()) {
@@ -2743,24 +2743,23 @@ bool CoreChecks::ValidateDrawDepthStencilAttachments(const LastBound& last_bound
             const bool write_mask_enabled = (front.writeMask != 0) && (back.writeMask != 0);
 
             if (!all_keep_op && write_mask_enabled) {
-                bool is_stencil_layout_read_only = false;
-                if (attachment_info.separate_stencil_layout != VK_IMAGE_LAYOUT_UNDEFINED) {
-                    is_stencil_layout_read_only = IsImageLayoutStencilReadOnly(attachment_info.separate_stencil_layout);
-                } else {
-                    is_stencil_layout_read_only = IsImageLayoutStencilReadOnly(attachment_info.layout);
-                }
+                // A separate stencil layout (VkAttachmentReferenceStencilLayout) overrides the layout for the stencil aspect
+                const bool has_separate_stencil_layout = attachment_info.separate_stencil_layout != VK_IMAGE_LAYOUT_UNDEFINED;
+                const VkImageLayout stencil_layout =
+                    has_separate_stencil_layout ? attachment_info.separate_stencil_layout : attachment_info.layout;
 
-                if (is_stencil_layout_read_only) {
+                if (IsImageLayoutStencilReadOnly(stencil_layout)) {
                     LogObjectList objlist = cb_state.GetObjectList(VK_PIPELINE_BIND_POINT_GRAPHICS);
                     objlist.add(attachment->Handle());
                     skip |= LogError(
                         CreateActionVuid(loc.function, vvl::ActionVUID::STENCIL_READ_ONLY_06887), objlist, loc,
-                        "%s (%s created with %s) has a layout of %s which is READ_ONLY, but stencilTestEnable is VK_TRUE, "
-                        "writeMask is non-zero, and all stencil ops are not VK_STENCIL_OP_KEEP.\n"
+                        "%s (created with %s, format %s) has a %sstencil layout of %s which is READ_ONLY, but stencilTestEnable is "
+                        "VK_TRUE, both front and back writeMask are non-zero, and not all stencil ops are VK_STENCIL_OP_KEEP.\n"
                         "front:\n%sback:\n%s",
-                        attachment_info.Describe(cb_state, i).c_str(), FormatHandle(attachment->Handle()).c_str(),
-                        FormatHandle(attachment->image_state->Handle()).c_str(), string_VkImageLayout(attachment_info.layout),
-                        string_VkStencilOpState(front).c_str(), string_VkStencilOpState(back).c_str());
+                        attachment_info.Describe(cb_state, i).c_str(), FormatHandle(attachment->image_state->Handle()).c_str(),
+                        string_VkFormat(attachment->create_info.format), has_separate_stencil_layout ? "separate " : "",
+                        string_VkImageLayout(stencil_layout), string_VkStencilOpState(front).c_str(),
+                        string_VkStencilOpState(back).c_str());
                 }
             }
         }
