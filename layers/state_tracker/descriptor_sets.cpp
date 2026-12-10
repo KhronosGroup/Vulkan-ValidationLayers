@@ -871,7 +871,10 @@ void vvl::DescriptorSet::PerformCopyUpdate(const VkCopyDescriptorSet& update, co
                 const auto& mutable_src = static_cast<const MutableDescriptor&>(src);
                 type = mutable_src.ActiveType();
             }
-            dst.CopyUpdate(*this, *state_data_, src, IsBindless(src_iter.CurrentBinding().binding_flags), type);
+
+            // need to use destination to get |binding_flags| as the source can be copied from HOST_ONLY set
+            dst.CopyUpdate(*this, *state_data_, src, IsBindless(dst_iter.CurrentBinding().binding_flags), type);
+
             some_update_ = true;
             ++change_count_;
             dst_iter.updated(true);

@@ -441,3 +441,62 @@ TEST_F(PositiveDescriptorIndexing, VariableDescriptorCountBuffer) {
     vk::CmdDispatch(m_command_buffer, 1u, 1u, 1u);
     m_command_buffer.End();
 }
+
+TEST_F(PositiveDescriptorIndexing, UpdateAfterBindCopyFromHostOnlySet) {
+    TEST_DESCRIPTION("Copy a descriptor from a non-UPDATE_AFTER_BIND HOST_ONLY set into an UPDATE_AFTER_BIND set");
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_MUTABLE_DESCRIPTOR_TYPE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::descriptorBindingSampledImageUpdateAfterBind);
+    AddRequiredFeature(vkt::Feature::mutableDescriptorType);
+    RETURN_IF_SKIP(Init());
+
+    vkt::Image image1(*m_device, 32, 32, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT);
+    vkt::Image image2(*m_device, 32, 32, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT);
+    vkt::ImageView view1 = image1.CreateView();
+    vkt::ImageView view2 = image2.CreateView();
+
+    OneOffDescriptorSet src_set(m_device, {{0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, VK_SHADER_STAGE_ALL, nullptr}},
+                                VK_DESCRIPTOR_SET_LAYOUT_CREATE_HOST_ONLY_POOL_BIT_EXT, nullptr,
+                                VK_DESCRIPTOR_POOL_CREATE_HOST_ONLY_BIT_EXT);
+    src_set.WriteDescriptorImageInfo(0, view1, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_IMAGE_LAYOUT_GENERAL);
+    src_set.UpdateDescriptorSets();
+
+    OneOffDescriptorIndexingSet dst_set(m_device, {{0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, VK_SHADER_STAGE_ALL, nullptr,
+                                                    VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT}});
+    const vkt::PipelineLayout pipeline_layout(*m_device, {&dst_set.layout_});
+
+    VkCopyDescriptorSet copy_set = vku::InitStructHelper();
+    copy_set.srcSet = src_set.set_;
+    copy_set.dstSet = dst_set.set_;
+    copy_set.descriptorCount = 1;
+    vk::UpdateDescriptorSets(device(), 0, nullptr, 1, &copy_set);
+
+    const char* cs_source = R"glsl(
+        #version 450
+        #extension GL_EXT_samplerless_texture_functions : require
+        layout(set = 0, binding = 0) uniform texture2D tex;
+        void main() {
+            vec4 x = texelFetch(tex, ivec2(0), 0);
+        }
+    )glsl";
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cs_ = VkShaderObj(*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.CreateComputePipeline();
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout, 0, 1, &dst_set.set_, 0, nullptr);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    // Nothing has been submitted yet so this is legal. Because the destination binding is UPDATE_AFTER_BIND,
+    // it must not invalidate the command buffer
+    view1.Destroy();
+
+    dst_set.WriteDescriptorImageInfo(0, view2, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, VK_IMAGE_LAYOUT_GENERAL);
+    dst_set.UpdateDescriptorSets();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
