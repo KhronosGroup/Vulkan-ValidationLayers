@@ -819,7 +819,8 @@ bool DescriptorValidator::ValidateImageSamplerDescriptor(const spirv::ResourceIn
     // tiling feature
     const bool is_weighted_average =
         !sampler_reduction || sampler_reduction->reductionMode == VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE;
-    if (!sampler_compare_enable && is_weighted_average &&
+    const bool is_sampled = image_insn.is_sampler_sampled;
+    if (is_sampled && !sampler_compare_enable && is_weighted_average &&
         !(image_view_state.format_features & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)) {
         if (sampler_mag_filter == VK_FILTER_LINEAR || sampler_min_filter == VK_FILTER_LINEAR) {
             const LogObjectList objlist(this->objlist, descriptor_set.Handle(), sampler_state.Handle(), image_view_state.Handle());
@@ -845,7 +846,7 @@ bool DescriptorValidator::ValidateImageSamplerDescriptor(const spirv::ResourceIn
     const bool is_minmax = sampler_reduction && (sampler_reduction->reductionMode == VK_SAMPLER_REDUCTION_MODE_MIN ||
                                                  sampler_reduction->reductionMode == VK_SAMPLER_REDUCTION_MODE_MAX);
     const bool has_cubic_filter = sampler_mag_filter == VK_FILTER_CUBIC_EXT || sampler_min_filter == VK_FILTER_CUBIC_EXT;
-    if (is_minmax && !(image_view_state.format_features & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_MINMAX_BIT)) {
+    if (is_sampled && is_minmax && !(image_view_state.format_features & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_MINMAX_BIT)) {
         if (sampler_mag_filter == VK_FILTER_LINEAR || sampler_min_filter == VK_FILTER_LINEAR) {
             const LogObjectList objlist(this->objlist, descriptor_set.Handle(), sampler_state.Handle(), image_view_state.Handle());
             skip |= LogError(

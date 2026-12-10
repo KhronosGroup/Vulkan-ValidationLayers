@@ -157,6 +157,56 @@ TEST_F(PositiveSampler, ImmutableSamplerNullImageView) {
     descriptor_set.UpdateDescriptorSets();
 }
 
+TEST_F(PositiveSampler, LinearFilterOnlyFetched) {
+    TEST_DESCRIPTION(
+        "A combined image sampler with linear filtering on an image view that doesn't support linear filtering is fine if the "
+        "shader only does OpImageFetch, as the sampler is never used (Godot does this with its voxel GI textures)");
+    RETURN_IF_SKIP(Init());
+
+    const VkFormat format = VK_FORMAT_R16_SINT;
+    const VkFormatFeatureFlags2 features = m_device->FormatFeaturesOptimal(format);
+    if (!(features & VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT) || (features & VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT)) {
+        GTEST_SKIP() << "Need " << string_VkFormat(format) << " to be sampled without linear filtering support";
+    }
+
+    vkt::Image image(*m_device, 32, 32, format, VK_IMAGE_USAGE_SAMPLED_BIT);
+    vkt::ImageView image_view = image.CreateView();
+
+    VkSamplerCreateInfo sampler_ci = SafeSaneSamplerCreateInfo();
+    sampler_ci.minFilter = VK_FILTER_LINEAR;
+    sampler_ci.magFilter = VK_FILTER_LINEAR;
+    sampler_ci.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    vkt::Sampler sampler(*m_device, sampler_ci);
+
+    const char* cs_source = R"glsl(
+        #version 450
+        layout(set = 0, binding = 0) uniform isampler2D tex;
+        layout(set = 0, binding = 1) buffer SSBO { ivec4 x; };
+        void main() {
+            x = texelFetch(tex, ivec2(0), 0);
+        }
+    )glsl";
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cs_ = VkShaderObj(*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT);
+    pipe.dsl_bindings_ = {{0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr}};
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer buffer(*m_device, 64, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(0, image_view, sampler, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                                                  VK_IMAGE_LAYOUT_GENERAL);
+    pipe.descriptor_set_.WriteDescriptorBufferInfo(1, buffer, 0, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+    pipe.descriptor_set_.UpdateDescriptorSets();
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pipeline_layout_, 0, 1,
+                              &pipe.descriptor_set_.set_, 0, nullptr);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+}
+
 TEST_F(PositiveSampler, FilterCubicRangeClampWithReducionMode) {
     TEST_DESCRIPTION("Sample an image view with VK_FILTER_CUBIC_EXT filter and sampler reductionMode "
                      "VK_SAMPLER_REDUCTION_MODE_WEIGHTED_AVERAGE_RANGECLAMP_QCOM while the cubicRangeClamp feature is enabled.");
