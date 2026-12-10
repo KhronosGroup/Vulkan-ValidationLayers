@@ -8922,7 +8922,7 @@ TEST_F(NegativeDynamicRendering, LoadOpClearDepthReadOnlyLayout) {
     rendering_info.pDepthAttachment = &depth_attachment;
 
     m_command_buffer.Begin();
-    m_errorMonitor->SetDesiredError("UNASSIGNED-VkRenderingAttachmentInfo-loadOp-readOnly");
+    m_errorMonitor->SetDesiredError("VUID-VkRenderingAttachmentInfo-imageView-12606");
     m_command_buffer.BeginRendering(rendering_info);
     m_errorMonitor->VerifyFound();
 }
@@ -8948,7 +8948,7 @@ TEST_F(NegativeDynamicRendering, LoadOpClearColorReadOnlyLayout) {
     rendering_info.pColorAttachments = &color_attachment;
 
     m_command_buffer.Begin();
-    m_errorMonitor->SetDesiredError("UNASSIGNED-VkRenderingAttachmentInfo-loadOp-readOnly");
+    m_errorMonitor->SetDesiredError("VUID-VkRenderingAttachmentInfo-imageView-12606");
     m_command_buffer.BeginRendering(rendering_info);
     m_errorMonitor->VerifyFound();
 }

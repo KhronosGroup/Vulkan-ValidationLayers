@@ -1043,10 +1043,9 @@ bool Device::ValidateRenderingAttachmentLayout(const LogObjectList& objlist, con
                          {VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL,
                           VK_IMAGE_LAYOUT_STENCIL_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL})) {
         const LogObjectList attachment_objlist(objlist, attachment_info.imageView);
-        // VUIDs are pending https://gitlab.khronos.org/vulkan/vulkan/-/work_items/5084
-        skip |= LogError("UNASSIGNED-VkRenderingAttachmentInfo-loadOp-readOnly", attachment_objlist,
-                         attachment_loc.dot(Field::imageLayout), "is %s and loadOp is VK_ATTACHMENT_LOAD_OP_CLEAR.",
-                         string_VkImageLayout(attachment_info.imageLayout));
+        skip |=
+            LogError("VUID-VkRenderingAttachmentInfo-imageView-12606", attachment_objlist, attachment_loc.dot(Field::imageLayout),
+                     "is %s and loadOp is VK_ATTACHMENT_LOAD_OP_CLEAR.", string_VkImageLayout(attachment_info.imageLayout));
     }
 
     if (attachment_info.imageLayout == VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR) {
@@ -1189,9 +1188,7 @@ bool Device::ValidateBeginRenderingDepthAttachment(const LogObjectList& objlist,
                          string_VkImageLayout(depth_attachment.imageLayout));
     } else if (depth_attachment.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR &&
                depth_attachment.imageLayout == VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL) {
-        // VUIDs are pending https://gitlab.khronos.org/vulkan/vulkan/-/work_items/5084
-        skip |= LogError("UNASSIGNED-VkRenderingInfo-pDepthAttachment-loadOp-depthReadOnly", objlist,
-                         attachment_loc.dot(Field::imageLayout),
+        skip |= LogError("VUID-VkRenderingInfo-pDepthAttachment-12604", objlist, attachment_loc.dot(Field::imageLayout),
                          "is VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_STENCIL_ATTACHMENT_OPTIMAL and loadOp is "
                          "VK_ATTACHMENT_LOAD_OP_CLEAR.");
     }
@@ -1245,9 +1242,7 @@ bool Device::ValidateBeginRenderingStencilAttachment(const LogObjectList& objlis
                          string_VkImageLayout(stencil_attachment.imageLayout));
     } else if (stencil_attachment.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR &&
                stencil_attachment.imageLayout == VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_STENCIL_READ_ONLY_OPTIMAL) {
-        // VUIDs are pending https://gitlab.khronos.org/vulkan/vulkan/-/work_items/5084
-        skip |= LogError("UNASSIGNED-VkRenderingInfo-pStencilAttachment-loadOp-stencilReadOnly", objlist,
-                         attachment_loc.dot(Field::imageLayout),
+        skip |= LogError("VUID-VkRenderingInfo-pStencilAttachment-12605", objlist, attachment_loc.dot(Field::imageLayout),
                          "is VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_STENCIL_READ_ONLY_OPTIMAL and loadOp is "
                          "VK_ATTACHMENT_LOAD_OP_CLEAR.");
     }
