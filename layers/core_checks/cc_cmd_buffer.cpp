@@ -1057,73 +1057,123 @@ bool CoreChecks::ValidateSecondaryCommandBufferQuery(const vvl::CommandBuffer& c
     return skip;
 }
 
-bool CoreChecks::ValidateSecondaryCommandBufferLayout(const vvl::CommandBuffer& cb_state,
-                                                      const vvl::CommandBuffer& secondary_cb_state,
-                                                      const Location& secondary_cb_loc) const {
+// TODO: move logic to cc_image_layout.cpp and reuse existing image layout helpers
+bool CoreChecks::ValidateSecondaryCommandBufferLayout(
+    const vvl::CommandBuffer& cb_state, const vvl::CommandBuffer& secondary_cb_state, const Location& secondary_cb_loc,
+    vvl::unordered_map<const ImageLayoutMap*, CommandBufferImageLayoutMap>& local_layout_maps, bool has_next_secondary) const {
     bool skip = false;
 
-    // TODO - This logic gives false positives currently with custom resolve
-    // See dEQP-VK.dynamic_rendering.partial_secondary_cmd_buff.custom_resolve.monolithic.*
-    if (enabled_features.customResolve) {
-        return skip;
-    }
+    // Validate each secondary's initial expected layouts against the primary CB and earlier secondaries
+    vvl::unordered_set<const ImageLayoutMap*> seen_aliases;
+    for (const auto& [image, secondary_layout_map_ptr] : secondary_cb_state.image_layout_registry) {
+        ASSERT_AND_CONTINUE(secondary_layout_map_ptr);
+        const auto image_state = Get<vvl::Image>(image);
+        if (!image_state || !image_state->layout_map) {
+            continue;
+        }
+        const ImageLayoutMap* layout_map_key = image_state->layout_map.get();
+        if (image_state->CanAlias() && !seen_aliases.insert(layout_map_key).second) {
+            continue;
+        }
+        const auto& secondary_layout_map = *secondary_layout_map_ptr;
 
-    // Validate initial layout uses vs. the primary cmd buffer state
-    // Novel Valid usage: "UNASSIGNED-vkCmdExecuteCommands-commandBuffer-00001"
-    // initial layout usage of secondary command buffers resources must match parent command buffer
-    for (const auto& sub_layout_map_entry : secondary_cb_state.image_layout_registry) {
-        const VkImage image = sub_layout_map_entry.first;
-
-        const auto cb_layout_map = cb_state.GetImageLayoutMap(image);
-        // Const getter can be null in which case we have nothing to check against for this image...
-        if (!cb_layout_map) continue;
-        if (!sub_layout_map_entry.second) continue;
-
-        const auto& sub_layout_map = *sub_layout_map_entry.second;
-        for (sparse_container::parallel_iterator<const CommandBufferImageLayoutMap> iter(sub_layout_map, *cb_layout_map, 0);
-             !iter->range.empty(); ++iter) {
-            VkImageLayout cb_layout = kInvalidLayout, sub_layout = kInvalidLayout;
-            const char* layout_type;
-
-            if (!iter->pos_A->valid || !iter->pos_B->valid) continue;
-
-            // pos_A denotes the sub CB map in the parallel iterator
-            sub_layout = iter->pos_A->lower_bound->second.first_layout;
-            if (VK_IMAGE_LAYOUT_UNDEFINED == sub_layout) continue;  // secondary doesn't care about current or first
-
-            // pos_B denotes the main CB map in the parallel iterator
-            const auto& cb_layout_state = iter->pos_B->lower_bound->second;
-            if (cb_layout_state.current_layout != kInvalidLayout) {
-                layout_type = "current layout";
-                cb_layout = cb_layout_state.current_layout;
-            } else if (cb_layout_state.first_layout != kInvalidLayout) {
-                layout_type = "layout specified by the primary command buffer";
-                cb_layout = cb_layout_state.first_layout;
-            } else {
-                continue;
-            }
-
-            // TODO: figure out how to use ImageLayoutMatches instead (need to understand better aspect behavior)
-            const VkImageLayout normalized_sub_layout =
-                NormalizeSynchronization2Layout(iter->pos_A->lower_bound->second.aspect_mask, sub_layout);
-            const VkImageLayout normalized_cb_layout = NormalizeSynchronization2Layout(cb_layout_state.aspect_mask, cb_layout);
-
-            if (normalized_sub_layout != normalized_cb_layout) {
-                // We can report all the errors for the intersected range directly
-                for (auto index = iter->range.begin; index < iter->range.end; index++) {
-                    const LogObjectList objlist(cb_state.Handle(), secondary_cb_state.Handle());
-                    const auto image_state = Get<vvl::Image>(image);
-                    if (!image_state) continue;
-                    const auto subresource = image_state->subresource_encoder.Decode(index);
-                    // VU being worked on https://gitlab.khronos.org/vulkan/vulkan/-/issues/2456
-                    skip |= LogError("UNASSIGNED-vkCmdExecuteCommands-commandBuffer-00001", objlist, secondary_cb_loc,
-                                     "was executed using %s (subresource: aspectMask %s, array layer %" PRIu32
-                                     ", mip level %" PRIu32 ") which expects layout %s, but image %s is %s.",
-                                     FormatHandle(image).c_str(), string_VkImageAspectFlags(subresource.aspectMask).c_str(),
-                                     subresource.arrayLayer, subresource.mipLevel, string_VkImageLayout(sub_layout), layout_type,
-                                     string_VkImageLayout(cb_layout));
+        auto local_it = local_layout_maps.find(layout_map_key);
+        std::shared_ptr<const CommandBufferImageLayoutMap> primary_layout_map;
+        const CommandBufferImageLayoutMap* cb_layout_map = nullptr;
+        if (local_it != local_layout_maps.end()) {
+            cb_layout_map = &local_it->second;
+        } else {
+            primary_layout_map = cb_state.GetImageLayoutMap(image);
+            if (!primary_layout_map && image_state->CanAlias()) {
+                if (const auto* alias_map = vvl::Find(cb_state.aliased_image_layout_map, layout_map_key)) {
+                    primary_layout_map = *alias_map;
                 }
             }
+            cb_layout_map = primary_layout_map.get();
+        }
+
+        if (cb_layout_map) {
+            sparse_container::parallel_iterator<const CommandBufferImageLayoutMap> iter(secondary_layout_map, *cb_layout_map, 0);
+            for (; !iter->range.empty(); ++iter) {
+                if (!iter->pos_A->valid || !iter->pos_B->valid) {
+                    continue;
+                }
+
+                // pos_A denotes the secondary CB map in the parallel iterator
+                const ImageLayoutState& secondary_layout_state = iter->pos_A->lower_bound->second;
+                VkImageLayout secondary_layout = secondary_layout_state.first_layout;
+                // secondary doesn't care about current or first
+                if (secondary_layout == VK_IMAGE_LAYOUT_UNDEFINED || secondary_layout == kInvalidLayout) {
+                    continue;
+                }
+
+                // pos_B denotes the primary/earlier CB map in the parallel iterator
+                const ImageLayoutState& cb_layout_state = iter->pos_B->lower_bound->second;
+                VkImageLayout cb_layout = kInvalidLayout;
+                const char* layout_type;
+                if (cb_layout_state.current_layout != kInvalidLayout) {
+                    layout_type = "current layout";
+                    cb_layout = cb_layout_state.current_layout;
+                } else if (cb_layout_state.first_layout != kInvalidLayout &&
+                           cb_layout_state.first_layout != VK_IMAGE_LAYOUT_UNDEFINED) {
+                    layout_type = "previously specified layout";
+                    cb_layout = cb_layout_state.first_layout;
+                } else {
+                    continue;
+                }
+
+                if (secondary_layout == cb_layout) {
+                    continue;
+                }
+
+                const VkImageLayout normalized_secondary_layout =
+                    NormalizeSynchronization2Layout(secondary_layout_state.aspect_mask, secondary_layout);
+                const VkImageLayout normalized_cb_layout = NormalizeSynchronization2Layout(cb_layout_state.aspect_mask, cb_layout);
+
+                if (normalized_secondary_layout != normalized_cb_layout) {
+                    const LogObjectList objlist(cb_state.Handle(), secondary_cb_state.Handle());
+                    const char* vuid = secondary_layout_state.submit_time_layout_mismatch_vuid
+                                           ? secondary_layout_state.submit_time_layout_mismatch_vuid
+                                           // VU being worked on https://gitlab.khronos.org/vulkan/vulkan/-/issues/2456
+                                           : "UNASSIGNED-vkCmdExecuteCommands-commandBuffer-00001";
+                    for (auto index = iter->range.begin; index < iter->range.end; index++) {
+                        const auto subresource = image_state->subresource_encoder.Decode(index);
+                        if (ImageLayoutMatches(subresource.aspectMask, secondary_layout, cb_layout)) {
+                            continue;
+                        }
+                        skip |= LogError(vuid, objlist, secondary_cb_loc,
+                                         "was executed using %s (subresource: aspectMask %s, array layer %" PRIu32
+                                         ", mip level %" PRIu32 ") which expects layout %s, but image %s is %s.",
+                                         FormatHandle(image).c_str(), string_VkImageAspectFlags(subresource.aspectMask).c_str(),
+                                         subresource.arrayLayer, subresource.mipLevel, string_VkImageLayout(secondary_layout),
+                                         layout_type, string_VkImageLayout(cb_layout));
+                    }
+                }
+            }
+        }
+
+        if (has_next_secondary) {
+            if (local_it == local_layout_maps.end()) {
+                if (primary_layout_map) {
+                    local_it = local_layout_maps.emplace(layout_map_key, *primary_layout_map).first;
+                } else {
+                    local_layout_maps.emplace(layout_map_key, secondary_layout_map);
+                    continue;
+                }
+            }
+            struct Updater {
+                void update(ImageLayoutState& dst, const ImageLayoutState& src) const {
+                    if (src.current_layout != kInvalidLayout && src.current_layout != dst.current_layout) {
+                        dst.current_layout = src.current_layout;
+                        dst.current_layout_command = src.current_layout_command;
+                        dst.aspect_mask = src.aspect_mask;
+                    }
+                }
+                std::optional<ImageLayoutState> insert(const ImageLayoutState& src) const {
+                    return std::optional<ImageLayoutState>(vvl::in_place, src);
+                }
+            };
+            sparse_container::splice(local_it->second, secondary_layout_map, Updater());
         }
     }
     return skip;
@@ -1499,6 +1549,7 @@ bool CoreChecks::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuffer
 
     vvl::unordered_map<VkCommandBuffer, uint32_t> duplicate_secondary_cb;
     EventSignalStateMap local_signal_states = cb_sub_state.event_signal_states;
+    vvl::unordered_map<const ImageLayoutMap*, CommandBufferImageLayoutMap> local_layout_maps;
     bool suspended_render_pass_instance =
         cb_state.last_suspend_state == vvl::CommandBuffer::SuspendState::Suspended && !cb_state.active_render_pass;
 
@@ -1648,7 +1699,9 @@ bool CoreChecks::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuffer
         skip |= ValidateSecondaryCommandBufferDescriptorHeapInheritance(cb_state, secondary_cb_state, secondary_cb_loc);
         skip |= ValidateSecondaryCommandBufferState(cb_state, secondary_sub_state, secondary_cb_loc);
         skip |= ValidateSecondaryCommandBufferQuery(cb_state, secondary_cb_state, secondary_cb_loc);
-        skip |= ValidateSecondaryCommandBufferLayout(cb_state, secondary_cb_state, secondary_cb_loc);
+        const bool has_next_secondary = i + 1 < commandBuffersCount;
+        skip |= ValidateSecondaryCommandBufferLayout(cb_state, secondary_cb_state, secondary_cb_loc, local_layout_maps,
+                                                     has_next_secondary);
         skip |= ValidateSecondaryCommandBufferWaitEvents(secondary_sub_state, secondary_cb_loc, local_signal_states);
     }
 
