@@ -473,8 +473,9 @@ class CoreChecks : public vvl::DeviceProxy {
                                              const Location& secondary_cb_loc) const;
     bool ValidateSecondaryCommandBufferQuery(const vvl::CommandBuffer& cb_state, const vvl::CommandBuffer& secondary_cb_state,
                                              const Location& secondary_cb_loc) const;
-    bool ValidateSecondaryCommandBufferLayout(const vvl::CommandBuffer& cb_state, const vvl::CommandBuffer& secondary_cb_state,
-                                              const Location& secondary_cb_loc) const;
+    bool ValidateSecondaryCommandBufferLayout(
+        const vvl::CommandBuffer& cb_state, const vvl::CommandBuffer& secondary_cb_state, const Location& secondary_cb_loc,
+        vvl::unordered_map<const ImageLayoutMap*, CommandBufferImageLayoutMap>& local_layout_maps, bool has_next_secondary) const;
     bool ValidateSecondaryCommandBufferDescriptorHeapInheritance(const vvl::CommandBuffer& cb_state,
                                                                  const vvl::CommandBuffer& secondary_cb_state,
                                                                  const Location& secondary_cb_loc) const;

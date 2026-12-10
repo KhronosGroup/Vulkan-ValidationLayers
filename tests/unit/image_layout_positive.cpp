@@ -1093,6 +1093,125 @@ TEST_F(PositiveImageLayout, SeparateDepthStencilAndRenderToStencil) {
     m_command_buffer.End();
 }
 
+TEST_F(PositiveImageLayout, SecondaryDepthAttachmentLayoutsMatch) {
+    TEST_DESCRIPTION("Depth-only ATTACHMENT_OPTIMAL in secondary matches primary DEPTH_STENCIL_ATTACHMENT_OPTIMAL");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    AddRequiredFeature(vkt::Feature::synchronization2);
+    RETURN_IF_SKIP(Init());
+
+    vkt::Image image(*m_device, 32, 32, FindSupportedDepthStencilFormat(Gpu()), VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+    vkt::ImageView depth_view = image.CreateView(VK_IMAGE_ASPECT_DEPTH_BIT);
+
+    VkRenderingAttachmentInfo depth_attachment = vku::InitStructHelper();
+    depth_attachment.imageView = depth_view;
+    depth_attachment.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
+
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {32, 32};
+    rendering_info.layerCount = 1;
+    rendering_info.pDepthAttachment = &depth_attachment;
+
+    vkt::CommandBuffer secondary(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary.Begin();
+    secondary.BeginRendering(rendering_info);
+    secondary.EndRendering();
+    secondary.End();
+
+    m_command_buffer.Begin();
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    m_command_buffer.ExecuteCommands(secondary);
+    m_command_buffer.End();
+}
+
+TEST_F(PositiveImageLayout, SecondaryExecutionOrder) {
+    TEST_DESCRIPTION("Second secondary in one vkCmdExecuteCommands sees layout transition performed by first secondary");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    RETURN_IF_SKIP(Init());
+
+    vkt::Image image(*m_device, 32, 32, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    vkt::ImageView image_view = image.CreateView();
+
+    VkRenderingAttachmentInfo color_attachment = vku::InitStructHelper();
+    color_attachment.imageView = image_view;
+    color_attachment.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {32, 32};
+    rendering_info.layerCount = 1;
+    rendering_info.colorAttachmentCount = 1;
+    rendering_info.pColorAttachments = &color_attachment;
+
+    vkt::CommandBuffer secondary0(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary0.Begin();
+    secondary0.TransitionLayout(image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL);
+    secondary0.End();
+
+    vkt::CommandBuffer secondary1(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary1.Begin();
+    secondary1.BeginRendering(rendering_info);
+    secondary1.EndRendering();
+    secondary1.End();
+
+    VkCommandBuffer secondaries[2] = {secondary0, secondary1};
+    m_command_buffer.Begin();
+
+    // Give the primary CB a layout that conflicts with secondary1 so
+    // ignoring secondary0's transition triggers a false positive
+    m_command_buffer.TransitionLayout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+
+    vk::CmdExecuteCommands(m_command_buffer, 2, secondaries);
+    m_command_buffer.End();
+}
+
+TEST_F(PositiveImageLayout, SecondaryExecutionOrderAliased) {
+    TEST_DESCRIPTION("Batched secondaries propagate layout transitions across compatible aliased images");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    RETURN_IF_SKIP(Init());
+
+    VkImageCreateInfo image_ci =
+        vkt::Image::ImageCreateInfo2D(32, 32, 1, 1, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    image_ci.flags = VK_IMAGE_CREATE_ALIAS_BIT;
+
+    vkt::Image image_a(*m_device, image_ci);
+    vkt::Image image_b(*m_device, image_ci, vkt::no_mem);
+    image_b.BindMemory(image_a.Memory(), 0);
+    vkt::ImageView view_a = image_a.CreateView();
+
+    VkRenderingAttachmentInfo color_attachment = vku::InitStructHelper();
+    color_attachment.imageView = view_a;
+    color_attachment.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {32, 32};
+    rendering_info.layerCount = 1;
+    rendering_info.colorAttachmentCount = 1;
+    rendering_info.pColorAttachments = &color_attachment;
+
+    vkt::CommandBuffer secondary0(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary0.Begin();
+    secondary0.TransitionLayout(image_a, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    secondary0.End();
+
+    vkt::CommandBuffer secondary1(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary1.Begin();
+    secondary1.TransitionLayout(image_b, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL);
+    secondary1.End();
+
+    vkt::CommandBuffer secondary2(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+    secondary2.Begin();
+    secondary2.BeginRendering(rendering_info);
+    secondary2.EndRendering();
+    secondary2.End();
+
+    VkCommandBuffer secondaries[3] = {secondary0, secondary1, secondary2};
+    m_command_buffer.Begin();
+    vk::CmdExecuteCommands(m_command_buffer, 3, secondaries);
+    m_command_buffer.End();
+}
+
 TEST_F(PositiveImageLayout, DynamicRenderingColorAttachmentLayoutSubmitTime) {
     TEST_DESCRIPTION("Check dynamic rendering attachment layout at submit time");
     SetTargetApiVersion(VK_API_VERSION_1_3);
