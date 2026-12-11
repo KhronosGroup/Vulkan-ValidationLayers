@@ -238,7 +238,7 @@ class AccessContext {
 
     void Trim();
     void ConvertToRegularEntries() { access_state_map_.ConvertToRegularEntries(kFullRange); }
-    void AddReferencedTags(ResourceUsageTagSet& referenced) const;
+    void MarkReferencedTagRanges(TagRangeMarks& marks) const;
 
     const AccessMap& GetAccessMap() const { return access_state_map_; }
     const SubpassBarrier& GetSubpassBarrier(uint32_t src_subpass) const;

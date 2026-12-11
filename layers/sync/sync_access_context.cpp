@@ -191,9 +191,12 @@ void AccessContext::Trim() {
     Consolidate(access_state_map_);
 }
 
-void AccessContext::AddReferencedTags(ResourceUsageTagSet& used) const {
+void AccessContext::MarkReferencedTagRanges(TagRangeMarks& marks) const {
     for (const auto& [range, access] : access_state_map_) {
-        access.VisitStates([&](const AccessState& state) { state.GatherReferencedTags(used); });
+        if (marks.AllMarked()) {
+            break;
+        }
+        access.VisitStates([&](const AccessState& state) { state.MarkReferencedTagRanges(marks); });
     }
 }
 

@@ -61,7 +61,6 @@ struct SyncEventState {
     void ResetFirstScope();
     const AccessContext::ScopeMap& FirstScope() const { return first_scope->GetAccessMap(); }
     bool HasBarrier(VkPipelineStageFlags2 stageMask, VkPipelineStageFlags2 exec_scope) const;
-    void AddReferencedTags(ResourceUsageTagSet& referenced) const;
 };
 
 class SyncEventsContext {
@@ -92,7 +91,7 @@ class SyncEventsContext {
     void Clear() { map_.clear(); }
     bool Empty() const { return map_.empty(); }
 
-    void AddReferencedTags(ResourceUsageTagSet& referenced) const;
+    void MarkReferencedTagRanges(TagRangeMarks& marks) const;
 
   private:
     Map map_;

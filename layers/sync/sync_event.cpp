@@ -215,9 +215,14 @@ void SyncEventsContext::ApplyTaggedWait(VkQueueFlags queue_flags, ResourceUsageT
     ApplyBarrier(src_scope, dst_scope, tag);
 }
 
-void SyncEventsContext::AddReferencedTags(ResourceUsageTagSet& referenced) const {
+void SyncEventsContext::MarkReferencedTagRanges(TagRangeMarks& marks) const {
     for (const auto& [_, event_state] : map_) {
-        event_state.AddReferencedTags(referenced);
+        if (marks.AllMarked()) {
+            break;
+        }
+        if (event_state.first_scope) {
+            event_state.first_scope->MarkReferencedTagRanges(marks);
+        }
     }
 }
 
@@ -232,12 +237,6 @@ void SyncEventState::ResetFirstScope() {
 bool SyncEventState::HasBarrier(VkPipelineStageFlags2 stageMask, VkPipelineStageFlags2 exec_scope_arg) const {
     return (last_command == vvl::Func::Empty) || (stageMask & VK_PIPELINE_STAGE_ALL_COMMANDS_BIT) || (barriers & exec_scope_arg) ||
            (barriers & VK_PIPELINE_STAGE_ALL_COMMANDS_BIT);
-}
-
-void SyncEventState::AddReferencedTags(ResourceUsageTagSet& referenced) const {
-    if (first_scope) {
-        first_scope->AddReferencedTags(referenced);
-    }
 }
 
 bool ValidateCmdSetEvent(const SyncEnvironment& env, const vvl::Event& event, const SyncExecScope& src_exec_scope,

@@ -222,7 +222,7 @@ class BatchLog {
                 const std::vector<std::string>& initial_label_stack);
     void Import(const BatchLog& other);
     void Insert(const ResourceUsageRange& range, SwapchainOpLog&& log);
-    void Trim(const ResourceUsageTagSet& used);
+    void Trim(const AccessContext& access_context, const SyncEventsContext& events_context);
 
     ResourceUsageInfo GetResourceUsageInfo(ResourceUsageTagEx tag_ex) const;
     VkSwapchainKHR GetPresentSwapchain(ResourceUsageTag tag) const;
