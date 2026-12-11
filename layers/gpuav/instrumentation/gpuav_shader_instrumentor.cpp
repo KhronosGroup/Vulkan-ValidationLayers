@@ -61,10 +61,13 @@
 #include "gpuav/spirv/post_process_descriptor_indexing_pass.h"
 #include "gpuav/spirv/vertex_attribute_fetch_oob_pass.h"
 #include "gpuav/spirv/sanitizer_pass.h"
+#include "gpuav/spirv/payload_type_pass.h"
 
 #include <cassert>
 #include <string>
 #include <filesystem>
+#include <fstream>
+
 namespace fs = std::filesystem;
 
 namespace gpuav {
@@ -2020,6 +2023,20 @@ void GpuShaderInstrumentor::InstrumentShader(const vvl::span<const uint32_t>& in
     if (gpuav_settings.shader_instrumentation.trace_ray) {
         spirv::TraceRayPass pass(module);
         modified |= pass.Run();
+    }
+
+    // PayloadTypePass is intentionally not run together with TraceRayPass for now.
+    // This avoids unstable behavior until pass interaction is resolved.
+    if (gpuav_settings.shader_instrumentation.payload_type) {
+        if (gpuav_settings.shader_instrumentation.trace_ray) {
+            InternalWarning(device, interface.loc,
+                "PayloadTypePass is disabled because TraceRayPass is enabled. "
+                "Disable trace_ray instrumentation to run PayloadTypePass.");
+        }
+        else {
+            spirv::PayloadTypePass payload_pass(module);
+            modified |= payload_pass.Run();
+        }
     }
 
     if (gpuav_settings.shader_instrumentation.shared_memory_data_race) {
