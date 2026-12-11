@@ -187,12 +187,12 @@ void vvl::Semaphore::EnqueueWait(const SubmissionReference& wait_submit, uint64_
     timeline_[payload].wait_submits.emplace_back(wait_submit);
 }
 
-void vvl::Semaphore::EnqueueAcquire(vvl::Func acquire_command) {
+void vvl::Semaphore::EnqueueAcquire(const AcquireInfo& acquire) {
     assert(type == VK_SEMAPHORE_TYPE_BINARY);
     auto guard = WriteLock();
     uint64_t payload = next_binary_payload_++;
     assert(timeline_.find(payload) == timeline_.end());
-    timeline_[payload].acquire_command.emplace(acquire_command);
+    timeline_[payload].acquire = acquire;
 }
 
 std::optional<uint64_t> vvl::Semaphore::CheckMaxDiffThreshold(uint64_t value, const char*& payload_type) const {
@@ -258,7 +258,7 @@ std::optional<vvl::SubmissionReference> vvl::Semaphore::GetPendingBinarySignalSu
     assert(timepoint.HasSignaler());  // semaphore was signaled or acquired
 
     if (!timepoint.signal_submit.has_value()) {
-        assert(timepoint.acquire_command.has_value());
+        assert(timepoint.acquire.has_value());
         return {};
     }
     assert(timepoint.signal_submit->queue != nullptr);  // binary semaphore can't be signaled from the host
@@ -341,24 +341,24 @@ bool vvl::Semaphore::CanBinaryBeWaited() const {
     return !timepoint.HasWaiters();
 }
 
-void vvl::Semaphore::GetLastBinarySignalSource(VkQueue& queue, vvl::Func& acquire_command) const {
+vvl::BinarySignalSource vvl::Semaphore::GetLastBinarySignalSource() const {
     assert(type == VK_SEMAPHORE_TYPE_BINARY);
-    queue = VK_NULL_HANDLE;
-    acquire_command = vvl::Func::Empty;
+    BinarySignalSource source;
 
     auto guard = ReadLock();
     if (timeline_.empty()) {
         if (completed_op_ == kSignal && completed_queue_) {
-            queue = completed_queue_->VkHandle();
+            source.queue = completed_queue_->VkHandle();
         }
     } else {
         const TimePoint& timepoint = timeline_.rbegin()->second;
         if (timepoint.signal_submit.has_value() && timepoint.signal_submit->queue) {
-            queue = timepoint.signal_submit->queue->VkHandle();
-        } else if (timepoint.acquire_command.has_value()) {
-            acquire_command = *timepoint.acquire_command;
+            source.queue = timepoint.signal_submit->queue->VkHandle();
+        } else if (timepoint.acquire.has_value()) {
+            source.acquire = *timepoint.acquire;
         }
     }
+    return source;
 }
 
 bool vvl::Semaphore::HasResolvingTimelineSignal(uint64_t wait_payload) const {
@@ -484,7 +484,7 @@ void vvl::Semaphore::RetireWait(vvl::Queue* current_queue, uint64_t payload, con
         TimePoint& timepoint = vvl::FindExisting(timeline_, payload);
 
         bool retire = false;
-        if (timepoint.acquire_command) {
+        if (timepoint.acquire) {
             retire = true;  // There is resolving acquire signal, timepoint can be retired
         } else if (type == VK_SEMAPHORE_TYPE_BINARY) {
             retire = CanRetireBinaryWait(timepoint);

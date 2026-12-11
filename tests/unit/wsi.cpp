@@ -1681,6 +1681,25 @@ TEST_F(NegativeWsi, SwapchainAcquireImageWithSignaledSemaphore) {
     m_errorMonitor->VerifyFound();
 }
 
+TEST_F(NegativeWsi, SwapchainAcquireImageTwiceWithSameSemaphore) {
+    TEST_DESCRIPTION("Acquire twice with the same semaphore without ever waiting on it");
+    AddSurfaceExtension();
+
+    RETURN_IF_SKIP(Init());
+    RETURN_IF_SKIP(InitSwapchain());
+
+    vkt::Semaphore semaphore(*m_device);
+    m_swapchain.AcquireNextImage(semaphore, kWaitTimeout);
+
+    // The semaphore was signaled by the first acquire and nothing waited on it
+    m_errorMonitor->SetDesiredError("VUID-vkAcquireNextImageKHR-semaphore-01286");
+    m_swapchain.AcquireNextImage(semaphore, kWaitTimeout);
+    m_errorMonitor->VerifyFound();
+
+    m_default_queue->Submit(vkt::no_cmd, vkt::Wait(semaphore));
+    m_default_queue->Wait();
+}
+
 TEST_F(NegativeWsi, SwapchainAcquireImageWithPendingSemaphoreWait) {
     TEST_DESCRIPTION("Test vkAcquireNextImageKHR with pending semaphore wait operation");
     SetTargetApiVersion(VK_API_VERSION_1_1);

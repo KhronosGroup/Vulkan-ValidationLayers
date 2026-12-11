@@ -38,6 +38,16 @@ struct SemaphoreInfo {
     uint64_t payload{0};
 };
 
+struct AcquireInfo {
+    Func command = Func::Empty;
+    VkResult result = VK_SUCCESS;
+};
+
+struct BinarySignalSource {
+    VkQueue queue = VK_NULL_HANDLE;
+    AcquireInfo acquire{};
+};
+
 class Semaphore : public RefcountedStateObject {
   public:
     enum OpType { kNone, kWait, kSignal };
@@ -50,12 +60,12 @@ class Semaphore : public RefcountedStateObject {
     struct TimePoint {
         std::optional<SubmissionReference> signal_submit;
         small_vector<SubmissionReference, 1, uint32_t> wait_submits;
-        std::optional<Func> acquire_command;
+        std::optional<AcquireInfo> acquire;
         std::promise<void> completed;
         std::shared_future<void> waiter;
 
         TimePoint() : completed(), waiter(completed.get_future()) {}
-        bool HasSignaler() const { return signal_submit.has_value() || acquire_command.has_value(); }
+        bool HasSignaler() const { return signal_submit.has_value() || acquire.has_value(); }
         bool HasWaiters() const { return !wait_submits.empty(); }
         void Notify() const;
     };
@@ -84,7 +94,7 @@ class Semaphore : public RefcountedStateObject {
     void EnqueueWait(const SubmissionReference &wait_submit, uint64_t &payload);
 
     // Enqueue binary semaphore signal from swapchain image acquire command
-    void EnqueueAcquire(Func acquire_command);
+    void EnqueueAcquire(const AcquireInfo &acquire);
 
     // Process wait by retiring timeline timepoints up to the specified payload.
     // If there is un-retired resolving signal then wait until another queue or a host retires timepoints instead.
@@ -122,7 +132,7 @@ class Semaphore : public RefcountedStateObject {
     bool CanBinaryBeSignaled() const;
     bool CanBinaryBeWaited() const;
 
-    void GetLastBinarySignalSource(VkQueue &queue, vvl::Func &acquire_command) const;
+    BinarySignalSource GetLastBinarySignalSource() const;
     bool HasResolvingTimelineSignal(uint64_t wait_payload) const;
 
     // Called on AcquireNextImage semaphore
