@@ -1510,20 +1510,31 @@ bool CoreChecks::ValidateAcquireNextImage(VkDevice device, VkSwapchainKHR swapch
             skip |= LogError(semaphore_type_vuid, semaphore, loc, "%s is not a VK_SEMAPHORE_TYPE_BINARY.",
                              FormatHandle(semaphore).c_str());
         } else if (semaphore_state->Scope() == vvl::Semaphore::kInternal) {
-            // TODO: VUIDs 01779 and 01781 cover the case where there are pending wait or signal operations on the
-            // semaphore. But we don't currently have a good enough way to track when acquire & present operations
-            // are completed. So it is possible to get in a condition where the semaphore is doing
-            // acquire / wait / acquire and the first acquire (and thus the wait) have completed, but our state
-            // isn't aware of it yet. This results in MANY false positives.
             if (!semaphore_state->CanBinaryBeSignaled()) {
                 const char* vuid =
                     version_2 ? "VUID-VkAcquireNextImageInfoKHR-semaphore-01288" : "VUID-vkAcquireNextImageKHR-semaphore-01286";
-                skip |= LogError(vuid, semaphore, loc, "Semaphore must not be currently signaled.");
+                const vvl::BinarySignalSource signal_source = semaphore_state->GetLastBinarySignalSource();
+                LogObjectList objlist(semaphore);
+                std::ostringstream ss;
+                ss << FormatHandle(semaphore) << " is currently signaled";
+                if (signal_source.acquire.command != vvl::Func::Empty) {
+                    ss << " by a previous " << String(signal_source.acquire.command);
+                } else if (signal_source.queue != VK_NULL_HANDLE) {
+                    ss << " by a queue submission on " << FormatHandle(signal_source.queue);
+                    objlist.add(signal_source.queue);
+                }
+                ss << ".";
+                if (signal_source.acquire.result == VK_SUBOPTIMAL_KHR) {
+                    ss << " The previous acquire returned VK_SUBOPTIMAL_KHR, which still signals the semaphore.";
+                }
+                skip |= LogError(vuid, objlist, loc, "%s", ss.str().c_str());
             }
-            if (semaphore_state->InUse()) {
+            if (const VulkanTypedHandle* in_use = semaphore_state->InUse()) {
                 const char* vuid =
                     version_2 ? "VUID-VkAcquireNextImageInfoKHR-semaphore-01781" : "VUID-vkAcquireNextImageKHR-semaphore-01779";
-                skip |= LogError(vuid, semaphore, loc, "Semaphore must not have any pending operations.");
+                const LogObjectList objlist(semaphore, *in_use);
+                skip |= LogError(vuid, objlist, loc, "%s has pending operations on %s.", FormatHandle(semaphore).c_str(),
+                                 FormatHandle(*in_use).c_str());
             }
         }
     }

@@ -29,6 +29,7 @@ namespace vvl {
 class CommandBuffer;
 class Queue;
 class Semaphore;
+struct BinarySignalSource;
 enum class Func;
 }  // namespace vvl
 
@@ -53,7 +54,7 @@ struct SemaphoreSubmitState {
         : core(core_), queue(q_), queue_flags(queue_flags_) {}
 
     bool CanWaitBinary(const vvl::Semaphore &semaphore_state) const;
-    bool CanSignalBinary(const vvl::Semaphore &semaphore_state, VkQueue &other_queue, vvl::Func &other_acquire_command) const;
+    bool CanSignalBinary(const vvl::Semaphore &semaphore_state, vvl::BinarySignalSource &signal_source) const;
 
     std::optional<uint64_t> CheckTimelineMaxDiff(const vvl::Semaphore &semaphore_state, uint64_t value, const char *&payload_type);
     std::optional<uint64_t> CheckTimelineSignalTooSmall(const vvl::Semaphore &semaphore_state, uint64_t value,

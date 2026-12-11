@@ -74,8 +74,7 @@ bool SemaphoreSubmitState::CanWaitBinary(const vvl::Semaphore& semaphore_state) 
     return semaphore_state.CanBinaryBeWaited();
 }
 
-bool SemaphoreSubmitState::CanSignalBinary(const vvl::Semaphore& semaphore_state, VkQueue& other_queue,
-                                           vvl::Func& other_acquire_command) const {
+bool SemaphoreSubmitState::CanSignalBinary(const vvl::Semaphore& semaphore_state, vvl::BinarySignalSource& signal_source) const {
     assert(semaphore_state.type == VK_SEMAPHORE_TYPE_BINARY);
     // Check if current submission has signaled or unsignaled the semaphore
     if (const bool* signaling_state = vvl::Find(binary_signaling_state, semaphore_state.VkHandle())) {
@@ -83,15 +82,14 @@ bool SemaphoreSubmitState::CanSignalBinary(const vvl::Semaphore& semaphore_state
         if (!signaled) {
             return true;  // not signaled => can signal
         }
-        other_queue = queue;
-        other_acquire_command = vvl::Func::Empty;
+        signal_source = {queue};
         return false;  // already signaled => can't signal
     }
     // Query semaphore object (state set by previous submissions)
     if (semaphore_state.CanBinaryBeSignaled()) {
         return true;
     }
-    semaphore_state.GetLastBinarySignalSource(other_queue, other_acquire_command);
+    signal_source = semaphore_state.GetLastBinarySignalSource();
     return false;
 }
 
@@ -321,19 +319,18 @@ bool SemaphoreSubmitState::ValidateBinarySignal(const Location& semaphore_loc, c
 
     LogObjectList objlist(semaphore, queue);
 
-    VkQueue other_queue = VK_NULL_HANDLE;
-    vvl::Func other_command = vvl::Func::Empty;
-    if (!CanSignalBinary(semaphore_state, other_queue, other_command)) {
+    vvl::BinarySignalSource signal_source;
+    if (!CanSignalBinary(semaphore_state, signal_source)) {
         std::ostringstream initiator;
-        if (other_command != vvl::Func::Empty) {
-            initiator << String(other_command);
+        if (signal_source.acquire.command != vvl::Func::Empty) {
+            initiator << String(signal_source.acquire.command);
         }
-        if (other_queue != VK_NULL_HANDLE) {
-            if (other_command != vvl::Func::Empty) {
+        if (signal_source.queue != VK_NULL_HANDLE) {
+            if (signal_source.acquire.command != vvl::Func::Empty) {
                 initiator << " on ";
             }
-            initiator << core.FormatHandle(other_queue);
-            objlist.add(other_queue);
+            initiator << core.FormatHandle(signal_source.queue);
+            objlist.add(signal_source.queue);
         }
         const auto& vuid = GetQueueSubmitVUID(semaphore_loc, vvl::SubmitError::kSemAlreadySignalled);
         skip |= core.LogError(vuid, objlist, semaphore_loc,

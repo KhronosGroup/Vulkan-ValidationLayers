@@ -4795,7 +4795,7 @@ void DeviceState::PostCallRecordCreateSharedSwapchainsKHR(VkDevice device, uint3
 }
 
 void DeviceState::RecordAcquireNextImageState(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore,
-                                              VkFence fence, uint32_t* pImageIndex, Func command) {
+                                              VkFence fence, uint32_t* pImageIndex, const RecordObject& record_obj) {
     auto fence_state = Get<Fence>(fence);
     if (fence_state) {
         // Treat as inflight since it is valid to wait on this fence, even in cases where it is technically a temporary
@@ -4807,7 +4807,7 @@ void DeviceState::RecordAcquireNextImageState(VkDevice device, VkSwapchainKHR sw
     if (semaphore_state) {
         // Treat as signaled since it is valid to wait on this semaphore, even in cases where it is technically a
         // temporary import
-        semaphore_state->EnqueueAcquire(command);
+        semaphore_state->EnqueueAcquire({record_obj.location.function, record_obj.result});
     }
 
     // Mark the image as acquired.
@@ -4833,7 +4833,7 @@ void DeviceState::PostCallRecordAcquireNextImageKHR(VkDevice device, VkSwapchain
     if ((VK_SUCCESS != record_obj.result) && (VK_SUBOPTIMAL_KHR != record_obj.result)) {
         return;
     }
-    RecordAcquireNextImageState(device, swapchain, timeout, semaphore, fence, pImageIndex, record_obj.location.function);
+    RecordAcquireNextImageState(device, swapchain, timeout, semaphore, fence, pImageIndex, record_obj);
 }
 
 void DeviceState::PostCallRecordAcquireNextImage2KHR(VkDevice device, const VkAcquireNextImageInfoKHR* pAcquireInfo,
@@ -4845,7 +4845,7 @@ void DeviceState::PostCallRecordAcquireNextImage2KHR(VkDevice device, const VkAc
         return;
     }
     RecordAcquireNextImageState(device, pAcquireInfo->swapchain, pAcquireInfo->timeout, pAcquireInfo->semaphore,
-                                pAcquireInfo->fence, pImageIndex, record_obj.location.function);
+                                pAcquireInfo->fence, pImageIndex, record_obj);
 }
 
 void DeviceState::RecordWaitForPresent(VkDevice device, VkSwapchainKHR swapchain, uint64_t present_id, const Location& location) {
