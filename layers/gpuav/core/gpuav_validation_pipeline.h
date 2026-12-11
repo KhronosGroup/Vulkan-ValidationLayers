@@ -194,17 +194,21 @@ class ComputePipeline {
 
 class RestorablePipelineState {
   public:
-    RestorablePipelineState(CommandBufferSubState& cb_state, VkPipelineBindPoint bind_point) : cb_state_(cb_state) {
-        Create(cb_state, bind_point);
+    RestorablePipelineState(CommandBufferSubState& cb_state, VkPipelineBindPoint bind_point, bool end_rendering = false)
+        : cb_state_(cb_state) {
+        Create(cb_state, bind_point, end_rendering);
     }
+
     ~RestorablePipelineState() { Restore(); }
 
   private:
-    void Create(CommandBufferSubState& cb_state, VkPipelineBindPoint bind_point);
+    void Create(CommandBufferSubState& cb_state, VkPipelineBindPoint bind_point, bool end_rendering);
     void Restore() const;
 
     CommandBufferSubState& cb_state_;
-    const vku::safe_VkRenderingInfo* rendering_info_ = nullptr;
+    // need optional not a pointer because loadOp is forced to LOAD,
+    // so it can't point at the tracked info, empty when rendering isn't ended.
+    std::optional<vku::safe_VkRenderingInfo> rendering_info_;
     VkPipelineBindPoint pipeline_bind_point_ = VK_PIPELINE_BIND_POINT_MAX_ENUM;
     VkPipeline pipeline_ = VK_NULL_HANDLE;
     VkPipelineLayout desc_set_pipeline_layout_ = VK_NULL_HANDLE;
