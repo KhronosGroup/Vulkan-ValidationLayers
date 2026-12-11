@@ -764,13 +764,30 @@ bool operator<(const ReadState& lhs, const ReadState& rhs) { return lhs.stage < 
 
 void AccessState::Normalize() { std::sort(last_reads, last_reads + last_read_count); }
 
-void AccessState::GatherReferencedTags(ResourceUsageTagSet& used) const {
+void TagRangeMarks::Mark(ResourceUsageTag tag) {
+    if (recent_range.includes(tag)) {
+        return;
+    }
+    // Get the first entry where entry.range.end > tag
+    const auto it = std::upper_bound(entries.begin(), entries.end(), tag,
+                                     [](ResourceUsageTag value, const Entry& entry) { return value < entry.range.end; });
+
+    if (it != entries.end() && it->range.begin <= tag) {
+        recent_range = it->range;
+        if (!it->marked) {
+            it->marked = true;
+            marked_count++;
+        }
+    }
+}
+
+void AccessState::MarkReferencedTagRanges(TagRangeMarks& marks) const {
     if (last_write.has_value()) {
-        used.CachedInsert(last_write->tag);
+        marks.Mark(last_write->tag);
     }
 
     for (const auto& read_access : GetReads()) {
-        used.CachedInsert(read_access.tag);
+        marks.Mark(read_access.tag);
     }
 }
 

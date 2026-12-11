@@ -161,7 +161,18 @@ struct OrderingBarrier {
 
 const OrderingBarrier& GetOrderingRules(SyncOrdering ordering_enum);
 
-using ResourceUsageTagSet = CachedInsertSet<ResourceUsageTag, 4>;
+struct TagRangeMarks {
+    struct Entry {
+        ResourceUsageRange range;
+        bool marked = false;
+    };
+    vvl::span<Entry> entries;  // Tag ranges must be sorted and nonoverlapping
+    size_t marked_count = 0;
+    ResourceUsageRange recent_range{};
+
+    void Mark(ResourceUsageTag tag);
+    bool AllMarked() const { return marked_count == entries.size(); }
+};
 
 // Mutliple read operations can be simlutaneously (and independently) synchronized,
 // given the only the second execution scope creates a dependency chain, we have to track each,
@@ -390,7 +401,7 @@ class AccessState {
     bool IsWriteBarrierHazard(QueueId queue_id, VkPipelineStageFlags2 src_exec_scope,
                               const SyncAccessFlags& src_access_scope) const;
     void Normalize();
-    void GatherReferencedTags(ResourceUsageTagSet& used) const;
+    void MarkReferencedTagRanges(TagRangeMarks& marks) const;
 
     void UpdateStats(AccessContextStats& stats) const;
 
