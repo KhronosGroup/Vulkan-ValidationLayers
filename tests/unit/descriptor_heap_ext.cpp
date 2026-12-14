@@ -864,6 +864,38 @@ TEST_F(NegativeDescriptorHeapEXT, MinTexelBufferOffsetAlignment) {
     m_errorMonitor->VerifyFound();
 }
 
+TEST_F(NegativeDescriptorHeapEXT, TexelBufferRange) {
+    RETURN_IF_SKIP(InitBasicDescriptorHeap());
+
+    const VkDeviceSize bdsize = vk::GetPhysicalDeviceDescriptorSizeEXT(Gpu(), VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER);
+    const VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
+    const VkDeviceSize texel_size = vkuFormatTexelBlockSize(format);
+    const VkDeviceSize max_elements = m_device->Physical().limits_.maxTexelBufferElements;
+
+    vkt::Buffer buffer(*m_device, (max_elements + 1) * texel_size, VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT, vkt::device_address);
+
+    VkTexelBufferDescriptorInfoEXT texel_buffer_info = vku::InitStructHelper();
+    texel_buffer_info.format = format;
+    texel_buffer_info.addressRange.address = buffer.Address();
+
+    VkResourceDescriptorInfoEXT desc_info = vku::InitStructHelper();
+    desc_info.type = VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER;
+    desc_info.data.pTexelBuffer = &texel_buffer_info;
+
+    auto data = std::vector<uint8_t>(static_cast<size_t>(bdsize));
+    VkHostAddressRangeEXT descriptors = {&data[0], data.size()};
+
+    texel_buffer_info.addressRange.size = texel_size + 1;
+    m_errorMonitor->SetDesiredError("UNASSIGNED-VkResourceDescriptorInfoEXT-type-TexelBufferRangeMultiple");
+    vk::WriteResourceDescriptorsEXT(device(), 1u, &desc_info, &descriptors);
+    m_errorMonitor->VerifyFound();
+
+    texel_buffer_info.addressRange.size = (max_elements + 1) * texel_size;
+    m_errorMonitor->SetDesiredError("UNASSIGNED-VkResourceDescriptorInfoEXT-type-TexelBufferMaxElements");
+    vk::WriteResourceDescriptorsEXT(device(), 1u, &desc_info, &descriptors);
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeDescriptorHeapEXT, ResourceParameterYCbCr) {
     TEST_DESCRIPTION("Validate vkWriteResourceDescriptorsEXT with YCbCr conversion");
     AddRequiredFeature(vkt::Feature::samplerYcbcrConversion);
