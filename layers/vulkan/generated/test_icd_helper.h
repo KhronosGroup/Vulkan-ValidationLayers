@@ -6191,10 +6191,6 @@ GetTensorViewOpaqueCaptureDescriptorDataARM(VkDevice device, const VkTensorViewC
     return VK_SUCCESS;
 }
 
-static VKAPI_ATTR void VKAPI_CALL GetShaderModuleCreateInfoIdentifierEXT(VkDevice device,
-                                                                         const VkShaderModuleCreateInfo* pCreateInfo,
-                                                                         VkShaderModuleIdentifierEXT* pIdentifier) {}
-
 static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceOpticalFlowImageFormatsNV(
     VkPhysicalDevice physicalDevice, const VkOpticalFlowImageFormatInfoNV* pOpticalFlowImageFormatInfo, uint32_t* pFormatCount,
     VkOpticalFlowImageFormatPropertiesNV* pImageFormatProperties) {

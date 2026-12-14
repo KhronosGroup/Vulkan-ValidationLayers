@@ -108,6 +108,7 @@ class TestIcdGenerator(BaseGenerator):
             'vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR',
             'vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR',
             'vkGetShaderModuleIdentifierEXT',
+            'vkGetShaderModuleCreateInfoIdentifierEXT',
             'vkGetImageSparseMemoryRequirements',
             'vkGetImageSparseMemoryRequirements2',
             'vkGetBufferDeviceAddress',
