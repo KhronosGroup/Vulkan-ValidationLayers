@@ -661,8 +661,8 @@ if (VVL_ENABLE_TRACY)
     include(FetchContent)
     FetchContent_Declare(
         tracy
-        GIT_REPOSITORY https://github.com/arno-lunarg/tracy.git
-        GIT_TAG v0.12.1-arno
+        GIT_REPOSITORY https://github.com/wolfpld/tracy.git
+        GIT_TAG master
         GIT_SHALLOW TRUE
         GIT_PROGRESS TRUE)
 

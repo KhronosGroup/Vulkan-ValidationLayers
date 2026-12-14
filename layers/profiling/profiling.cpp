@@ -52,6 +52,7 @@ PFN_vkResetFences TracyVkCollector::ResetFences = nullptr;
 PFN_vkResetCommandBuffer TracyVkCollector::ResetCommandBuffer = nullptr;
 PFN_vkBeginCommandBuffer TracyVkCollector::BeginCommandBuffer = nullptr;
 PFN_vkEndCommandBuffer TracyVkCollector::EndCommandBuffer = nullptr;
+PFN_vkCmdWriteTimestamp TracyVkCollector::CmdWriteTimestamp = nullptr;
 PFN_vkQueueSubmit TracyVkCollector::QueueSubmit = nullptr;
 
 constexpr uint32_t zone_profiling_command_buffers_count = 32;
@@ -284,7 +285,7 @@ void TracyVkCollector::TrySubmitCollectCb(VkQueue queue) {
         submit_info.commandBufferCount = 1;
         submit_info.pCommandBuffers = &collect_cb->first;
         const VkResult tracy_collect_result = QueueSubmit(queue, 1, &submit_info, collect_cb->second);
-        assert(tracy_collect_result);
+        assert(tracy_collect_result == VK_SUCCESS);
         (void)tracy_collect_result;
     }
 }
@@ -305,6 +306,7 @@ void InitTracyVk(VkInstance instance, VkPhysicalDevice gpu, VkDevice device, PFN
     TracyVkCollector::ResetCommandBuffer = device_dispatch_table.ResetCommandBuffer;
     TracyVkCollector::BeginCommandBuffer = device_dispatch_table.BeginCommandBuffer;
     TracyVkCollector::EndCommandBuffer = device_dispatch_table.EndCommandBuffer;
+    TracyVkCollector::CmdWriteTimestamp = device_dispatch_table.CmdWriteTimestamp;
     TracyVkCollector::QueueSubmit = device_dispatch_table.QueueSubmit;
 
     for (TracyVkCtx& tracy_vk_ctx : tracy_vk_contexts) {
@@ -338,7 +340,54 @@ void CleanupTracyVk(VkDevice device) {
     }
 }
 
-tracy::VkCtxManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceLocationData* srcloc, VkQueue queue) {
+TracyVkManualScope::TracyVkManualScope(tracy::VkCtx* ctx, const tracy::SourceLocationData* srcloc, VkCommandBuffer cb)
+#if defined(TRACY_ON_DEMAND)
+    : active_(tracy::GetProfiler().IsConnected()),
+      connection_id_(tracy::GetProfiler().ConnectionId()),
+#else
+    : active_(true),
+#endif
+      thread_(tracy::GetThreadHandle()),
+      ctx_(ctx) {
+    if (!active_) return;
+
+    const uint32_t query_id = ctx_->NextQueryId();
+    TracyVkCollector::CmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, ctx_->GetQueryPool(), query_id);
+
+    tracy::QueueItem* item = tracy::Profiler::QueueSerial();
+    tracy::MemWrite(&item->hdr.type, tracy::QueueType::GpuZoneBeginSerial);
+    tracy::MemWrite(&item->gpuZoneBegin.cpuTime, tracy::Profiler::GetTime());
+    tracy::MemWrite(&item->gpuZoneBegin.srcloc, reinterpret_cast<uint64_t>(srcloc));
+    tracy::MemWrite(&item->gpuZoneBegin.thread, thread_);
+    tracy::MemWrite(&item->gpuZoneBegin.queryId, static_cast<uint16_t>(query_id));
+    tracy::MemWrite(&item->gpuZoneBegin.context, static_cast<uint8_t>(ctx_->GetId()));
+    tracy::Profiler::QueueSerialFinish();
+}
+
+void TracyVkManualScope::Close(VkCommandBuffer cb) {
+    if (!active_) return;
+    active_ = false;
+
+    // The query id is now taken: its timestamp has to be written even if the zone end event is dropped below,
+    // otherwise tracy::VkCtx::Collect would wait for it forever.
+    const uint32_t query_id = ctx_->NextQueryId();
+    TracyVkCollector::CmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, ctx_->GetQueryPool(), query_id);
+
+#if defined(TRACY_ON_DEMAND)
+    // Profiler reconnected since the zone began: the server never received the begin event.
+    if (tracy::GetProfiler().ConnectionId() != connection_id_) return;
+#endif
+    // The server keeps one GPU zone stack per thread, so the end event reports the thread that began the zone.
+    tracy::QueueItem* item = tracy::Profiler::QueueSerial();
+    tracy::MemWrite(&item->hdr.type, tracy::QueueType::GpuZoneEndSerial);
+    tracy::MemWrite(&item->gpuZoneEnd.cpuTime, tracy::Profiler::GetTime());
+    tracy::MemWrite(&item->gpuZoneEnd.thread, thread_);
+    tracy::MemWrite(&item->gpuZoneEnd.queryId, static_cast<uint16_t>(query_id));
+    tracy::MemWrite(&item->gpuZoneEnd.context, static_cast<uint8_t>(ctx_->GetId()));
+    tracy::Profiler::QueueSerialFinish();
+}
+
+TracyVkManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceLocationData* srcloc, VkQueue queue) {
     VVL_ZoneScoped;
 
     // Get a GPU zone profiling command buffer
@@ -347,7 +396,7 @@ tracy::VkCtxManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceL
         find_it != GetQueueToGpuZoneProfilingCommandPoolMap().end()) {
         zone_start_cb = find_it->second->GetCommandBuffer();
     } else {
-        VVL_TracyMessageL("[tracyvk] Could not find command pool for VkCtxManualScope x_x");
+        VVL_TracyMessageL("[tracyvk] Could not find command pool for TracyVkManualScope x_x");
         assert(false);
     }
 
@@ -356,7 +405,7 @@ tracy::VkCtxManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceL
     cmd_buf_bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     TracyVkCollector::BeginCommandBuffer(zone_start_cb, &cmd_buf_bi);
 
-    tracy::VkCtxManualScope ctx_manual_scope(ctx, srcloc, zone_start_cb, true);
+    TracyVkManualScope manual_scope(ctx, srcloc, zone_start_cb);
 
     TracyVkCollector::EndCommandBuffer(zone_start_cb);
 
@@ -365,13 +414,13 @@ tracy::VkCtxManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceL
     submit_info.commandBufferCount = 1;
     submit_info.pCommandBuffers = &zone_start_cb;
     const VkResult submit_result = TracyVkCollector::QueueSubmit(queue, 1, &submit_info, VK_NULL_HANDLE);
-    assert(submit_result);
+    assert(submit_result == VK_SUCCESS);
     (void)submit_result;
 
-    return ctx_manual_scope;
+    return manual_scope;
 }
 
-void TracyVkZoneEnd(tracy::VkCtxManualScope& scope_to_close, VkQueue queue) {
+void TracyVkZoneEnd(TracyVkManualScope& scope_to_close, VkQueue queue) {
     VVL_ZoneScoped;
 
     // Get a GPU zone profiling command buffer
@@ -380,7 +429,7 @@ void TracyVkZoneEnd(tracy::VkCtxManualScope& scope_to_close, VkQueue queue) {
         find_it != GetQueueToGpuZoneProfilingCommandPoolMap().end()) {
         zone_end_cb = find_it->second->GetCommandBuffer();
     } else {
-        VVL_TracyMessageL("[tracyvk] Could not find command pool for VkCtxManualScope x_x");
+        VVL_TracyMessageL("[tracyvk] Could not find command pool for TracyVkManualScope x_x");
         assert(false);
     }
 
@@ -389,7 +438,7 @@ void TracyVkZoneEnd(tracy::VkCtxManualScope& scope_to_close, VkQueue queue) {
     cmd_buf_bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     TracyVkCollector::BeginCommandBuffer(zone_end_cb, &cmd_buf_bi);
 
-    scope_to_close.CloseScope(zone_end_cb);
+    scope_to_close.Close(zone_end_cb);
 
     TracyVkCollector::EndCommandBuffer(zone_end_cb);
 
@@ -398,7 +447,7 @@ void TracyVkZoneEnd(tracy::VkCtxManualScope& scope_to_close, VkQueue queue) {
     submit_info.commandBufferCount = 1;
     submit_info.pCommandBuffers = &zone_end_cb;
     const VkResult submit_result = TracyVkCollector::QueueSubmit(queue, 1, &submit_info, VK_NULL_HANDLE);
-    assert(submit_result);
+    assert(submit_result == VK_SUCCESS);
     (void)submit_result;
 }
 
