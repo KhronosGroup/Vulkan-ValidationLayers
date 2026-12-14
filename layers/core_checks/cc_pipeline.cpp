@@ -631,8 +631,12 @@ bool CoreChecks::ValidatePipelineShaderStage(const vvl::Pipeline& pipeline,
         if (!(pipeline.create_flags & VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT)) {
             skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06851", pipeline.Handle(),
                              loc.pNext(Struct::VkPipelineShaderStageModuleIdentifierCreateInfoEXT, Field::identifierSize),
-                             "(%" PRIu32 "), but the pipeline was created with %s. (stage %s)", module_identifier->identifierSize,
-                             string_VkPipelineCreateFlags2(pipeline.create_flags).c_str(),
+                             "(%" PRIu32
+                             "), but the pipeline was created with %s. (stage %s)\nHint: A shader module identifier gives the "
+                             "driver no SPIR-V, so it can only look up a pipeline it has already compiled. "
+                             "VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT lets it return VK_PIPELINE_COMPILE_REQUIRED "
+                             "when the lookup misses, so the application can compile the pipeline from SPIR-V instead.",
+                             module_identifier->identifierSize, string_VkPipelineCreateFlags2(pipeline.create_flags).c_str(),
                              string_VkShaderStageFlagBits(stage_ci.stage));
         }
         if (module_identifier->identifierSize > VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT) {

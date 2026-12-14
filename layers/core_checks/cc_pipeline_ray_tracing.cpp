@@ -288,6 +288,12 @@ bool CoreChecks::ValidateRayTracingPipelineLibrary(const vvl::Pipeline& pipeline
             skip |= LogError("VUID-VkPipelineLibraryCreateInfoKHR-pLibraries-03381", lib->Handle(), library_loc,
                              "was created with %s.", string_VkPipelineCreateFlags2(lib->create_flags).c_str());
         }
+        if (lib->uses_shader_module_id && !(pipeline_create_flags & VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT)) {
+            skip |= LogError("VUID-VkPipelineLibraryCreateInfoKHR-pLibraries-06855", lib->Handle(), library_loc,
+                             "was created with a VkPipelineShaderStageModuleIdentifierCreateInfoEXT stage (identifierSize is not "
+                             "zero), but %s is %s",
+                             flags_loc.Fields().c_str(), string_VkPipelineCreateFlags2(pipeline_create_flags).c_str());
+        }
         for (const auto& [vuid, flag] : vuid_map) {
             if (pipeline_create_flags & flag) {
                 if ((lib->create_flags & flag) == 0) {
