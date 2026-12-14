@@ -477,6 +477,74 @@ TEST_F(PositiveSyncVal, SubpassWithBarrier2) {
     m_command_buffer.End();
 }
 
+TEST_F(PositiveSyncVal, RasterizationOrderColorAttachmentAccess) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::rasterizationOrderColorAttachmentAccess);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    AddRequiredFeature(vkt::Feature::dynamicRenderingLocalRead);
+    RETURN_IF_SKIP(InitSyncVal());
+
+    const VkFormat format = VK_FORMAT_R8G8B8A8_UNORM;
+    vkt::Image image(*m_device, 64, 64, format, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT);
+    vkt::ImageView image_view = image.CreateView();
+
+    const char* fs = R"glsl(
+        #version 450
+        layout(input_attachment_index = 0, set = 0, binding = 0) uniform subpassInput input_color;
+        layout(location = 0) out vec4 color;
+        void main() {
+            color = subpassLoad(input_color) + vec4(0.25);
+        }
+    )glsl";
+    VkPipelineRenderingCreateInfo pipeline_rendering_info = vku::InitStructHelper();
+    pipeline_rendering_info.colorAttachmentCount = 1;
+    pipeline_rendering_info.pColorAttachmentFormats = &format;
+
+    CreatePipelineHelper pipe(*this, &pipeline_rendering_info);
+    pipe.ResetShaderInfo(kVertexDrawPassthroughGlsl, fs);
+    pipe.dsl_bindings_[0] = {0, VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1, VK_SHADER_STAGE_FRAGMENT_BIT};
+    pipe.cb_ci_.flags = VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
+    pipe.CreateGraphicsPipeline();
+    pipe.descriptor_set_->WriteDescriptorImageInfo(0, image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT,
+                                                   VK_IMAGE_LAYOUT_GENERAL);
+    pipe.descriptor_set_->UpdateDescriptorSets();
+
+    VkRenderingAttachmentInfo attachment = vku::InitStructHelper();
+    attachment.imageView = image_view;
+    attachment.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+
+    VkRenderingInfo rendering_info = vku::InitStructHelper();
+    rendering_info.renderArea.extent = {64, 64};
+    rendering_info.layerCount = 1;
+    rendering_info.colorAttachmentCount = 1;
+    rendering_info.pColorAttachments = &attachment;
+
+    auto draw = [&](vkt::CommandBuffer& cb, VkRenderingFlags flags) {
+        rendering_info.flags = flags;
+        cb.BeginRendering(rendering_info);
+        vk::CmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+        vk::CmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe.pipeline_layout_, 0, 1, &pipe.descriptor_set_->set_, 0,
+                                  nullptr);
+        vk::CmdDraw(cb, 3, 1, 0, 0);
+        cb.EndRendering();
+    };
+
+    m_command_buffer.Begin();
+    image.SetLayout(m_command_buffer, VK_IMAGE_LAYOUT_GENERAL);
+    draw(m_command_buffer, VK_RENDERING_SUSPENDING_BIT);
+    m_command_buffer.End();
+
+    vkt::CommandBuffer resumed(*m_device, m_command_pool);
+    resumed.Begin();
+    draw(resumed, VK_RENDERING_RESUMING_BIT);
+    resumed.End();
+    m_default_queue->Submit({m_command_buffer, resumed});
+    m_default_queue->Wait();
+}
+
 TEST_F(PositiveSyncVal, DynamicRenderingWithBarrier) {
     TEST_DESCRIPTION("The first draw writes to attachment, the second reads it as input attachment");
     SetTargetApiVersion(VK_API_VERSION_1_3);

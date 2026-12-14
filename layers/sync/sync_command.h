@@ -41,6 +41,7 @@ enum class Func;
 namespace syncval {
 
 class AccessContext;
+struct AttachmentAccess;
 class CommandBufferContext;
 struct CommandBufferRecording;
 struct ReportedHazard;
@@ -481,6 +482,7 @@ struct ShaderAccessCommand {
     void Apply(SyncEnvironment& env, ResourceUsageTag tag, AccessContext& access_context) const;
 
   private:
+    AttachmentAccess GetInputAttachmentAccess(const vvl::ImageView& view) const;
     bool ValidateBufferShaderAccess(const SyncEnvironment& env, const AccessContext& access_context, const ErrorReporter& reporter,
                                     const BufferAccess& buffer_access) const;
     bool ValidateImageShaderAccess(const SyncEnvironment& env, const AccessContext& access_context, const ErrorReporter& reporter,
@@ -1115,6 +1117,9 @@ class CommandReplayer {
     AccessContext& destination_access_context_;
     std::vector<ReportedHazard>* new_hazards_;
     const CommandBufferContext* primary_context_;
+
+    // Dynamic rendering can suspend in one command buffer and resume in another
+    uint32_t rendering_instance_id_;
 };
 
 }  // namespace syncval

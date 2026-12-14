@@ -482,8 +482,10 @@ bool RenderingInstance::ValidateDrawAttachments(const SyncEnvironment& env, cons
         const bool writeable = attachment.IsWriteable(depth_write, stencil_write);
 
         if (writeable) {
-            const AttachmentAccess attachment_access{AttachmentAccessType::Access, SyncOrdering::kDepthStencilAttachment,
-                                                     render_pass_instance_id, vvl::kNoIndex32};
+            const VkImageAspectFlags aspect =
+                attachment.type == AttachmentType::kDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT;
+            const SyncOrdering ordering = GetPipelineAttachmentOrdering(*pipeline, aspect, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentAccess attachment_access{AttachmentAccessType::Access, ordering, render_pass_instance_id};
             HazardResult hazard =
                 DetectDrawHazard(access_context, uint32_t(i), SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,
                                  attachment_access, env.queue_id);
@@ -536,8 +538,10 @@ void RenderingInstance::RecordDrawAttachments(AccessContext& access_context, uin
         const bool writeable = attachment.IsWriteable(depth_write, stencil_write);
 
         if (writeable) {
-            const AttachmentAccess attachment_access{AttachmentAccessType::Access, SyncOrdering::kDepthStencilAttachment,
-                                                     render_pass_instance_id, vvl::kNoIndex32};
+            const VkImageAspectFlags aspect =
+                attachment.type == AttachmentType::kDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT;
+            const SyncOrdering ordering = GetPipelineAttachmentOrdering(*pipeline, aspect, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentAccess attachment_access{AttachmentAccessType::Access, ordering, render_pass_instance_id};
             ImageRangeGen view_gen = GetOptimizedDrawRangeGen(
                 access_context, i, SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE, attachment_access, queue_id);
             access_context.UpdateAttachmentAccessState(view_gen, SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,

@@ -626,7 +626,9 @@ bool RenderPassAccessContext::ValidateDrawSubpassAttachment(const SyncEnvironmen
         const bool stencil_write = stencil_write_enabled && vkuFormatHasStencil(ds_format);
 
         if (depth_write) {
-            const AttachmentAccess attachment_access = GetAttachmentAccess(SyncOrdering::kDepthStencilAttachment);
+            const SyncOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_DEPTH_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             HazardResult hazard = current_context.DetectAttachmentHazard(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_DEPTH_BIT),
                                                                          SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,
                                                                          attachment_access, subpass.viewMask, env.queue_id);
@@ -638,7 +640,9 @@ bool RenderPassAccessContext::ValidateDrawSubpassAttachment(const SyncEnvironmen
             }
         }
         if (stencil_write) {
-            const AttachmentAccess attachment_access = GetAttachmentAccess(SyncOrdering::kDepthStencilAttachment);
+            const SyncOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_STENCIL_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             HazardResult hazard = current_context.DetectAttachmentHazard(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_STENCIL_BIT),
                                                                          SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,
                                                                          attachment_access, subpass.viewMask, env.queue_id);
@@ -688,13 +692,18 @@ void RenderPassAccessContext::RecordDrawSubpassAttachment(const vvl::Pipeline* p
         const bool depth_write = depth_write_enabled && vkuFormatHasDepth(ds_format);
         const bool stencil_write = stencil_write_enabled && vkuFormatHasStencil(ds_format);
 
-        const AttachmentAccess attachment_access = GetAttachmentAccess(SyncOrdering::kDepthStencilAttachment);
         if (depth_write) {
+            const SyncOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_DEPTH_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             current_context.UpdateAttachmentAccessState(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_DEPTH_BIT),
                                                         SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE, attachment_access,
                                                         ResourceUsageTagEx{tag}, subpass.viewMask, queue_id);
         }
         if (stencil_write) {
+            const SyncOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_STENCIL_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             current_context.UpdateAttachmentAccessState(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_STENCIL_BIT),
                                                         SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE, attachment_access,
                                                         ResourceUsageTagEx{tag}, subpass.viewMask, queue_id);

@@ -35,7 +35,6 @@ class HazardResult;
 class SyncValidator;
 struct SyncEnvironment;
 struct AttachmentAccess;
-enum class SyncOrdering : uint8_t;
 
 enum class AttachmentType { kColor, kDepth, kStencil };
 

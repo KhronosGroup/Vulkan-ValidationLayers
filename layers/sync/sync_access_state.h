@@ -62,14 +62,6 @@ enum SyncHazard {
     PRESENT_AFTER_WRITE,
 };
 
-enum class SyncOrdering : uint8_t {
-    kOrderingNone = 0,
-    kColorAttachment = 1,
-    kDepthStencilAttachment = 2,
-    kRaster = 3,
-    kNumOrderings = 4,
-};
-
 const char* string_SyncHazardVUID(SyncHazard hazard);
 
 struct SyncHazardInfo {
@@ -149,6 +141,19 @@ struct AttachmentAccess {
     uint32_t render_pass_instance_id = vvl::kNoIndex32;
     uint32_t subpass = vvl::kNoIndex32;
 
+    bool HasRasterizationOrderAccess() const {
+        return ordering == SyncOrdering::kRasterizationOrderColorAttachment ||
+               ordering == SyncOrdering::kRasterizationOrderDepthStencilAttachment;
+    }
+
+    bool InSameSubpass(const AttachmentAccess& other) const {
+        return render_pass_instance_id == other.render_pass_instance_id && subpass == other.subpass;
+    }
+
+    bool operator==(const AttachmentAccess& rhs) const {
+        return type == rhs.type && ordering == rhs.ordering && InSameSubpass(rhs);
+    }
+
     static AttachmentAccess NonAttachment() { return AttachmentAccess{}; }
 };
 
@@ -191,10 +196,15 @@ struct ReadState {
     void Set(VkPipelineStageFlagBits2 stage, SyncAccessIndex access_index, const AttachmentAccess& attachment_access,
              ResourceUsageTagEx tag_ex, QueueId queue_id);
 
+    bool IsInputReadInSameSubpass(const AttachmentAccess& other, QueueId queue_id) const;
+    AttachmentAccess MergeAttachmentAccess(SyncAccessIndex next_access, const AttachmentAccess& next_attachment_access,
+                                           QueueId queue_id) const;
+
     ResourceUsageTagEx TagEx() const { return {tag, handle_index}; }
     bool operator==(const ReadState& rhs) const {
         return (stage == rhs.stage) && (access_index == rhs.access_index) && (barriers == rhs.barriers) &&
-               (sync_stages == rhs.sync_stages) && (tag == rhs.tag) && (queue == rhs.queue);
+               (sync_stages == rhs.sync_stages) && (tag == rhs.tag) && (queue == rhs.queue) &&
+               (attachment_access == rhs.attachment_access);
     }
 
     bool IsReadBarrierHazard(QueueId barrier_queue, VkPipelineStageFlags2 src_exec_scope,
@@ -420,6 +430,7 @@ class AccessState {
     vvl::span<ReadState> GetReads() { return vvl::make_span(last_reads, last_read_count); }
     vvl::span<ReadState> GetReads() const { return vvl::make_span(last_reads, last_read_count); }
     void AddRead(const ReadState& read);
+    void ApplyReadBarrier(ReadState& read, VkPipelineStageFlags2 stages);
     void MergeReads(const AccessState& other);
     void ClearReadStates();
 
