@@ -385,6 +385,81 @@ TEST_F(PositiveSyncValRenderPass, SyncMultisampleReadWithPreviousWrite) {
     m_command_buffer.End();
 }
 
+TEST_F(PositiveSyncValRenderPass, RasterizationOrderStencilAttachmentAccess) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_EXT_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::rasterizationOrderStencilAttachmentAccess);
+    RETURN_IF_SKIP(InitSyncVal());
+
+    const VkFormat format = FindSupportedDepthStencilFormat(Gpu());
+    vkt::Image image(*m_device, 64, 64, format, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT);
+    vkt::ImageView attachment_view = image.CreateView(VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT);
+    vkt::ImageView stencil_view = image.CreateView(VK_IMAGE_ASPECT_STENCIL_BIT);
+
+    VkAttachmentDescription attachment{};
+    attachment.format = format;
+    attachment.samples = VK_SAMPLE_COUNT_1_BIT;
+    attachment.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    attachment.finalLayout = VK_IMAGE_LAYOUT_GENERAL;
+
+    const VkAttachmentReference ref = {0, VK_IMAGE_LAYOUT_GENERAL};
+    VkSubpassDescription subpass{};
+    subpass.flags = VK_SUBPASS_DESCRIPTION_RASTERIZATION_ORDER_ATTACHMENT_STENCIL_ACCESS_BIT_EXT;
+    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.inputAttachmentCount = 1;
+    subpass.pInputAttachments = &ref;
+    subpass.pDepthStencilAttachment = &ref;
+
+    VkRenderPassCreateInfo rp_ci = vku::InitStructHelper();
+    rp_ci.attachmentCount = 1;
+    rp_ci.pAttachments = &attachment;
+    rp_ci.subpassCount = 1;
+    rp_ci.pSubpasses = &subpass;
+    vkt::RenderPass render_pass(*m_device, rp_ci);
+    vkt::Framebuffer framebuffer(*m_device, render_pass, 1, &attachment_view.handle(), 64, 64);
+
+    const char* fs = R"glsl(
+        #version 450
+        layout(input_attachment_index = 0, set = 0, binding = 0) uniform usubpassInput stencil;
+        void main() {
+            if (subpassLoad(stencil).x == 255u) {
+                discard;
+            }
+        }
+    )glsl";
+    CreatePipelineHelper pipe(*this);
+    pipe.ResetShaderInfo(kVertexDrawPassthroughGlsl, fs);
+    pipe.gp_ci_.renderPass = render_pass;
+    pipe.dsl_bindings_[0] = {0, VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1, VK_SHADER_STAGE_FRAGMENT_BIT};
+    pipe.ds_ci_ = vku::InitStructHelper();
+    pipe.ds_ci_.flags = VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_STENCIL_ACCESS_BIT_EXT;
+    pipe.ds_ci_.stencilTestEnable = VK_TRUE;
+    pipe.ds_ci_.front.compareOp = VK_COMPARE_OP_ALWAYS;
+    pipe.ds_ci_.front.passOp = VK_STENCIL_OP_INCREMENT_AND_CLAMP;
+    pipe.ds_ci_.back = pipe.ds_ci_.front;
+    pipe.AddDynamicState(VK_DYNAMIC_STATE_STENCIL_WRITE_MASK);
+    pipe.CreateGraphicsPipeline();
+    pipe.descriptor_set_->WriteDescriptorImageInfo(0, stencil_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT,
+                                                   VK_IMAGE_LAYOUT_GENERAL);
+    pipe.descriptor_set_->UpdateDescriptorSets();
+
+    const VkClearValue clear{};
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderPass(render_pass, framebuffer, 64, 64, 1, &clear);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe.pipeline_layout_, 0, 1,
+                              &pipe.descriptor_set_->set_, 0, nullptr);
+    vk::CmdSetStencilWriteMask(m_command_buffer, VK_STENCIL_FACE_FRONT_AND_BACK, 0);
+    vk::CmdDraw(m_command_buffer, 3, 1, 0, 0);
+    // The second draw writes after the first input read. The third reads the second draw's stencil write
+    vk::CmdSetStencilWriteMask(m_command_buffer, VK_STENCIL_FACE_FRONT_AND_BACK, 0xff);
+    vk::CmdDraw(m_command_buffer, 3, 1, 0, 0);
+    vk::CmdDraw(m_command_buffer, 3, 1, 0, 0);
+    m_command_buffer.EndRenderPass();
+    m_command_buffer.End();
+}
+
 TEST_F(PositiveSyncValRenderPass, StencilNotWritable) {
     TEST_DESCRIPTION("Test that stencil access is not a write when KEEP is used for all stencil ops");
     SetTargetApiVersion(VK_API_VERSION_1_4);

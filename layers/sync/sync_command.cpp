@@ -81,7 +81,6 @@ struct CommandReplayContext {
 
     std::vector<ImageRangeGen> rendering_view_gens;
     std::optional<RenderingInstance> rendering_instance;
-    uint32_t rendering_instance_id = vvl::kNoIndex32;
 
     const uint32_t render_pass_instance_offset;
     std::optional<RenderPassAccessContext> render_pass_context;
@@ -92,7 +91,8 @@ CommandReplayer::CommandReplayer(SyncEnvironment& env, AccessContext& destinatio
     : env_(env),
       destination_access_context_(destination_access_context),
       new_hazards_(new_hazards),
-      primary_context_(primary_context) {}
+      primary_context_(primary_context),
+      rendering_instance_id_(primary_context ? primary_context->GetCurrentRenderPassInstanceId() : vvl::kNoIndex32) {}
 
 bool CommandReplayer::Replay(const CommandBufferRecording& recording, ResourceUsageTag base_tag, const Location& loc,
                              const vvl::SyncValInputData* gpuav_data) {
@@ -130,10 +130,8 @@ bool CommandReplayer::Replay(const CommandBufferRecording& recording, ResourceUs
             command.shader_accesses.subpass = inherited_render_pass ? inherited_render_pass->GetCurrentSubpass() : vvl::kNoIndex32;
             command.shader_accesses.render_area = *inherited_render_area;
         } else if (rendering_instance) {
-            // BeginRendering already added the replay offset to instance id (that's why no +=)
-            // Use it for both shader and attachment accesses
-            command.shader_accesses.render_pass_instance_id = replay_context.rendering_instance_id;
-            command.attachment_accesses.render_pass_instance_id = replay_context.rendering_instance_id;
+            command.shader_accesses.render_pass_instance_id = rendering_instance_id_;
+            command.attachment_accesses.render_pass_instance_id = rendering_instance_id_;
             command.shader_accesses.render_area = rendering_instance->render_area;
         } else if (render_pass_context) {
             command.shader_accesses.render_area = render_pass_context->GetRenderArea();
@@ -196,10 +194,13 @@ bool CommandReplayer::Replay(const CommandBufferRecording& recording, ResourceUs
             }
             case CommandType::kBeginRendering: {
                 auto command = command_data.begin_rendering_commands[index].MakeCommand(command_data);
-                command.render_pass_instance_id += replay_context.render_pass_instance_offset;
+                if ((command.rendering_instance.flags & VK_RENDERING_RESUMING_BIT) == 0 ||
+                    rendering_instance_id_ == vvl::kNoIndex32) {
+                    rendering_instance_id_ = command.render_pass_instance_id + replay_context.render_pass_instance_offset;
+                }
+                command.render_pass_instance_id = rendering_instance_id_;
                 command.rendering_instance.InitViewGens(replay_context.rendering_view_gens);
                 replay_context.rendering_instance = command.rendering_instance;
-                replay_context.rendering_instance_id = command.render_pass_instance_id;
                 skip |= command.Validate(env_, access_context, reporter);
                 command.Apply(env_, base_tag + reporter.replay_tag, access_context);
                 continue;
@@ -208,9 +209,12 @@ bool CommandReplayer::Replay(const CommandBufferRecording& recording, ResourceUs
                 if (!replay_context.rendering_instance) {
                     continue;
                 }
-                const EndRenderingCommand command{*replay_context.rendering_instance, replay_context.rendering_instance_id};
+                const EndRenderingCommand command{*replay_context.rendering_instance, rendering_instance_id_};
                 skip |= command.Validate(env_, access_context, reporter);
                 command.Apply(env_, base_tag + reporter.replay_tag, access_context);
+                if ((replay_context.rendering_instance->flags & VK_RENDERING_SUSPENDING_BIT) == 0) {
+                    rendering_instance_id_ = vvl::kNoIndex32;
+                }
                 replay_context.rendering_instance.reset();
                 replay_context.rendering_view_gens.clear();
                 continue;
@@ -292,7 +296,11 @@ bool CommandReplayer::Replay(const CommandBufferRecording& recording, ResourceUs
             }
             case CommandType::kClearAttachments: {
                 auto command = command_data.clear_attachments_commands[index].MakeCommand(command_data);
-                command.render_pass_instance_id += replay_context.render_pass_instance_offset;
+                if (replay_context.rendering_instance) {
+                    command.render_pass_instance_id = rendering_instance_id_;
+                } else {
+                    command.render_pass_instance_id += replay_context.render_pass_instance_offset;
+                }
                 skip |= command.Validate(env_, access_context, reporter);
                 command.Apply(env_, base_tag + reporter.replay_tag, access_context);
                 continue;
@@ -1294,15 +1302,20 @@ bool ShaderAccessCommand::ValidateBufferShaderAccess(const SyncEnvironment& env,
     return reporter.ReportHazard(hazard, buffer_access.info.resource_handle, objlist, reporter.loc, error);
 }
 
+AttachmentAccess ShaderAccessCommand::GetInputAttachmentAccess(const vvl::ImageView& view) const {
+    const SyncOrdering ordering =
+        GetPipelineAttachmentOrdering(*pipeline, view.normalized_subresource_range.aspectMask, SyncOrdering::kRaster);
+    return {AttachmentAccessType::Access, ordering, render_pass_instance_id, subpass};
+}
+
 bool ShaderAccessCommand::ValidateImageShaderAccess(const SyncEnvironment& env, const AccessContext& access_context,
                                                     const ErrorReporter& reporter, const ImageViewAccess& image_access) const {
     HazardResult hazard;
     if (image_access.access_index == SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ) {
-        const AttachmentAccess attachment_access{AttachmentAccessType::Access, SyncOrdering::kRaster, render_pass_instance_id,
-                                                 subpass};
         ImageRangeGen range_gen =
             MakeImageRangeGen(*image_access.image_view, CastTo3D(render_area.offset), CastTo3D(render_area.extent));
-        hazard = access_context.DetectAttachmentHazard(range_gen, image_access.access_index, attachment_access, env.queue_id);
+        hazard = access_context.DetectAttachmentHazard(range_gen, image_access.access_index,
+                                                       GetInputAttachmentAccess(*image_access.image_view), env.queue_id);
     } else {
         hazard = access_context.DetectHazard(*image_access.image_view, image_access.access_index);
     }
@@ -1341,7 +1354,6 @@ bool ShaderAccessCommand::Validate(const SyncEnvironment& env, const AccessConte
 }
 
 void ShaderAccessCommand::Apply(SyncEnvironment& env, ResourceUsageTag tag, AccessContext& access_context) const {
-    const AttachmentAccess attachment_access{AttachmentAccessType::Access, SyncOrdering::kRaster, render_pass_instance_id, subpass};
     for (const BufferAccess& access : buffer_accesses) {
         const ResourceUsageTagEx tag_ex{tag, access.handle_index};
         access_context.UpdateAccessState(*access.buffer, access.access_index, access.range, tag_ex, 0, env.queue_id);
@@ -1351,7 +1363,8 @@ void ShaderAccessCommand::Apply(SyncEnvironment& env, ResourceUsageTag tag, Acce
         if (access.access_index == SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ) {
             ImageRangeGen range_gen =
                 MakeImageRangeGen(*access.image_view, CastTo3D(render_area.offset), CastTo3D(render_area.extent));
-            access_context.UpdateAttachmentAccessState(range_gen, access.access_index, attachment_access, tag_ex, env.queue_id);
+            access_context.UpdateAttachmentAccessState(range_gen, access.access_index, GetInputAttachmentAccess(*access.image_view),
+                                                       tag_ex, env.queue_id);
         } else {
             ImageRangeGen range_gen = MakeImageRangeGen(*access.image_view);
             access_context.UpdateAccessState(range_gen, access.access_index, tag_ex, 0, env.queue_id);

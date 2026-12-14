@@ -17,6 +17,7 @@
 
 #include "sync/sync_common.h"
 #include "state_tracker/buffer_state.h"
+#include "state_tracker/pipeline_state.h"
 
 namespace syncval {
 
@@ -35,6 +36,28 @@ AccessRange MakeRange(const vvl::Buffer& buffer, VkDeviceSize offset, VkDeviceSi
         end = std::min(offset + size, buffer.GetSize());
     }
     return AccessRange(offset, end);
+}
+
+SyncOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect,
+                                           SyncOrdering default_ordering) {
+    if (aspect & kColorAspects) {
+        const auto* blend_state = pipeline.ColorBlendState();
+        if (blend_state &&
+            (blend_state->flags & VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT)) {
+            return SyncOrdering::kRasterizationOrderColorAttachment;
+        }
+    } else if (const auto* ds_state = pipeline.DepthStencilState()) {
+        // Valid callers always pass a single aspect: writes pass depth or stencil
+        // explicitly, and input attachment image views can only select one aspect per spec.
+        // If both bits are set, the input is invalid and we fall back to default_ordering
+        if ((aspect == VK_IMAGE_ASPECT_DEPTH_BIT &&
+             (ds_state->flags & VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT)) ||
+            (aspect == VK_IMAGE_ASPECT_STENCIL_BIT &&
+             (ds_state->flags & VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_STENCIL_ACCESS_BIT_EXT))) {
+            return SyncOrdering::kRasterizationOrderDepthStencilAttachment;
+        }
+    }
+    return default_ordering;
 }
 
 }  // namespace syncval

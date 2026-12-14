@@ -26,7 +26,9 @@ static const std::array<OrderingBarrier, static_cast<size_t>(SyncOrdering::kNumO
     {{VK_PIPELINE_STAGE_2_NONE, SyncAccessFlags()},
      {kColorAttachmentExecScope, kColorAttachmentAccessScope},
      {kDepthStencilAttachmentExecScope, kDepthStencilAttachmentAccessScope},
-     {kRasterAttachmentExecScope, kRasterAttachmentAccessScope}}};
+     {kRasterAttachmentExecScope, kRasterAttachmentAccessScope},
+     {kColorAttachmentExecScope, kColorAttachmentAccessScope},
+     {kDepthStencilAttachmentExecScope, kDepthStencilAttachmentAccessScope}}};
 
 const OrderingBarrier& GetOrderingRules(SyncOrdering ordering_enum) { return kOrderingRules[static_cast<size_t>(ordering_enum)]; }
 
@@ -91,10 +93,17 @@ HazardResult AccessState::DetectHazard(const SyncAccessInfo& usage_info, const O
                 (access_stage & ordering.exec_scope) != 0 || (access_is_input_attachment && input_attachment_ordering);
 
             if (access_is_ordered) {
-                // Check if the most recent write is ordered.
-                // Input attachment is ordered against load op but not against regular draws (requires subpass barrier).
-                bool most_recent_is_ordered =
-                    last_write->IsOrdered(ordering, queue_id) && (!access_is_input_attachment || last_write->IsLoadOp());
+                bool most_recent_is_ordered = last_write->IsOrdered(ordering, queue_id);
+
+                // Input attachment reads after non-load writes require rasterization-order access in the same subpass
+                if (most_recent_is_ordered && access_is_input_attachment && !last_write->IsLoadOp()) {
+                    const bool ordered_by_rasterization = attachment_access.HasRasterizationOrderAccess() &&
+                                                          last_write->attachment_access.type == AttachmentAccessType::Access &&
+                                                          attachment_access.InSameSubpass(last_write->attachment_access);
+                    if (!ordered_by_rasterization) {
+                        most_recent_is_ordered = false;
+                    }
+                }
 
                 // LoadOp after StoreOp happens only if accesses are from different render pass instances.
                 // Such accesses are not implicitly synchronized.
@@ -142,7 +151,14 @@ HazardResult AccessState::DetectHazard(const SyncAccessInfo& usage_info, const O
         // If we're tracking any reads that aren't ordered against the current write, got to check 'em all.
         if ((ordered_stages & last_read_stages) != last_read_stages) {
             for (const auto& read_access : GetReads()) {
-                if (read_access.stage & ordered_stages) continue;  // but we can skip the ordered ones
+                if (read_access.stage & ordered_stages) {
+                    continue;
+                }
+                // Only depth/stencil rasterization ordering includes prior fragment shaders in its first synchronization scope
+                if (attachment_access.ordering == SyncOrdering::kRasterizationOrderDepthStencilAttachment &&
+                    read_access.IsInputReadInSameSubpass(attachment_access, queue_id)) {
+                    continue;
+                }
                 if (IsReadHazard(access_stage, read_access)) {
                     return HazardResult::HazardVsPriorRead(this, usage_info, WRITE_AFTER_READ, read_access);
                 }
@@ -307,16 +323,14 @@ void AccessState::MergeReads(const AccessState& other) {
             for (uint32_t my_read_index = 0; my_read_index < pre_merge_count; my_read_index++) {
                 auto& my_read = last_reads[my_read_index];
                 if (other_read.stage == my_read.stage) {
-                    if (my_read.tag < other_read.tag) {
-                        // Other is more recent, copy in the state
-                        my_read.access_index = other_read.access_index;
-                        my_read.tag = other_read.tag;
-                        my_read.handle_index = other_read.handle_index;
-                        my_read.queue = other_read.queue;
-                        // TODO: Phase 2 -- review the state merge logic to avoid false positive from overwriting the barriers
-                        //                  May require tracking more than one access per stage.
-                        my_read.barriers = other_read.barriers;
-                        my_read.sync_stages = other_read.sync_stages;
+                    const bool other_is_newer = my_read.tag < other_read.tag;
+                    const ReadState& newer = other_is_newer ? other_read : my_read;
+                    const ReadState& older = other_is_newer ? my_read : other_read;
+                    const AttachmentAccess merged_access =
+                        older.MergeAttachmentAccess(newer.access_index, newer.attachment_access, newer.queue);
+                    if (other_is_newer) {
+                        // TODO: Review overwriting barriers when replacing the most recent read
+                        my_read = other_read;
                         if (my_read.stage == VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT) {
                             // Since I'm overwriting the fragement stage read, also update the input attachment info
                             // as this is the only stage that affects it.
@@ -327,6 +341,7 @@ void AccessState::MergeReads(const AccessState& other) {
                         my_read.barriers |= other_read.barriers;
                         my_read.sync_stages |= other_read.sync_stages;
                     }
+                    my_read.attachment_access = merged_access;
 
                     break;
                 }
@@ -374,7 +389,9 @@ void AccessState::Update(const SyncAccessInfo& usage_info, const AttachmentAcces
             const auto not_usage_stage = ~usage_stage;
             for (auto& read_access : GetReads()) {
                 if (read_access.stage == usage_stage) {
-                    read_access.Set(usage_stage, usage_info.access_index, attachment_access, tag_ex, queue_id);
+                    const AttachmentAccess merged_access =
+                        read_access.MergeAttachmentAccess(usage_info.access_index, attachment_access, queue_id);
+                    read_access.Set(usage_stage, usage_info.access_index, merged_access, tag_ex, queue_id);
                 } else if (read_access.barriers & usage_stage) {
                     // If the current access is barriered to this stage, mark it as "known to happen after"
                     read_access.sync_stages |= usage_stage;
@@ -494,8 +511,7 @@ bool AccessState::ApplyBarrier(const BarrierScope& barrier_scope, const SyncBarr
             // If this stage, or any stage known to be synchronized after it are in scope, apply the barrier to this read.
             // NOTE: Forwarding barriers to known prior stages changes the sync_stages from shallow to deep, because the
             // barriers used to determine sync_stages have been propagated to all known earlier stages
-            read_access.barriers |= barrier.dst_exec_scope.exec_scope;
-            read_execution_barriers |= barrier.dst_exec_scope.exec_scope;
+            ApplyReadBarrier(read_access, barrier.dst_exec_scope.exec_scope);
             barrier_applied = true;
         }
     }
@@ -657,9 +673,23 @@ void AccessState::ApplyPendingReadBarrier(const PendingReadBarrier& read_barrier
         return;
     }
 
-    ReadState& read_state = last_reads[read_barrier.last_reads_index];
-    read_state.barriers |= read_barrier.barriers;
-    read_execution_barriers |= read_barrier.barriers;
+    ApplyReadBarrier(last_reads[read_barrier.last_reads_index], read_barrier.barriers);
+}
+
+void AccessState::ApplyReadBarrier(ReadState& read, VkPipelineStageFlags2 stages) {
+    read.barriers |= stages;
+
+    // If this read relies on implicit rasterization ordering to see the previous write,
+    // an execution barrier after this read does not guarantee that subsequent reads
+    // will see that write
+    const bool read_relies_on_rasterization_order =
+        read.attachment_access.HasRasterizationOrderAccess() && last_write.has_value() &&
+        last_write->attachment_access.type == AttachmentAccessType::Access &&
+        read.IsInputReadInSameSubpass(last_write->attachment_access, last_write->queue) && !last_write->barriers[read.access_index];
+
+    if (!read_relies_on_rasterization_order) {
+        read_execution_barriers |= stages;
+    }
 }
 
 void AccessState::ApplyPendingWriteBarrier(const PendingWriteBarrier& write_barrier) {
@@ -842,6 +872,23 @@ VkPipelineStageFlags2 AccessState::GetOrderedStages(QueueId queue_id, const Orde
     }
 
     return ordered_stages;
+}
+
+bool ReadState::IsInputReadInSameSubpass(const AttachmentAccess& other, QueueId queue_id) const {
+    return access_index == SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ && attachment_access.InSameSubpass(other) &&
+           queue == queue_id;
+}
+
+AttachmentAccess ReadState::MergeAttachmentAccess(SyncAccessIndex next_access, const AttachmentAccess& next_attachment_access,
+                                                  QueueId queue_id) const {
+    // We track one read per stage. Replacing a fragment shader read with an input
+    // attachment read could let depth/stencil rasterization ordering hide a WAR hazard
+    // between the earlier read and a depth/stencil write at LATE_FRAGMENT_TESTS
+    if (next_access == SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ && !(barriers & VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT) &&
+        !IsInputReadInSameSubpass(next_attachment_access, queue_id)) {
+        return AttachmentAccess::NonAttachment();
+    }
+    return next_attachment_access;
 }
 
 void ReadState::Set(VkPipelineStageFlagBits2 stage, SyncAccessIndex access_index, const AttachmentAccess& attachment_access,
