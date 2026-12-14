@@ -1474,6 +1474,29 @@ TEST_F(PositivePipeline, ShaderModuleIdentifierUnknown) {
     pipe.CreateGraphicsPipeline();
 }
 
+TEST_F(PositivePipeline, ShaderModuleIdentifierZeroLengthWithInlinedSpirv) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_SHADER_MODULE_IDENTIFIER_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance5);
+    AddRequiredFeature(vkt::Feature::shaderModuleIdentifier);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    const std::vector<uint32_t> vs_spv = GLSLToSPV(VK_SHADER_STAGE_VERTEX_BIT, kVertexMinimalGlsl);
+    VkShaderModuleCreateInfo vs_module_ci = vku::InitStructHelper();
+    vs_module_ci.codeSize = vs_spv.size() * sizeof(uint32_t);
+    vs_module_ci.pCode = vs_spv.data();
+
+    VkPipelineShaderStageModuleIdentifierCreateInfoEXT id_ci = vku::InitStructHelper(&vs_module_ci);
+    id_ci.identifierSize = 0;
+
+    CreatePipelineHelper pipe(*this);
+    pipe.shader_stages_[0].pNext = &id_ci;
+    pipe.shader_stages_[0].module = VK_NULL_HANDLE;
+    pipe.CreateGraphicsPipeline();
+}
+
 TEST_F(PositivePipeline, ViewportSwizzleNV) {
     AddRequiredExtensions(VK_NV_VIEWPORT_SWIZZLE_EXTENSION_NAME);
     AddRequiredFeature(vkt::Feature::multiViewport);

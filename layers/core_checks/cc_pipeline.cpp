@@ -617,39 +617,37 @@ bool CoreChecks::ValidatePipelineShaderStage(const vvl::Pipeline& pipeline,
     }
 
     const auto module_create_info = vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(stage_ci.pNext);
-    if (const auto module_identifier =
-            vku::FindStructInPNextChain<VkPipelineShaderStageModuleIdentifierCreateInfoEXT>(stage_ci.pNext)) {
-        if (module_identifier->identifierSize > 0) {
-            if (!(enabled_features.shaderModuleIdentifier)) {
-                skip |=
-                    LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06850", device, loc.dot(Field::pNext),
+    const auto module_identifier = vku::FindStructInPNextChain<VkPipelineShaderStageModuleIdentifierCreateInfoEXT>(stage_ci.pNext);
+    const bool has_module_identifier = (module_identifier && module_identifier->identifierSize > 0);
+    if (has_module_identifier) {
+        if (!(enabled_features.shaderModuleIdentifier)) {
+            skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06850", device, loc.dot(Field::pNext),
                              "has a "
                              "VkPipelineShaderStageModuleIdentifierCreateInfoEXT "
                              "struct in the pNext chain but the shaderModuleIdentifier feature was not enabled. (stage %s).\n%s",
                              string_VkShaderStageFlagBits(stage_ci.stage),
                              PrintPNextChain(Struct::VkPipelineShaderStageCreateInfo, stage_ci.pNext).c_str());
-            }
-            if (!(pipeline.create_flags & VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT)) {
-                skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06851", pipeline.Handle(),
-                                 loc.pNext(Struct::VkPipelineShaderStageModuleIdentifierCreateInfoEXT, Field::identifierSize),
-                                 "(%" PRIu32 "), but the pipeline was created with %s. (stage %s)",
-                                 module_identifier->identifierSize, string_VkPipelineCreateFlags2(pipeline.create_flags).c_str(),
-                                 string_VkShaderStageFlagBits(stage_ci.stage));
-            }
-            if (module_identifier->identifierSize > VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT) {
-                skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-identifierSize-06852", device,
-                                 loc.pNext(Struct::VkPipelineShaderStageModuleIdentifierCreateInfoEXT, Field::identifierSize),
-                                 "(%" PRIu32 ") is larger than VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT (%" PRIu32 "). (stage %s).",
-                                 module_identifier->identifierSize, VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT,
-                                 string_VkShaderStageFlagBits(stage_ci.stage));
-            }
-            if (stage_ci.module != VK_NULL_HANDLE) {
-                skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-stage-06848", device, loc.dot(Field::pNext),
-                                 "has a VkPipelineShaderStageModuleIdentifierCreateInfoEXT "
-                                 "struct in the pNext chain, but module is not VK_NULL_HANDLE. (stage %s).\n%s",
-                                 string_VkShaderStageFlagBits(stage_ci.stage),
-                                 PrintPNextChain(Struct::VkPipelineShaderStageCreateInfo, stage_ci.pNext).c_str());
-            }
+        }
+        if (!(pipeline.create_flags & VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT)) {
+            skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06851", pipeline.Handle(),
+                             loc.pNext(Struct::VkPipelineShaderStageModuleIdentifierCreateInfoEXT, Field::identifierSize),
+                             "(%" PRIu32 "), but the pipeline was created with %s. (stage %s)", module_identifier->identifierSize,
+                             string_VkPipelineCreateFlags2(pipeline.create_flags).c_str(),
+                             string_VkShaderStageFlagBits(stage_ci.stage));
+        }
+        if (module_identifier->identifierSize > VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT) {
+            skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-identifierSize-06852", device,
+                             loc.pNext(Struct::VkPipelineShaderStageModuleIdentifierCreateInfoEXT, Field::identifierSize),
+                             "(%" PRIu32 ") is larger than VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT (%" PRIu32 "). (stage %s).",
+                             module_identifier->identifierSize, VK_MAX_SHADER_MODULE_IDENTIFIER_SIZE_EXT,
+                             string_VkShaderStageFlagBits(stage_ci.stage));
+        }
+        if (stage_ci.module != VK_NULL_HANDLE) {
+            skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-stage-06848", device, loc.dot(Field::pNext),
+                             "has a VkPipelineShaderStageModuleIdentifierCreateInfoEXT "
+                             "struct in the pNext chain, but module is not VK_NULL_HANDLE. (stage %s).\n%s",
+                             string_VkShaderStageFlagBits(stage_ci.stage),
+                             PrintPNextChain(Struct::VkPipelineShaderStageCreateInfo, stage_ci.pNext).c_str());
         }
         if (module_create_info) {
             skip |= LogError("VUID-VkPipelineShaderStageCreateInfo-stage-06844", device, loc.dot(Field::pNext),
