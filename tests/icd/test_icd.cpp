@@ -2278,9 +2278,25 @@ static VKAPI_ATTR void VKAPI_CALL GetDescriptorSetLayoutSizeEXT(VkDevice device,
 static VKAPI_ATTR void VKAPI_CALL GetShaderModuleIdentifierEXT(VkDevice device, VkShaderModule shaderModule,
                                                                VkShaderModuleIdentifierEXT* pIdentifier) {
     if (pIdentifier) {
-        // arbitrary
-        pIdentifier->identifierSize = 1;
-        pIdentifier->identifier[0] = 0x01;
+        // Unique per module, so tests can tell two modules apart
+        const uint64_t handle = (uint64_t)shaderModule;
+        pIdentifier->identifierSize = sizeof(handle);
+        memcpy(pIdentifier->identifier, &handle, sizeof(handle));
+    }
+}
+
+static VKAPI_ATTR void VKAPI_CALL GetShaderModuleCreateInfoIdentifierEXT(VkDevice device,
+                                                                         const VkShaderModuleCreateInfo* pCreateInfo,
+                                                                         VkShaderModuleIdentifierEXT* pIdentifier) {
+    if (pIdentifier) {
+        // FNV-1a of the code, so the same SPIR-V gives the same identifier
+        uint64_t hash = 0xcbf29ce484222325ull;
+        const uint8_t* code = reinterpret_cast<const uint8_t*>(pCreateInfo->pCode);
+        for (size_t i = 0; i < pCreateInfo->codeSize; i++) {
+            hash = (hash ^ code[i]) * 0x100000001b3ull;
+        }
+        pIdentifier->identifierSize = sizeof(hash);
+        memcpy(pIdentifier->identifier, &hash, sizeof(hash));
     }
 }
 
