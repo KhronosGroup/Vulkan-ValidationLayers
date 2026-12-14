@@ -5617,15 +5617,53 @@ bool CoreChecks::PreCallValidateWriteResourceDescriptorsEXT(VkDevice device, uin
 
         if (is_texel_buffer && resource.data.pTexelBuffer) {
             const VkDeviceAddressRangeEXT& address_range = resource.data.pTexelBuffer->addressRange;
-            const VkBufferUsageFlags2 buffer_usage = (resource.type == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER)
-                                                         ? VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT
-                                                         : VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT;
-            const char* usage_vuid = (resource.type == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER)
-                                         ? "VUID-VkResourceDescriptorInfoEXT-type-11463"
-                                         : "VUID-VkResourceDescriptorInfoEXT-type-11464";
+            const bool is_uniform = resource.type == VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER;
+            const VkBufferUsageFlags2 buffer_usage =
+                is_uniform ? VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT : VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT;
+            const char* usage_vuid =
+                is_uniform ? "VUID-VkResourceDescriptorInfoEXT-type-11463" : "VUID-VkResourceDescriptorInfoEXT-type-11464";
             skip |= ValidateDeviceAddressRange(address_range.address, address_range.size, false,
                                                data_loc.dot(Field::pTexelBuffer).dot(Field::addressRange), LogObjectList(device),
                                                buffer_usage, usage_vuid);
+
+            const VkFormat texel_format = resource.data.pTexelBuffer->format;
+            const VkFormatFeatureFlags2 required_feature =
+                is_uniform ? VK_FORMAT_FEATURE_2_UNIFORM_TEXEL_BUFFER_BIT : VK_FORMAT_FEATURE_2_STORAGE_TEXEL_BUFFER_BIT;
+            const VkFormatProperties3 format_properties = GetPDFormatProperties(texel_format);
+            if (!(format_properties.bufferFeatures & required_feature)) {
+                // VUIDs being added in https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/8849
+                skip |=
+                    LogError(is_uniform ? "UNASSIGNED-VkResourceDescriptorInfoEXT-type-UniformTexelBufferFormatFeature"
+                                        : "UNASSIGNED-VkResourceDescriptorInfoEXT-type-StorageTexelBufferFormatFeature",
+                             device, data_loc.dot(Field::pTexelBuffer).dot(Field::format),
+                             "is %s, which doesn't support %s.\n(supported bufferFeatures: %s)\npResources[%" PRIu32 "].type = %s",
+                             string_VkFormat(texel_format), string_VkFormatFeatureFlags2(required_feature).c_str(),
+                             string_VkFormatFeatureFlags2(format_properties.bufferFeatures).c_str(), i,
+                             string_VkDescriptorType(resource.type));
+            }
+
+            // same logic as 00930/09427
+            const VkDeviceSize texels_per_block = static_cast<VkDeviceSize>(vkuFormatTexelsPerBlock(texel_format));
+            const VkDeviceSize texel_block_size = static_cast<VkDeviceSize>(GetTexelBufferFormatSize(texel_format));
+            if (!IsIntegerMultipleOf(address_range.size, texel_block_size)) {
+                skip |= LogError("UNASSIGNED-VkResourceDescriptorInfoEXT-type-TexelBufferRangeMultiple", device,
+                                 data_loc.dot(Field::pTexelBuffer).dot(Field::addressRange).dot(Field::size),
+                                 "(%" PRIu64 ") must be a multiple of the texel block size (%" PRIu64
+                                 ") of %s.\npResources[%" PRIu32 "].type = %s",
+                                 static_cast<uint64_t>(address_range.size), texel_block_size, string_VkFormat(texel_format), i,
+                                 string_VkDescriptorType(resource.type));
+            }
+            const VkDeviceSize texels = SafeDivision(address_range.size, texel_block_size) * texels_per_block;
+            if (texels > static_cast<VkDeviceSize>(phys_dev_props.limits.maxTexelBufferElements)) {
+                skip |= LogError(
+                    "UNASSIGNED-VkResourceDescriptorInfoEXT-type-TexelBufferMaxElements", device,
+                    data_loc.dot(Field::pTexelBuffer).dot(Field::addressRange).dot(Field::size),
+                    "(%" PRIu64 "), %s texel block size (%" PRIu64 "), and texels per block (%" PRIu64 ") is a total of %" PRIu64
+                    " texels which is more than VkPhysicalDeviceLimits::maxTexelBufferElements (%" PRIu32 ").\npResources[%" PRIu32
+                    "].type = %s",
+                    static_cast<uint64_t>(address_range.size), string_VkFormat(texel_format), texel_block_size, texels_per_block,
+                    texels, phys_dev_props.limits.maxTexelBufferElements, i, string_VkDescriptorType(resource.type));
+            }
         }
 
         if (IsDescriptorHeapAddr(resource.type) && resource.data.pAddressRange) {
