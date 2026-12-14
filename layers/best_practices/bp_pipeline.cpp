@@ -551,7 +551,7 @@ bool BestPractices::ValidateShaderStage(const ShaderStageState& stage_state, con
                                         const Location& loc) const {
     bool skip = false;
 
-    if ((pipeline && pipeline->uses_shader_module_id) || !stage_state.HasSpirv()) {
+    if (stage_state.UsesModuleIdentifier() || !stage_state.HasSpirv()) {
         return skip;  // these edge cases should be validated already
     }
 

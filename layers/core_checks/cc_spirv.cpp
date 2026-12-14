@@ -1089,7 +1089,7 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
         return skip;
     }
 
-    if ((pipeline && pipeline->uses_shader_module_id) || !stage_state.spirv_state) {
+    if (stage_state.UsesModuleIdentifier() || !stage_state.spirv_state) {
         return skip;  // these edge cases should be validated already
     }
 

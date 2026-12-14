@@ -99,6 +99,15 @@ bool ShaderStageState::RequiresFullSubgroup() const {
     return false;
 }
 
+bool ShaderStageState::UsesModuleIdentifier() const {
+    if (!pipeline_create_info) {
+        return false;
+    }
+    const auto* module_identifier =
+        vku::FindStructInPNextChain<VkPipelineShaderStageModuleIdentifierCreateInfoEXT>(pipeline_create_info->pNext);
+    return module_identifier && module_identifier->identifierSize > 0;
+}
+
 ShaderStageState::Heap ShaderStageState::GetHeapInfo(bool descriptor_heap_mode) {
     Heap result;
     if (!descriptor_heap_mode || !entrypoint || !spirv_state) {

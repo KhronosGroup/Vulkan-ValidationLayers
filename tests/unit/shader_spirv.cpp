@@ -1366,6 +1366,39 @@ TEST_F(NegativeShaderSpirv, SpecializationOffsetOutOfBoundsWithIdentifier) {
     m_errorMonitor->VerifyFound();
 }
 
+TEST_F(NegativeShaderSpirv, EntryPointNotFoundMixedWithIdentifier) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_EXT_SHADER_MODULE_IDENTIFIER_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::pipelineCreationCacheControl);
+    AddRequiredFeature(vkt::Feature::shaderModuleIdentifier);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    VkShaderObj vs(*m_device, kVertexMinimalGlsl, VK_SHADER_STAGE_VERTEX_BIT);
+    VkShaderModuleIdentifierEXT get_identifier = vku::InitStructHelper();
+    vk::GetShaderModuleIdentifierEXT(device(), vs, &get_identifier);
+    VkPipelineShaderStageModuleIdentifierCreateInfoEXT vs_id_ci = vku::InitStructHelper();
+    vs_id_ci.identifierSize = get_identifier.identifierSize;
+    vs_id_ci.pIdentifier = get_identifier.identifier;
+
+    VkPipelineShaderStageCreateInfo vs_stage_ci = vku::InitStructHelper(&vs_id_ci);
+    vs_stage_ci.stage = VK_SHADER_STAGE_VERTEX_BIT;
+    vs_stage_ci.module = VK_NULL_HANDLE;
+    vs_stage_ci.pName = "main";
+
+    VkShaderObj fs(*m_device, kFragmentMinimalGlsl, VK_SHADER_STAGE_FRAGMENT_BIT);
+    VkPipelineShaderStageCreateInfo fs_stage_ci = fs.GetStageCreateInfo();
+    // This is invalid, ensure the Vertex stage being an identifier doesn't prevent this from being validated
+    fs_stage_ci.pName = "not_main";
+
+    CreatePipelineHelper pipe(*this);
+    pipe.shader_stages_ = {vs_stage_ci, fs_stage_ci};
+    pipe.gp_ci_.flags = VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
+    m_errorMonitor->SetDesiredError("VUID-VkPipelineShaderStageCreateInfo-pName-00707");
+    pipe.CreateGraphicsPipeline();
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeShaderSpirv, SpecializationSizeOutOfBounds) {
     TEST_DESCRIPTION("Challenge core_validation with shader validation issues related to vkCreateGraphicsPipelines.");
 
