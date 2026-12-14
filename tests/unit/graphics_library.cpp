@@ -1459,6 +1459,10 @@ TEST_F(NegativeGraphicsLibrary, ShaderModuleIdentifier) {
     pipe.gp_ci_.pStages = &stage_ci;
     pipe.gp_ci_.flags = VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT;
 
+    uint8_t dummy_identifier = 0;
+    sm_id_create_info.identifierSize = 1;
+    sm_id_create_info.pIdentifier = &dummy_identifier;
+
     // Both a shader module ci and shader module id ci in pNext
     m_errorMonitor->SetDesiredError("VUID-VkPipelineShaderStageCreateInfo-stage-06844");
     pipe.CreateGraphicsPipeline();
@@ -1542,6 +1546,26 @@ TEST_F(NegativeGraphicsLibrary, ShaderModuleIdentifierGPL) {
     // no VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT
     m_errorMonitor->SetDesiredError("VUID-VkPipelineLibraryCreateInfoKHR-pLibraries-06855");
     vkt::Pipeline exe_pipe(*m_device, {pipe2}, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_PIPELINE_CREATE_LIBRARY_BIT_KHR);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeGraphicsLibrary, ShaderModuleIdentifierZeroSizeNoModule) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_SHADER_MODULE_IDENTIFIER_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance5);
+    AddRequiredFeature(vkt::Feature::shaderModuleIdentifier);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    VkPipelineShaderStageModuleIdentifierCreateInfoEXT id_ci = vku::InitStructHelper();
+    id_ci.identifierSize = 0;
+
+    CreatePipelineHelper pipe(*this);
+    pipe.shader_stages_[0].pNext = &id_ci;
+    pipe.shader_stages_[0].module = VK_NULL_HANDLE;
+    m_errorMonitor->SetDesiredError("VUID-VkPipelineShaderStageCreateInfo-stage-06845");
+    pipe.CreateGraphicsPipeline();
     m_errorMonitor->VerifyFound();
 }
 
