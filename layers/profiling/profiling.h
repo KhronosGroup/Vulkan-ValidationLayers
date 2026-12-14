@@ -1,6 +1,6 @@
-/* Copyright (c) 2015-2025 The Khronos Group Inc.
- * Copyright (c) 2015-2025 Valve Corporation
- * Copyright (c) 2015-2025 LunarG, Inc.
+/* Copyright (c) 2015-2026 The Khronos Group Inc.
+ * Copyright (c) 2015-2026 Valve Corporation
+ * Copyright (c) 2015-2026 LunarG, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -80,8 +80,8 @@
 #endif
 
 #if defined(VVL_TRACY_CPU_MEMORY)
-#define VVL_TracyAlloc(ptr, size) TracySecureAlloc(ptr, size)
-#define VVL_TracyFree(ptr) TracySecureFree(ptr)
+#define VVL_TracyAlloc(ptr, size) TracyAlloc(ptr, size)
+#define VVL_TracyFree(ptr) TracyFree(ptr)
 #else
 #define VVL_TracyAlloc(ptr, size)
 #define VVL_TracyFree(ptr)
@@ -132,6 +132,7 @@ class TracyVkCollector {
     static PFN_vkResetCommandBuffer ResetCommandBuffer;
     static PFN_vkBeginCommandBuffer BeginCommandBuffer;
     static PFN_vkEndCommandBuffer EndCommandBuffer;
+    static PFN_vkCmdWriteTimestamp CmdWriteTimestamp;
     static PFN_vkQueueSubmit QueueSubmit;
 
     VkDevice device = VK_NULL_HANDLE;  // weak reference
@@ -150,13 +151,31 @@ class TracyVkCollector {
     bool collect_cb_ready = false;
 };
 
-tracy::VkCtxManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceLocationData* srcloc, VkQueue queue);
-void TracyVkZoneEnd(tracy::VkCtxManualScope& scope_to_close, VkQueue queue);
+// GPU zone spanning whole queue submissions. Its begin and end timestamps are written in their own command buffers,
+// submitted before and after the profiled submissions, so application command buffers are left untouched.
+// tracy::VkCtxScope cannot do this: it writes both timestamps in the same command buffer.
+class TracyVkManualScope {
+  public:
+    TracyVkManualScope(tracy::VkCtx* ctx, const tracy::SourceLocationData* srcloc, VkCommandBuffer cb);
+    // Can be called from another thread than the one that opened the scope.
+    void Close(VkCommandBuffer cb);
+
+  private:
+    bool active_ = false;
+#if defined(TRACY_ON_DEMAND)
+    uint64_t connection_id_ = 0;
+#endif
+    uint32_t thread_ = 0;
+    tracy::VkCtx* ctx_ = nullptr;
+};
+
+TracyVkManualScope TracyVkZoneStart(tracy::VkCtx* ctx, const tracy::SourceLocationData* srcloc, VkQueue queue);
+void TracyVkZoneEnd(TracyVkManualScope& scope_to_close, VkQueue queue);
 
 #define VVL_TracyVkNamedZoneStart(ctx, queue, name, zone_var_name)                                                                 \
     static constexpr tracy::SourceLocationData TracyConcat(__tracy_gpu_source_location, TracyLine){name, TracyFunction, TracyFile, \
                                                                                                    (uint32_t)TracyLine, 0};        \
-    tracy::VkCtxManualScope zone_var_name = TracyVkZoneStart(ctx, &TracyConcat(__tracy_gpu_source_location, TracyLine), queue);
+    TracyVkManualScope zone_var_name = TracyVkZoneStart(ctx, &TracyConcat(__tracy_gpu_source_location, TracyLine), queue);
 #define VVL_TracyVkNamedZoneEnd(zone_var_name, queue) TracyVkZoneEnd(zone_var_name, queue);
 
 #else
