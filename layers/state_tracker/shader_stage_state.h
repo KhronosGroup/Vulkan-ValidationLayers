@@ -85,6 +85,9 @@ struct ShaderStageState {
     bool AllowsVaryingSubgroupSize() const;
     bool RequiresFullSubgroup() const;
 
+    // use VK_EXT_shader_module_identifier so there is no VkShaderModule/SPIR-V to validate
+    bool UsesModuleIdentifier() const;
+
     // Handles things like VK_EXT_shader_module_identifier and VK_SHADER_CODE_TYPE_SPIRV_EXT
     bool HasSpirv() const { return spirv_state.get() != nullptr && entrypoint.get() != nullptr; }
 

@@ -6783,6 +6783,10 @@ void DeviceState::PostCallRecordGetShaderModuleCreateInfoIdentifierEXT(VkDevice,
                                                                        VkShaderModuleIdentifierEXT* pIdentifier,
                                                                        const RecordObject& record_obj) {
     WriteLockGuard guard(shader_identifier_map_lock_);
+    // worth noting the limiation of this (a null ShaderModule) is if the same process tries to reuse the identifier we will not
+    // validate it (even though we knew the SPIR-V) but that is the not the main use case this extension was solving so assume users
+    // are not expecting us to validate that case (as it would add overhead for the common use case to store the SPIR-V the app is
+    // only going to save to a file)
     shader_identifier_map_.emplace(*pIdentifier, std::make_shared<ShaderModule>());
 }
 
