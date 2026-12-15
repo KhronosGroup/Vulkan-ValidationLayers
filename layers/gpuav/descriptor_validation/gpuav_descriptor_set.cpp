@@ -127,7 +127,7 @@ static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::AccelerationS
     const uint32_t id = GetId(ac.GetAccelerationStructureStateKHR());
     shader::DescriptorEncoding encoding(DescriptorClass::AccelerationStructure, id);
     if (auto as_state = ac.GetAccelerationStructureStateKHR()) {
-        encoding.dwords_1_2 = SubState(*as_state).gpu_state.offset_address;
+        encoding.dwords_1_2 = SubState(*as_state).gpu_state.device_address;
     }
     return encoding;
 }
@@ -245,7 +245,7 @@ static std::tuple<uint32_t, uint32_t, vko::BufferRange> GetWriteDescriptorSetEnc
     vko::BufferRange desc_set_encodings =
         cb_sub_state.gpu_resources_manager.GetHostCoherentBufferRange(binding->count * sizeof(shader::DescriptorEncoding));
 
-    auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)desc_set_encodings.offset_mapped_ptr;
+    auto desc_set_encodings_ptr = (shader::DescriptorEncoding*)desc_set_encodings.mapped_ptr;
     uint32_t index = 0;
     GetBindingEncodingsHelper(binding, desc_set_encodings_ptr, index);
 
@@ -300,7 +300,7 @@ void DescriptorSetSubState::PerformPushDescriptorsUpdate(vvl::CommandBuffer& cb,
         }
         assert(descriptor_encodings_.Address());
         shader_resources.push_constants.cb_desc_encodings_ptr = descriptor_encodings_.Address();
-        shader_resources.push_constants.staged_desc_encodings_ptr = desc_set_encodings.offset_address;
+        shader_resources.push_constants.staged_desc_encodings_ptr = desc_set_encodings.device_address;
         shader_resources.push_constants.start_binding = start_binding;
 
         ASSERT_AND_RETURN(

@@ -233,7 +233,7 @@ void Validator::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const L
         // Vertex attribute fetch limits
         {shader::kBindingInstVertexAttributeFetchLimits, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_VERTEX_BIT, nullptr},
     };
-    assert(instrumentation_bindings_.size() == shader::kTotalBindings);
+    assert(instrumentation_bindings_.size() == shader::kTotalInstrumentationBindings);
 
     // TODO - Now that GPU-AV and DebugPrintf are merged, we should just have a single FinishDeviceSetup if possible (or at least
     // better divide what belongs where as it is easy to mess)

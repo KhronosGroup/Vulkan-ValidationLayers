@@ -138,7 +138,7 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
             uniform_buffer_constants_byte_size + sizeof(BufferImageCopy) * copy_buffer_to_img_info->regionCount;
         vko::BufferRange copy_src_regions_mem_buffer_range = cb_state.gpu_resources_manager.GetHostCoherentBufferRange(buffer_size);
 
-        auto gpu_regions_u32_ptr = (uint32_t*)copy_src_regions_mem_buffer_range.offset_mapped_ptr;
+        auto gpu_regions_u32_ptr = (uint32_t*)copy_src_regions_mem_buffer_range.mapped_ptr;
 
         // Buffer addressing for a depth aspect copy uses the depth aspect format, not the image format
         // https://docs.vulkan.org/spec/latest/chapters/copies.html#copies-buffers-images-rotation-addressing

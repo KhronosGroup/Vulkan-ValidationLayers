@@ -19,10 +19,10 @@
 #version 450
 #extension GL_GOOGLE_include_directive : enable
 
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
-#include "descriptor_encoding.h"
-#include "../setup/acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
+#include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
 
 layout(buffer_reference, buffer_reference_align = 8, scalar) buffer DescriptorEncodings {
     DescriptorEncoding data[];

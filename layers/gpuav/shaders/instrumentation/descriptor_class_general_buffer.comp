@@ -21,9 +21,9 @@
 // Required to be supported in Vulkan 1.1
 #extension GL_KHR_shader_subgroup_basic : enable
 
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
-#include "descriptor_encoding.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
 
 layout(buffer_reference, buffer_reference_align = 8, scalar) buffer DescriptorEncodings {
     DescriptorEncoding data[];

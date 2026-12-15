@@ -126,9 +126,9 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
             BufferDeviceAddressCbState& bda_cb_state = cb.shared_resources_cache.GetOrCreate<BufferDeviceAddressCbState>(cb);
             const vko::BufferRange& buffer_range = bda_cb_state.bda_ranges_snapshot_ptr;
             out_update.buffer = buffer_range.buffer;
-            out_update.offset = buffer_range.offset;
-            out_update.range = buffer_range.size;
-            out_update.address = buffer_range.offset_address;
+            out_update.offset = buffer_range.byte_offset;
+            out_update.range = buffer_range.byte_size;
+            out_update.address = buffer_range.device_address;
             out_update.binding = shader::kBindingInstBufferDeviceAddress;
         });
 
@@ -148,14 +148,14 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
         const VkDeviceSize bda_table_byte_size = 2 * sizeof(uint32_t) + 2 * sizeof(VkDeviceAddress) * bda_ranges_count;
         vko::BufferRange bda_table = queue_submission.resources_manager->GetHostCachedBufferRange(bda_table_byte_size);
 
-        auto bda_table_ranges_u32_ptr = (uint32_t*)bda_table.offset_mapped_ptr;
+        auto bda_table_ranges_u32_ptr = (uint32_t*)bda_table.mapped_ptr;
         *bda_table_ranges_u32_ptr = (uint32_t)bda_ranges_count;
         gpuav.device_state->GetBufferAddressRanges((vvl::DeviceState::BufferAddressRange*)(bda_table_ranges_u32_ptr + 2));
         queue_submission.resources_manager->FlushAllocation(bda_table);
 
         // Fill a GPU buffer with a pointer to the BDA table
         vko::BufferRange bda_table_ptr = queue_submission.resources_manager->GetHostCoherentBufferRange(sizeof(VkDeviceAddress));
-        *(VkDeviceAddress*)bda_table_ptr.offset_mapped_ptr = bda_table.offset_address;
+        *(VkDeviceAddress*)bda_table_ptr.mapped_ptr = bda_table.device_address;
 
         vko::CmdSynchronizedCopyBufferRange(per_submission_cb, bda_cb_state->bda_ranges_snapshot_ptr, bda_table_ptr);
     });

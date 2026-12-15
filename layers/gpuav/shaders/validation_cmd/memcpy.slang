@@ -14,8 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "common.h"
-#include "mem.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/mem.h"
 
 using namespace gpuav::shader;
 

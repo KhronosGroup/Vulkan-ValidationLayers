@@ -76,7 +76,7 @@ def shader_name(shader_filename):
     head_tail = os.path.split(shader_filename)
     return identifierize(os.path.basename(head_tail[0]) + "_" + head_tail[1])
 
-def compile_shader(gpu_shaders_dir, filename, glslang_validator, slangc, spirv_opt, target_env):
+def compile_shader(include_dir, filename, glslang_validator, slangc, spirv_opt, target_env):
     tmpfile = os.path.basename(filename) + '.tmp'
 
     env = None
@@ -84,7 +84,7 @@ def compile_shader(gpu_shaders_dir, filename, glslang_validator, slangc, spirv_o
         # -allow-glsl so the headers shared with the GLSL shaders (which spell global constants
         # `const uint` instead of `static const uint`) can be included as is.
         args = [slangc, filename, '-target', 'spirv', '-emit-spirv-directly', '-fvk-use-scalar-layout',
-                '-allow-glsl', '-profile', 'glsl_450', '-I', gpu_shaders_dir, '-o', tmpfile]
+                '-allow-glsl', '-profile', 'glsl_450', '-I', include_dir, '-o', tmpfile]
         # LD_LIBRARY_PATH beats our slangc's RUNPATH:
         # by default when slangc is executed it will try to load its shared libraries from LD_LIBRARY_PATH first
         # => If a library is found in LD_LIBRARY_PATH, then it *itself* may try to load a shared library
@@ -112,14 +112,20 @@ def compile_shader(gpu_shaders_dir, filename, glslang_validator, slangc, spirv_o
             args += ["--no-link"]
         else:
             args += ["-V"]
-        args += ["-I" + gpu_shaders_dir, "-o", tmpfile, filename]
+        args += ["-I" + include_dir, "-o", tmpfile, filename]
 
     try:
         # Capture stderr as well (slangc reports its diagnostics there) so errors show up under the file name
         subprocess.check_output(args, stderr=subprocess.STDOUT, universal_newlines=True, env=env)
     except subprocess.CalledProcessError as e:
        print(f"Error compiling shader {filename}:", file=sys.stderr)
-       print(e.output, file=sys.stderr)
+       output = e.output
+       if os.name == 'nt':
+           # glslang reports "ERROR: file:line: msg", which MSBuild does not parse as a location (so IDEs can't jump to it).
+           # Rewrite it to the MSVC "file(line): error : msg" format.
+           output = re.sub(r'^(ERROR|WARNING): (.+?):(\d+): ', lambda m: f'{m.group(2)}({m.group(3)}): {m.group(1).lower()} : ',
+                           output, flags=re.MULTILINE)
+       print(output, file=sys.stderr)
        if os.path.exists(tmpfile):
             os.remove(tmpfile)
        raise Exception(e.output) # Re-raise to propagate the error message
@@ -165,8 +171,8 @@ def compile_shader(gpu_shaders_dir, filename, glslang_validator, slangc, spirv_o
 
     return words
 
-def process_shader(shader_filename, gpu_shaders_dir, glslang, slangc, spirv_opt, targetenv):
-    words = compile_shader(gpu_shaders_dir, shader_filename, glslang, slangc, spirv_opt, targetenv)
+def process_shader(shader_filename, include_dir, glslang, slangc, spirv_opt, targetenv):
+    words = compile_shader(include_dir, shader_filename, glslang, slangc, spirv_opt, targetenv)
 
     name = shader_name(shader_filename)
 
@@ -183,20 +189,20 @@ def process_shader(shader_filename, gpu_shaders_dir, glslang, slangc, spirv_opt,
 
     return ShaderData(name=name, words=words, function_offsets=function_offsets, filename=shader_filename)
 
-def compile_shaders(shaders, gpu_shaders_dir, glslang, slangc, spirv_opt, targetenv, single_thread):
+def compile_shaders(shaders, include_dir, glslang, slangc, spirv_opt, targetenv, single_thread):
     data = []
     failed = False
     if len(shaders) <= 1 or single_thread:
         for shader in shaders:
             try:
-                data.append(process_shader(shader, gpu_shaders_dir, glslang, slangc, spirv_opt, targetenv))
+                data.append(process_shader(shader, include_dir, glslang, slangc, spirv_opt, targetenv))
             except Exception:
                 failed = True
     else:
         # glslang will take almost 1 second per shader on Windows (likely due to File I/O issues)
         # We multi-thread the list of |shaders| to help speed things up
         with ThreadPoolExecutor() as executor:
-            futures = {executor.submit(process_shader, shader, gpu_shaders_dir, glslang, slangc, spirv_opt, targetenv): shader for shader in shaders}
+            futures = {executor.submit(process_shader, shader, include_dir, glslang, slangc, spirv_opt, targetenv): shader for shader in shaders}
             for future in futures:
                 try:
                     data.append(future.result()) # This will raise exceptions if any occurred inside process_shader
@@ -320,7 +326,8 @@ def main():
     slang_shaders = []
     shader_type = ['vert', 'tesc', 'tese', 'geom', 'frag', 'comp', 'mesh', 'task', 'rgen', 'rint', 'rahit', 'rchit', 'rmiss', 'rcall']
     try:
-        gpu_shaders_dir = common_ci.RepoRelative('layers/gpuav/shaders')
+        # Shader includes are rooted at layers/, like the C++ ones, e.g. #include "gpuav/shaders/validation_cmd/common.h"
+        include_dir = common_ci.RepoRelative('layers')
         validation_cmd_shaders_dir = common_ci.RepoRelative('layers/gpuav/shaders/validation_cmd')
         instrumentation_shaders_dir = common_ci.RepoRelative('layers/gpuav/shaders/instrumentation')
         setup_shaders_dir = common_ci.RepoRelative('layers/gpuav/shaders/setup')
@@ -374,14 +381,14 @@ def main():
         print(f"Using slangc: {slangc}")
 
     # compile GLSL shaders
-    glsl_data, failed = compile_shaders(glsl_shaders, gpu_shaders_dir, glslang, None, spirv_opt, args.targetenv, args.single_thread)
+    glsl_data, failed = compile_shaders(glsl_shaders, include_dir, glslang, None, spirv_opt, args.targetenv, args.single_thread)
     if failed:
          sys.exit("One or more shaders failed to compile. Aggregated files will not be generated.")
 
     # compile Slang shaders, or leave gpuav_offline_spirv_slang.cpp untouched if slangc is not available
     slang_found = slangc is not None
     if slang_found:
-        slang_data, failed = compile_shaders(slang_shaders, gpu_shaders_dir, glslang, slangc, spirv_opt, args.targetenv, args.single_thread)
+        slang_data, failed = compile_shaders(slang_shaders, include_dir, glslang, slangc, spirv_opt, args.targetenv, args.single_thread)
         if failed:
              sys.exit("One or more shaders failed to compile. Aggregated files will not be generated.")
     else:

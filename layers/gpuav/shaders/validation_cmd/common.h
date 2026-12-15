@@ -14,8 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "gpuav_error_header.h"
-#include "gpuav_shaders_constants.h"
+#include "gpuav/shaders/gpuav_error_header.h"
+#include "gpuav/shaders/gpuav_shaders_constants.h"
 
 #ifdef __SLANG__
 

@@ -55,9 +55,9 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
             if (pp_cb_state) {
                 const vko::BufferRange& buffer_range = pp_cb_state->last_desc_set_binding_to_post_process_buffers_lut;
                 out_update.buffer = buffer_range.buffer;
-                out_update.offset = buffer_range.offset;
-                out_update.range = buffer_range.size;
-                out_update.address = buffer_range.offset_address;
+                out_update.offset = buffer_range.byte_offset;
+                out_update.range = buffer_range.byte_size;
+                out_update.address = buffer_range.device_address;
             } else {
                 // TODO - This will always hit the case for Buffer/Heap mode, this is wrong and just an issue with the fact
                 // on_update_bound_descriptor_sets is never called
@@ -69,9 +69,9 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                     dummy_buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange(64);
                 }
                 out_update.buffer = dummy_buffer_range.buffer;
-                out_update.offset = dummy_buffer_range.offset;
-                out_update.range = dummy_buffer_range.size;
-                out_update.address = dummy_buffer_range.offset_address;
+                out_update.offset = dummy_buffer_range.byte_offset;
+                out_update.range = dummy_buffer_range.byte_size;
+                out_update.address = dummy_buffer_range.device_address;
             }
 
             out_update.binding = shader::kBindingInstPostProcess;
@@ -123,13 +123,13 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
 
                     vko::StagingBuffer staging_buffer(*queue_submission.resources_manager, pp_buffer_size, per_pre_submission_cb);
 
-                    auto desc_set_buffer_lut_ptr = (VkDeviceAddress*)desc_set_buffer_lut_buffer_range.offset_mapped_ptr;
-                    desc_set_buffer_lut_ptr[ds_i] = staging_buffer.GetBufferRange().offset_address;
+                    auto desc_set_buffer_lut_ptr = (VkDeviceAddress*)desc_set_buffer_lut_buffer_range.mapped_ptr;
+                    desc_set_buffer_lut_ptr[ds_i] = staging_buffer.GetBufferRange().device_address;
                     cb_submit_info.bound_desc_sets_to_pp_buffer_map->insert(
                         {desc_binding_cmd.bound_descriptor_sets[ds_i], staging_buffer});
                 } else {
-                    auto desc_set_buffer_lut_ptr = (VkDeviceAddress*)desc_set_buffer_lut_buffer_range.offset_mapped_ptr;
-                    desc_set_buffer_lut_ptr[ds_i] = found->second.GetBufferRange().offset_address;
+                    auto desc_set_buffer_lut_ptr = (VkDeviceAddress*)desc_set_buffer_lut_buffer_range.mapped_ptr;
+                    desc_set_buffer_lut_ptr[ds_i] = found->second.GetBufferRange().device_address;
                 }
             }
 

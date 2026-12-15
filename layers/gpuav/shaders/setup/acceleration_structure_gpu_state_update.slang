@@ -14,7 +14,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
 
 [vk::push_constant]
 ConstantBuffer<gpuav::shader::AccelerationStructureGpuStateUpdateShaderPushData> pc;

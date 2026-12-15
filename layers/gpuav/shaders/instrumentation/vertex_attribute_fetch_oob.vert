@@ -18,7 +18,7 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
 
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstVertexAttributeFetchLimits, scalar)
 readonly buffer VertexAttributeFetchLimits {

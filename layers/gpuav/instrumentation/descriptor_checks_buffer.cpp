@@ -71,13 +71,13 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         vko::BufferRange output_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(buffer_size);
 
         // DescriptorBufferEncoding
-        VkDeviceAddress* buffer_encoding = (VkDeviceAddress*)output_range.offset_mapped_ptr;
+        VkDeviceAddress* buffer_encoding = (VkDeviceAddress*)output_range.mapped_ptr;
 
         // DescriptorBufferSets
         const size_t buffer_sets_size = sizeof(VkDeviceAddress) * last_bound.ds_slots.size();
         vko::BufferRange buffer_sets_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(buffer_sets_size);
-        buffer_encoding[0] = buffer_sets_range.offset_address;
-        auto buffer_sets_ptr = (VkDeviceAddress*)buffer_sets_range.offset_mapped_ptr;
+        buffer_encoding[0] = buffer_sets_range.device_address;
+        auto buffer_sets_ptr = (VkDeviceAddress*)buffer_sets_range.mapped_ptr;
 
         for (uint32_t ds_i = 0; ds_i < last_bound.ds_slots.size(); ds_i++) {
             const auto& ds_slot = last_bound.ds_slots[ds_i];
@@ -109,7 +109,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
 
             const size_t set_encoding_size = sizeof(shader::DescriptorBufferSetEncoding);
             vko::BufferRange set_encoding_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(set_encoding_size);
-            auto set_encoding_ptr = (shader::DescriptorBufferSetEncoding*)set_encoding_range.offset_mapped_ptr;
+            auto set_encoding_ptr = (shader::DescriptorBufferSetEncoding*)set_encoding_range.mapped_ptr;
 
             if (skip_set) {
                 // Need way to skip in shader which won't know this information
@@ -137,15 +137,15 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
                 const size_t binding_encoding_size = sizeof(shader::DescriptorBufferBindingEncoding) * binding_encoding.size();
                 vko::BufferRange binding_encoding_range =
                     cb.gpu_resources_manager.GetHostCoherentBufferRange(binding_encoding_size);
-                memcpy(binding_encoding_range.offset_mapped_ptr, binding_encoding.data(), binding_encoding_size);
+                memcpy(binding_encoding_range.mapped_ptr, binding_encoding.data(), binding_encoding_size);
 
                 set_encoding_ptr->buffer_address = buffer_address;
-                set_encoding_ptr->bindings = binding_encoding_range.offset_address;
+                set_encoding_ptr->bindings = binding_encoding_range.device_address;
                 set_encoding_ptr->binding_count = (uint32_t)binding_encoding.size();
                 set_encoding_ptr->skip = 0;
             }
 
-            buffer_sets_ptr[ds_i] = set_encoding_range.offset_address;
+            buffer_sets_ptr[ds_i] = set_encoding_range.device_address;
         }
 
         {
@@ -154,13 +154,13 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
             DescriptorChecksBufferHashTable& hash_table_state =
                 cb.shared_resources_cache.GetOrCreate<DescriptorChecksBufferHashTable>(
                     cb, gpuav.device_state->descriptor_hashing->table.Size());
-            buffer_encoding[1] = hash_table_state.buffer_range.offset_address;
+            buffer_encoding[1] = hash_table_state.buffer_range.device_address;
         }
 
         out_update.buffer = output_range.buffer;
-        out_update.offset = output_range.offset;
-        out_update.range = output_range.size;
-        out_update.address = output_range.offset_address;
+        out_update.offset = output_range.byte_offset;
+        out_update.range = output_range.byte_size;
+        out_update.address = output_range.device_address;
         out_update.binding = shader::kBindingInstDescriptorBuffer;
     });
 
@@ -182,7 +182,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         const VkDeviceSize table_size = descriptor_hashing.table.Size();
 
         vko::BufferRange staging_buffer = queue_submission.resources_manager->GetHostCachedBufferRange(table_size);
-        memcpy(staging_buffer.offset_mapped_ptr, descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
+        memcpy(staging_buffer.mapped_ptr, descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
         queue_submission.resources_manager->FlushAllocation(staging_buffer);
 
         vko::CmdSynchronizedCopyBufferRange(per_submission_cb, hash_table_state->buffer_range, staging_buffer);

@@ -18,7 +18,7 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
 
 layout(buffer_reference, buffer_reference_align = 4, scalar) buffer DescriptorIndexPostProcess {
     // size of descriptor count (including all array elements)

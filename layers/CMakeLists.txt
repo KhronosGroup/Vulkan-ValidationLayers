@@ -338,6 +338,8 @@ target_sources(vvl_core PRIVATE
     gpuav/resources/gpuav_state_trackers.cpp
     gpuav/resources/gpuav_state_trackers.h
     gpuav/resources/gpuav_shader_resources.h
+    gpuav/resources/gpuav_vulkan_buffer.h
+    gpuav/resources/gpuav_vulkan_buffer.cpp
     gpuav/resources/gpuav_vulkan_objects.h
     gpuav/resources/gpuav_vulkan_objects.cpp
     gpuav/shaders/gpuav_error_codes.h

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "../setup/acceleration_structure_gpu_state_update.h"
+#include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
 
 #define BUILD_AS_CPU_SUBMIT_STATE_VALID_BUFFER 1u
 #define GET_BUILD_AS_CPU_SUBMIT_STATE_BUFFER_STATUS(metadata) ((metadata & (0x1 << 0u)) >> 0u)

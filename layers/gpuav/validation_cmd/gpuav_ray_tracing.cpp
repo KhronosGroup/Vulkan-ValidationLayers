@@ -167,7 +167,8 @@ void TraceRaysIndirect(Validator& gpuav, const Location& loc, CommandBufferSubSt
                 const VkExtent3D trace_rays_extent = {context.error_record[kValCmd_ErrorPayloadDword_0],
                                                       context.error_record[kValCmd_ErrorPayloadDword_1],
                                                       context.error_record[kValCmd_ErrorPayloadDword_2]};
-                const uint64_t rays_volume = trace_rays_extent.width * trace_rays_extent.height * trace_rays_extent.depth;
+                const uint64_t rays_volume =
+                    static_cast<uint64_t>(trace_rays_extent.width) * trace_rays_extent.height * trace_rays_extent.depth;
                 skip |= gpuav.LogGpuError(
                     context.gpu_error, "VUID-VkTraceRaysIndirectCommandKHR-width-03641", context.objlist,
                     context.loc_with_debug_region,
@@ -455,7 +456,7 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
             // valid AS addresses buffer
             vko::BufferRange as_addresses_buffer = queue_submission.resources_manager->GetHostCoherentBufferRange(
                 2 * sizeof(uint32_t) + gpuav.device_state->as_with_addresses.array.size() * sizeof(uint64_t));
-            auto accel_struct_addresses_buffer_u32_ptr = (uint32_t*)as_addresses_buffer.offset_mapped_ptr;
+            auto accel_struct_addresses_buffer_u32_ptr = (uint32_t*)as_addresses_buffer.mapped_ptr;
 
             *accel_struct_addresses_buffer_u32_ptr = (uint32_t)gpuav.device_state->as_with_addresses.array.size();
 
@@ -464,17 +465,17 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
             // valid AS CPU submit state buffer
             vko::BufferRange as_cpu_submit_state_buffer = queue_submission.resources_manager->GetHostCachedBufferRange(
                 gpuav.device_state->as_with_addresses.array.size() * sizeof(uint32_t));
-            auto as_cpu_submit_state_ptr = (uint32_t*)as_cpu_submit_state_buffer.offset_mapped_ptr;
+            auto as_cpu_submit_state_ptr = (uint32_t*)as_cpu_submit_state_buffer.mapped_ptr;
 
             // valid AS GPU state
             vko::BufferRange as_gpu_state_buffer = queue_submission.resources_manager->GetHostCachedBufferRange(
                 gpuav.device_state->as_with_addresses.array.size() * sizeof(shader::AsGpuStatePtr));
-            auto as_gpu_state_ptr = (shader::AsGpuStatePtr*)as_gpu_state_buffer.offset_mapped_ptr;
+            auto as_gpu_state_ptr = (shader::AsGpuStatePtr*)as_gpu_state_buffer.mapped_ptr;
 
             // valid AS buffer address ranges buffer
             vko::BufferRange as_buffer_addr_ranges_buffer = queue_submission.resources_manager->GetHostCoherentBufferRange(
                 gpuav.device_state->as_with_addresses.array.size() * (2 * sizeof(uint64_t)));
-            auto as_buffer_addr_ranges_ptr = (uint64_t*)(as_buffer_addr_ranges_buffer.offset_mapped_ptr);
+            auto as_buffer_addr_ranges_ptr = (uint64_t*)(as_buffer_addr_ranges_buffer.mapped_ptr);
 
             uint32_t written_count = 0;
             for (const vvl::AccelerationStructureKHR* as : gpuav.device_state->as_with_addresses.array) {
@@ -490,7 +491,7 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
                 as_cpu_submit_state_ptr[written_count] = cpu_submit_state;
 
                 const AccelerationStructureKHRSubState& as_gpuav_state = SubState(*as);
-                as_gpu_state_ptr[written_count] = (shader::AsGpuStatePtr)as_gpuav_state.gpu_state.offset_address;
+                as_gpu_state_ptr[written_count] = (shader::AsGpuStatePtr)as_gpuav_state.gpu_state.device_address;
 
                 const vvl::range<VkDeviceAddress> as_buffer_addr_range = as->GetVvlEffectiveDeviceAddressRange();
                 as_buffer_addr_ranges_ptr[2 * written_count] = as_buffer_addr_range.begin;
@@ -507,16 +508,16 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
             vko::BufferRange submit_time_ptr_to_accel_structs_state_buffer =
                 queue_submission.resources_manager->GetHostCoherentBufferRange(sizeof(shader::AccelerationStructureArraysPtr));
             auto submit_time_ptr_to_accel_structs_state_buffer_ptr =
-                (shader::AccelerationStructureArraysPtr*)submit_time_ptr_to_accel_structs_state_buffer.offset_mapped_ptr;
+                (shader::AccelerationStructureArraysPtr*)submit_time_ptr_to_accel_structs_state_buffer.mapped_ptr;
 
             submit_time_ptr_to_accel_structs_state_buffer_ptr->addresses_ptr =
-                (shader::AccelerationStructureAddressArray*)as_addresses_buffer.offset_address;
+                (shader::AccelerationStructureAddressArray*)as_addresses_buffer.device_address;
             submit_time_ptr_to_accel_structs_state_buffer_ptr->cpu_submit_time_state_ptr =
-                (uint32_t*)as_cpu_submit_state_buffer.offset_address;
+                (uint32_t*)as_cpu_submit_state_buffer.device_address;
             submit_time_ptr_to_accel_structs_state_buffer_ptr->buffer_ranges_ptr =
-                (shader::Range*)as_buffer_addr_ranges_buffer.offset_address;
+                (shader::Range*)as_buffer_addr_ranges_buffer.device_address;
             submit_time_ptr_to_accel_structs_state_buffer_ptr->gpu_state_ptr =
-                (shader::AsGpuStatePtr*)as_gpu_state_buffer.offset_address;
+                (shader::AsGpuStatePtr*)as_gpu_state_buffer.device_address;
 
             vko::CmdSynchronizedCopyBufferRange(per_submission_cb, as_arrays_ptr_buffer,
                                                 submit_time_ptr_to_accel_structs_state_buffer);
@@ -532,7 +533,7 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
         if (!blas_built_in_cmd_array.empty()) {
             blas_built_in_cmd_buffer =
                 cb_state.gpu_resources_manager.GetHostCachedBufferRange(blas_built_in_cmd_array.size() * (2 * sizeof(uint64_t)));
-            auto blas_built_in_cmd_buffer_ptr = (uint64_t*)(blas_built_in_cmd_buffer.offset_mapped_ptr);
+            auto blas_built_in_cmd_buffer_ptr = (uint64_t*)(blas_built_in_cmd_buffer.mapped_ptr);
             for (const auto [i, blas_built_in_cmd] : vvl::enumerate(blas_built_in_cmd_array)) {
                 const vvl::range<VkDeviceAddress> blas_built_in_cmd_buffer_addr_range =
                     blas_built_in_cmd.blas->GetVvlEffectiveDeviceAddressRange();
@@ -545,9 +546,9 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
 
         BuildAccelerationStructuresValidationShader shader_resources;
         shader_resources.push_constants.ptr_to_ptr_to_accel_structs_arrays =
-            (shader::AccelerationStructureArraysPtr*)as_arrays_ptr_buffer.offset_address;
+            (shader::AccelerationStructureArraysPtr*)as_arrays_ptr_buffer.device_address;
         shader_resources.push_constants.valid_dummy_blas_addr = dummy_blas.blas_address;
-        shader_resources.push_constants.blas_built_in_cmd_array_ptr = (shader::Range*)blas_built_in_cmd_buffer.offset_address;
+        shader_resources.push_constants.blas_built_in_cmd_array_ptr = (shader::Range*)blas_built_in_cmd_buffer.device_address;
         shader_resources.push_constants.blas_built_in_cmd_array_size = (uint32_t)blas_built_in_cmd_array.size();
 
         if (!validation_pipeline.BindComputePipeline(gpuav, cb_state)) {
@@ -836,8 +837,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
     const AccelerationStructureKHRSubState::BuildStateGpuBuffers& dst_as_gpu_buffers,
     const VkAccelerationStructureBuildGeometryInfoKHR& info, const VkAccelerationStructureGeometryKHR& geom_data, uint32_t geom_i,
     const VkAccelerationStructureBuildRangeInfoKHR& build_range_info, uint32_t error_info_i) {
-    auto as_geometry_gpu =
-        (shader::AccelerationStructureGeometryGPU*)((uint32_t*)geometries_info_array.offset_mapped_ptr + 2) + geom_i;
+    auto as_geometry_gpu = (shader::AccelerationStructureGeometryGPU*)((uint32_t*)geometries_info_array.mapped_ptr + 2) + geom_i;
 
     as_geometry_gpu->is_update_build = (uint32_t)(info.mode == VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR);
     as_geometry_gpu->geometry_type = (uint32_t)geom_data.geometryType;
@@ -857,9 +857,9 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
                     const VkDeviceSize index_buffer_byte_size =
                         VkDeviceSize(3) * build_range_info.primitiveCount * IndexTypeByteSize(triangles.indexType);
                     if (IsReadRangeInBounds(gpuav, index_buffer_addr, index_buffer_byte_size)) {
-                        assert(index_buffer_byte_size <= dst_as_gpu_buffers.index_buffer_copies[geom_i].size);
+                        assert(index_buffer_byte_size <= dst_as_gpu_buffers.index_buffer_copies[geom_i].byte_size);
 
-                        as_geometry_gpu->index_buffer_copies = dst_as_gpu_buffers.index_buffer_copies[geom_i].offset_address;
+                        as_geometry_gpu->index_buffer_copies = dst_as_gpu_buffers.index_buffer_copies[geom_i].device_address;
 
                         valpipe::ComputePipeline<MemcpyShader>& memcpy_pipeline =
                             gpuav.shared_resources_cache.GetOrCreate<valpipe::ComputePipeline<MemcpyShader>>(
@@ -869,7 +869,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
                         MemcpyShader memcpy_shader_resources;
                         memcpy_shader_resources.push_constants.update_time_indices = index_buffer_addr;
                         memcpy_shader_resources.push_constants.index_buffer_copy =
-                            dst_as_gpu_buffers.index_buffer_copies[geom_i].offset_address;
+                            dst_as_gpu_buffers.index_buffer_copies[geom_i].device_address;
 
                         memcpy_shader_resources.push_constants.uvec4_count =
                             uint32_t(index_buffer_byte_size / (4 * sizeof(uint32_t)));
@@ -906,10 +906,10 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
                                             GeometriesXComponentReadByteSize(vertex_count, triangles.vertexStride))) {
                         const VkDeviceSize vertex_buffer_byte_size = vertex_count * sizeof(float);
                         (void)vertex_buffer_byte_size;
-                        assert(vertex_buffer_byte_size <= dst_as_gpu_buffers.geometries_x_component_copies[geom_i].size);
+                        assert(vertex_buffer_byte_size <= dst_as_gpu_buffers.geometries_x_component_copies[geom_i].byte_size);
 
                         as_geometry_gpu->geometry_x_components_copies =
-                            (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].offset_address;
+                            (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].device_address;
 
                         valpipe::ComputePipeline<CopyGeometriesXComponentShader>& copy_geometries_x_pipeline =
                             gpuav.shared_resources_cache.GetOrCreate<valpipe::ComputePipeline<CopyGeometriesXComponentShader>>(
@@ -918,7 +918,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
 
                         CopyGeometriesXComponentShader copy_geometries_x_resources;
                         copy_geometries_x_resources.push_constants.geometries_x_component_copy =
-                            (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].offset_address;
+                            (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].device_address;
                         copy_geometries_x_resources.push_constants.build_cmd_vertex = vertex_data_addr;
                         copy_geometries_x_resources.push_constants.count = uint32_t(vertex_count);
                         copy_geometries_x_resources.push_constants.stride = uint32_t(triangles.vertexStride);
@@ -958,7 +958,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
                                         GeometriesXComponentReadByteSize(build_range_info.primitiveCount, aabb.stride))) {
                     const VkDeviceSize aabb_buffer_byte_size = build_range_info.primitiveCount * sizeof(float);
                     (void)aabb_buffer_byte_size;
-                    assert(aabb_buffer_byte_size <= dst_as_gpu_buffers.geometries_x_component_copies[geom_i].size);
+                    assert(aabb_buffer_byte_size <= dst_as_gpu_buffers.geometries_x_component_copies[geom_i].byte_size);
 
                     valpipe::ComputePipeline<CopyGeometriesXComponentShader>& copy_geometries_x_pipeline =
                         gpuav.shared_resources_cache.GetOrCreate<valpipe::ComputePipeline<CopyGeometriesXComponentShader>>(
@@ -967,7 +967,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
 
                     CopyGeometriesXComponentShader copy_geometries_x_resources;
                     copy_geometries_x_resources.push_constants.geometries_x_component_copy =
-                        (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].offset_address;
+                        (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].device_address;
                     copy_geometries_x_resources.push_constants.build_cmd_vertex = aabb_data_addr;
                     copy_geometries_x_resources.push_constants.count = build_range_info.primitiveCount;
                     copy_geometries_x_resources.push_constants.stride = uint32_t(aabb.stride);
@@ -982,7 +982,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
                     DispatchCmdDispatch(cb_state.VkHandle(), wg_count_x, 1, 1);
 
                     as_geometry_gpu->geometry_x_components_copies =
-                        (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].offset_address;
+                        (float*)dst_as_gpu_buffers.geometries_x_component_copies[geom_i].device_address;
                 }
             }
         }
@@ -999,7 +999,7 @@ static VkDeviceAddress GetAccelerationStructureGeometryGPU(
     as_geometry_gpu->error_info_i = error_info_i;
 
     const VkDeviceAddress as_geometry_gpu_address =
-        geometries_info_array.offset_address + 2 * sizeof(uint32_t) + geom_i * sizeof(shader::AccelerationStructureGeometryGPU);
+        geometries_info_array.device_address + 2 * sizeof(uint32_t) + geom_i * sizeof(shader::AccelerationStructureGeometryGPU);
 
     return as_geometry_gpu_address;
 }
@@ -1072,7 +1072,7 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
             2 * sizeof(uint32_t) + info.geometryCount * sizeof(shader::AccelerationStructureGeometryGPU));
         ASSERT_AND_CONTINUE(as_geometries_cb_gpu_buffer.Valid());
         as_geometries_cb_gpu_buffer.Clear();
-        ((uint32_t*)as_geometries_cb_gpu_buffer.offset_mapped_ptr)[0] = info.geometryCount;
+        ((uint32_t*)as_geometries_cb_gpu_buffer.mapped_ptr)[0] = info.geometryCount;
 
         for (uint32_t geom_i = 0; geom_i < info.geometryCount; ++geom_i) {
             const VkAccelerationStructureGeometryKHR& geom_data = rt::GetGeometry(info, geom_i);
@@ -1101,7 +1101,7 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
             BLASValidationShader blas_shader_resources{};
             blas_shader_resources.push_constants.as_geometry_gpu = (shader::AccelerationStructureGeometryGPU*)as_geometry_gpu;
             blas_shader_resources.push_constants.last_build_as_geometries_gpu =
-                (shader::AccelerationStructureGeometriesGPU**)dst_as_gpuav_state.last_build_cmd_ptr.offset_address;
+                (shader::AccelerationStructureGeometriesGPU**)dst_as_gpuav_state.last_build_cmd_ptr.device_address;
 
             if (geom_data.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR) {
                 // Which per triangle check applies to this geometry, if any.
@@ -1170,7 +1170,7 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
                 memcmp_shader_resources.push_constants.update_time_indices =
                     geom_data.geometry.triangles.indexData.deviceAddress + build_range_info.primitiveOffset;
                 memcmp_shader_resources.push_constants.last_build_as_geometries_gpu =
-                    (shader::AccelerationStructureGeometriesGPU**)dst_as_gpuav_state.last_build_cmd_ptr.offset_address;
+                    (shader::AccelerationStructureGeometriesGPU**)dst_as_gpuav_state.last_build_cmd_ptr.device_address;
 
                 const VkDeviceSize index_buffer_byte_size =
                     VkDeviceSize(3) * build_range_info.primitiveCount * IndexTypeByteSize(geom_data.geometry.triangles.indexType);
@@ -1216,20 +1216,20 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
                 2 * sizeof(uint32_t) + info.geometryCount * sizeof(shader::AccelerationStructureGeometryGPU);
             if (info.mode == VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR) {
                 const vko::BufferRange& as_geometries_dst_as_buffer_range = dst_as_gpu_buffers.buffers.build_cmd_copy;
-                ASSERT_AND_CONTINUE(as_geometries_cb_gpu_buffer.size >= as_geometries_buffer_size);
+                ASSERT_AND_CONTINUE(as_geometries_cb_gpu_buffer.byte_size >= as_geometries_buffer_size);
                 ASSERT_AND_CONTINUE(as_geometries_dst_as_buffer_range.Valid() &&
-                                    as_geometries_dst_as_buffer_range.size >= as_geometries_buffer_size);
+                                    as_geometries_dst_as_buffer_range.byte_size >= as_geometries_buffer_size);
 
                 // Deferred so that the copy is recorded *after* the build command it snapshots.
                 cb_state.on_post_call_record_cmd_build_as_functions.emplace_back(
                     [as_geometries_cb_buffer = as_geometries_cb_gpu_buffer.buffer,
-                     as_geometries_cb_buffer_offset = as_geometries_cb_gpu_buffer.offset,
+                     as_geometries_cb_buffer_offset = as_geometries_cb_gpu_buffer.byte_offset,
                      as_geometries_dst_as_buffer = as_geometries_dst_as_buffer_range.buffer,
-                     as_geometries_dst_as_buffer_offset = as_geometries_dst_as_buffer_range.offset, as_geometries_buffer_size,
+                     as_geometries_dst_as_buffer_offset = as_geometries_dst_as_buffer_range.byte_offset, as_geometries_buffer_size,
 
                      dst_as_last_build_cmd_ptr_buffer = dst_as_gpuav_state.last_build_cmd_ptr.buffer,
-                     dst_as_last_build_cmd_ptr_offset = dst_as_gpuav_state.last_build_cmd_ptr.offset,
-                     as_geometries_dst_as_buffer_address = as_geometries_dst_as_buffer_range.offset_address
+                     dst_as_last_build_cmd_ptr_offset = dst_as_gpuav_state.last_build_cmd_ptr.byte_offset,
+                     as_geometries_dst_as_buffer_address = as_geometries_dst_as_buffer_range.device_address
 
                 ](Validator&, CommandBufferSubState& cb) {
                         VkMemoryBarrier barrier = vku::InitStructHelper();

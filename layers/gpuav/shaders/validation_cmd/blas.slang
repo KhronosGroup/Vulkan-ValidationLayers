@@ -15,8 +15,8 @@
 // limitations under the License.
 
 // common.h is still written in GLSL, it is compiled thanks to the slangc -allow-glsl option
-#include "common.h"
-#include "build_acceleration_structures.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/build_acceleration_structures.h"
 
 using namespace gpuav::shader;
 

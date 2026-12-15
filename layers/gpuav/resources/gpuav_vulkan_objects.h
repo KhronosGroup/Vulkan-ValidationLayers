@@ -21,6 +21,7 @@
 
 #include "containers/custom_containers.h"
 #include "containers/range.h"
+#include "gpuav/resources/gpuav_vulkan_buffer.h"
 
 #include <cassert>
 #include <memory>
@@ -54,53 +55,6 @@ class DescriptorSetManager {
     vvl::unordered_map<VkDescriptorPool, PoolTracker> desc_pool_map_;
     mutable std::mutex lock_;
 };
-
-class Buffer {
-  public:
-    explicit Buffer(Validator &gpuav) : gpuav(gpuav) {}
-
-    // Warps VMA calls to simplify error reporting.
-    // No error propagation, but if hitting a VMA error, GPU-AV is likely not going to recover anyway.
-
-    [[nodiscard]] void *GetMappedPtr() const;
-    void FlushAllocation(VkDeviceSize offset = 0, VkDeviceSize size = VK_WHOLE_SIZE) const;
-    void InvalidateAllocation(VkDeviceSize offset = 0, VkDeviceSize size = VK_WHOLE_SIZE) const;
-
-    [[nodiscard]] VkResult Create(const VkBufferCreateInfo* buffer_create_info,
-                                  const VmaAllocationCreateInfo* allocation_create_info);
-    void Destroy();
-
-    bool IsDestroyed() const { return buffer == VK_NULL_HANDLE; }
-    const VkBuffer &VkHandle() const { return buffer; }
-    const VmaAllocation &Allocation() const { return allocation; }
-    VkDeviceAddress Address() const { return device_address; }
-    VkDeviceSize Size() const { return size; }
-    void Clear() const;
-
-  private:
-    const Validator &gpuav;
-    VkBuffer buffer = VK_NULL_HANDLE;
-    VmaAllocation allocation = VK_NULL_HANDLE;
-    // If buffer was not created with VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT then this will not be zero
-    VkDeviceAddress device_address = 0;
-    VkDeviceSize size = 0;
-    void *mapped_ptr = nullptr;
-};
-
-struct BufferRange {
-    VkBuffer buffer = VK_NULL_HANDLE;
-    VkDeviceSize offset = 0;
-    VkDeviceSize size = 0;
-    void *offset_mapped_ptr = nullptr;
-    VkDeviceAddress offset_address = 0;
-    VmaAllocation vma_alloc = VK_NULL_HANDLE;  // Todo: get rid of this once host cached allocation are removed
-
-    bool Valid() const { return buffer != VK_NULL_HANDLE; }
-    VkDescriptorBufferInfo GetDescriptorBufferInfo() const { return {buffer, offset, size}; }
-    void Clear() const;
-};
-
-void CmdSynchronizedCopyBufferRange(VkCommandBuffer cb, const vko::BufferRange& dst, const vko::BufferRange& src);
 
 // Register/Create and register GPU resources, all to be destroyed upon a call to DestroyResources
 class GpuResourcesManager {
@@ -230,7 +184,7 @@ class StagingBuffer {
     const BufferRange &GetBufferRange() const { return device_buffer_range; }
     void *GetHostBufferPtr() {
         gpu_resources_manager.InvalidateAllocation(host_buffer_range);
-        return host_buffer_range.offset_mapped_ptr;
+        return host_buffer_range.mapped_ptr;
     }
 
   private:

@@ -376,7 +376,7 @@ void UpdateAccelerationStructureGpuState(Validator& gpuav, CommandBufferSubState
         AccelerationStructureKHRSubState& dst_as_gpuav_state = SubState(*dst_as_state);
 
         AccelerationStructureGpuStateUpdateShader shader_resources;
-        shader_resources.push_constants.dst_gpu_state_ptr = (shader::AsGpuStatePtr)dst_as_gpuav_state.gpu_state.offset_address;
+        shader_resources.push_constants.dst_gpu_state_ptr = (shader::AsGpuStatePtr)dst_as_gpuav_state.gpu_state.device_address;
 
         if (update.src != VK_NULL_HANDLE) {
             auto src_as_state = gpuav.Get<vvl::AccelerationStructureKHR>(update.src);
@@ -386,7 +386,7 @@ void UpdateAccelerationStructureGpuState(Validator& gpuav, CommandBufferSubState
                 return;
             }
             AccelerationStructureKHRSubState& src_as_gpuav_state = SubState(*src_as_state);
-            shader_resources.push_constants.src_gpu_state_ptr = (shader::AsGpuStatePtr)src_as_gpuav_state.gpu_state.offset_address;
+            shader_resources.push_constants.src_gpu_state_ptr = (shader::AsGpuStatePtr)src_as_gpuav_state.gpu_state.device_address;
         } else {
             shader_resources.push_constants.src_gpu_state_ptr = nullptr;
             shader_resources.push_constants.state = 0;

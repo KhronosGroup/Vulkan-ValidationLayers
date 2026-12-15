@@ -78,8 +78,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                 dc_cb_state.last_bound_heap_info_sampler =
                     cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundHeapInfo));
                 dc_cb_state.last_bound_heap_info_sampler.Clear();
-                auto desc_heap_info =
-                    static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_sampler.offset_mapped_ptr);
+                auto desc_heap_info = static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_sampler.mapped_ptr);
 
                 desc_heap_info->heap_size = (uint32_t)cb_heap.sampler_range.size();
                 desc_heap_info->reserved_begin_offset = (uint32_t)(cb_heap.sampler_reserved.begin - cb_heap.sampler_range.begin);
@@ -90,8 +89,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                 dc_cb_state.last_bound_heap_info_resource =
                     cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundHeapInfo));
                 dc_cb_state.last_bound_heap_info_resource.Clear();
-                auto desc_heap_info =
-                    static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_resource.offset_mapped_ptr);
+                auto desc_heap_info = static_cast<shader::BoundHeapInfo*>(dc_cb_state.last_bound_heap_info_resource.mapped_ptr);
 
                 desc_heap_info->heap_size = (uint32_t)cb_heap.resource_range.size();
                 desc_heap_info->reserved_begin_offset = (uint32_t)(cb_heap.resource_reserved.begin - cb_heap.resource_range.begin);
@@ -585,13 +583,13 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         uint32_t buffer_size = bound_heap_info_size + (uint32_t)gpuav.phys_dev_ext_props.descriptor_heap_props.maxPushDataSize;
         vko::BufferRange output_range = cb.gpu_resources_manager.GetHostCoherentBufferRange(buffer_size);
 
-        VkDeviceAddress* bound_heap_info = (VkDeviceAddress*)output_range.offset_mapped_ptr;
+        VkDeviceAddress* bound_heap_info = (VkDeviceAddress*)output_range.mapped_ptr;
 
         // If these are zero that is valid, core validation gives error if heap is not set when needed
         DescriptorChecksHeapCbState* dc_cb_state = cb.shared_resources_cache.TryGet<DescriptorChecksHeapCbState>();
         if (dc_cb_state) {
-            bound_heap_info[0] = dc_cb_state->last_bound_heap_info_resource.offset_address;
-            bound_heap_info[1] = dc_cb_state->last_bound_heap_info_sampler.offset_address;
+            bound_heap_info[0] = dc_cb_state->last_bound_heap_info_resource.device_address;
+            bound_heap_info[1] = dc_cb_state->last_bound_heap_info_sampler.device_address;
             if (gpuav.global_settings.descriptor_hashing) {
                 // TODO -
                 //  See if this could be maintained at the gpuav level
@@ -601,11 +599,11 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
                 DescriptorChecksHeapHashTable& hash_table_state =
                     cb.shared_resources_cache.GetOrCreate<DescriptorChecksHeapHashTable>(
                         cb, gpuav.device_state->descriptor_hashing->table.Size());
-                bound_heap_info[2] = hash_table_state.buffer_range.offset_address;
+                bound_heap_info[2] = hash_table_state.buffer_range.device_address;
             }
         }
 
-        uint8_t* gpu_push_data_ptr = ((uint8_t*)output_range.offset_mapped_ptr) + bound_heap_info_size;
+        uint8_t* gpu_push_data_ptr = ((uint8_t*)output_range.mapped_ptr) + bound_heap_info_size;
         memcpy(gpu_push_data_ptr, cb.push_data_value.data(), cb.push_data_value.size());
 
         // If using the same vkCmdPushData, can use last snapshot
@@ -624,9 +622,9 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         }
 
         out_update.buffer = output_range.buffer;
-        out_update.offset = output_range.offset;
-        out_update.range = output_range.size;
-        out_update.address = output_range.offset_address;
+        out_update.offset = output_range.byte_offset;
+        out_update.range = output_range.byte_size;
+        out_update.address = output_range.device_address;
         out_update.binding = shader::kBindingInstDescriptorHeap;
     });
 
@@ -655,7 +653,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         const VkDeviceSize table_size = descriptor_hashing.table.Size();
 
         vko::BufferRange staging_buffer = queue_submission.resources_manager->GetHostCachedBufferRange(table_size);
-        memcpy(staging_buffer.offset_mapped_ptr, descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
+        memcpy(staging_buffer.mapped_ptr, descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
         queue_submission.resources_manager->FlushAllocation(staging_buffer);
 
         vko::CmdSynchronizedCopyBufferRange(per_submission_cb, hash_table_state->buffer_range, staging_buffer);

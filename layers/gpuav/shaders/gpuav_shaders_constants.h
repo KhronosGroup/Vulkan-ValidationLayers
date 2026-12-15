@@ -93,7 +93,7 @@ const int kBindingInstActionIndex = 7;
 const int kBindingInstCmdResourceIndex = 8;
 const int kBindingInstCmdErrorsCount = 9;
 const int kBindingInstVertexAttributeFetchLimits = 10;
-const int kTotalBindings = 11;
+const int kTotalInstrumentationBindings = 11;
 
 // Validation pipelines
 // ---

@@ -19,7 +19,7 @@
 #ifndef GPU_ERROR_HEADER_H
 #define GPU_ERROR_HEADER_H
 
-#include "gpuav_error_codes.h"
+#include "gpuav/shaders/gpuav_error_codes.h"
 
 #ifdef __cplusplus
 #include <cstdint>

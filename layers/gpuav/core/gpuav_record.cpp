@@ -361,7 +361,8 @@ void Instance::PostCallRecordGetPhysicalDeviceProperties2(VkPhysicalDevice physi
             // allocate every possible byte on the GPU and our estimate is too small.
             //
             // storageBufferDescriptorSize is almost always 64 bytes
-            VkDeviceSize buffer_indirect_buffer_stride = desc_buffer_props->storageBufferDescriptorSize * shader::kTotalBindings;
+            VkDeviceSize buffer_indirect_buffer_stride =
+                desc_buffer_props->storageBufferDescriptorSize * shader::kTotalInstrumentationBindings;
             const VkDeviceSize bytes_to_reserve = buffer_indirect_buffer_stride * gpuav_settings.indices_buffer_count;
             desc_buffer_props->resourceDescriptorBufferAddressSpaceSize -= bytes_to_reserve;
             desc_buffer_props->descriptorBufferAddressSpaceSize -= bytes_to_reserve;

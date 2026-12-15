@@ -345,8 +345,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
         dc_cb_state.last_bound_desc_sets_ssbo =
             cb.gpu_resources_manager.GetHostCoherentBufferRange(sizeof(shader::BoundDescriptorSetsSSBO));
         dc_cb_state.last_bound_desc_sets_ssbo.Clear();
-        auto desc_sets_ssbo =
-            static_cast<shader::BoundDescriptorSetsSSBO*>(dc_cb_state.last_bound_desc_sets_ssbo.offset_mapped_ptr);
+        auto desc_sets_ssbo = static_cast<shader::BoundDescriptorSetsSSBO*>(dc_cb_state.last_bound_desc_sets_ssbo.mapped_ptr);
         desc_sets_ssbo->descriptor_init_status = gpuav.shared_resources_cache.Get<DescriptorIdPool>().GetDeviceAddress();
 
         for (size_t bound_ds_i = 0; bound_ds_i < desc_binding_cmd.bound_descriptor_sets.size(); ++bound_ds_i) {
@@ -373,9 +372,9 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
             if (dc_cb_state) {
                 const vko::BufferRange& buffer_range = dc_cb_state->last_bound_desc_sets_ssbo;
                 out_update.buffer = buffer_range.buffer;
-                out_update.offset = buffer_range.offset;
-                out_update.range = buffer_range.size;
-                out_update.address = buffer_range.offset_address;
+                out_update.offset = buffer_range.byte_offset;
+                out_update.range = buffer_range.byte_size;
+                out_update.address = buffer_range.device_address;
             } else {
                 // TODO - This will always hit the case for Buffer/Heap mode, this is wrong and just an issue with the fact
                 // on_update_bound_descriptor_sets is never called
@@ -387,9 +386,9 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                     dummy_buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange(64);
                 }
                 out_update.buffer = dummy_buffer_range.buffer;
-                out_update.offset = dummy_buffer_range.offset;
-                out_update.range = dummy_buffer_range.size;
-                out_update.address = dummy_buffer_range.offset_address;
+                out_update.offset = dummy_buffer_range.byte_offset;
+                out_update.range = dummy_buffer_range.byte_size;
+                out_update.address = dummy_buffer_range.device_address;
             }
 
             out_update.binding = shader::kBindingInstDescriptorIndexingOOB;
@@ -402,7 +401,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
         DescriptorSetBindings& desc_set_bindings = cb.shared_resources_cache.Get<DescriptorSetBindings>();
         for (DescriptorSetBindings::BindingCommand& desc_binding_cmd : desc_set_bindings.descriptor_set_binding_commands) {
             auto desc_sets_ssbo_ptr =
-                static_cast<shader::BoundDescriptorSetsSSBO*>(desc_binding_cmd.bound_desc_sets_ssbo.offset_mapped_ptr);
+                static_cast<shader::BoundDescriptorSetsSSBO*>(desc_binding_cmd.bound_desc_sets_ssbo.mapped_ptr);
             for (size_t bound_ds_i = 0; bound_ds_i < desc_binding_cmd.bound_descriptor_sets.size(); ++bound_ds_i) {
                 auto& bound_ds = desc_binding_cmd.bound_descriptor_sets[bound_ds_i];
                 // Account for gaps in descriptor sets bindings
