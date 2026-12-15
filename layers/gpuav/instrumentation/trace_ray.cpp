@@ -27,7 +27,10 @@
 namespace gpuav {
 
 void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
-    if (!gpuav.gpuav_settings.shader_instrumentation.trace_ray) {
+    const bool trace_ray_enabled = gpuav.gpuav_settings.shader_instrumentation.trace_ray;
+    const bool payload_type_enabled = gpuav.gpuav_settings.shader_instrumentation.payload_type; // if added
+
+    if (!trace_ray_enabled && !payload_type_enabled) {
         return;
     }
 
@@ -307,9 +310,32 @@ void RegisterTraceRayValidation(Validator& gpuav, CommandBufferSubState& cb) {
                             strm << "OpReportIntersectionKHR operand Hit Kind is " << hit_kind << ". ";
                             out_error.vuid = "VUID-RuntimeSpirv-OpReportIntersectionKHR-06998";
                         } break;
-                        default:
+                        case kErrorSubCode_RayPayload_TypeTagMismatch:
+                        case kErrorSubCode_RayPayload_TypeTagMissingOrCorrupt:
+                        case kErrorSubCode_CallableData_TypeTagMismatch:
+                        case kErrorSubCode_CallableData_TypeTagMissingOrCorrupt: {
+                            const uint32_t actual_tag = error_record[kInst_LogError_ParameterOffset_0];
+                            const uint32_t expected_tag = error_record[kInst_LogError_ParameterOffset_1];
+                            const uint32_t storage_class_u32 = error_record[kInst_LogError_ParameterOffset_2];
+
+                            const bool is_callable = (error_sub_code == kErrorSubCode_CallableData_TypeTagMismatch) ||
+                                                     (error_sub_code == kErrorSubCode_CallableData_TypeTagMissingOrCorrupt);
+                            const bool is_corrupt = (error_sub_code == kErrorSubCode_RayPayload_TypeTagMissingOrCorrupt) ||
+                                                    (error_sub_code == kErrorSubCode_CallableData_TypeTagMissingOrCorrupt);
+
+                            strm << (is_callable ? "Callable data" : "Ray payload")
+                                 << " type tag " << (is_corrupt ? "missing/corrupt" : "mismatch")
+                                 << ". actual = 0x" << std::hex << actual_tag
+                                 << ", expected = 0x" << expected_tag
+                                 << ", storage class enum = " << std::dec << storage_class_u32 << ".";
+
+                            out_error.vuid = is_callable
+                                                 ? "UNASSIGNED-RuntimeSpirv-CallableData-TypeTagMismatch"
+                                                 : "VUID-RuntimeSpirv-OpTraceRayKHR-11855";
+                        } break;
+                        default: {
                             error_found = false;
-                            break;
+                        } break;
                     }
                     out_error.message += strm.str();
                     return error_found;

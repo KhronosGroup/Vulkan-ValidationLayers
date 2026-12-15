@@ -155,6 +155,7 @@
                             { "key": "gpuav_buffer_address_oob", "value": true },
                             { "key": "gpuav_mesh_shading", "value": true },
                             { "key": "gpuav_validate_trace_ray", "value": true },
+                            { "key": "gpuav_validate_ray_payload_type", "value": false },
                             { "key": "gpuav_vertex_attribute_fetch_oob", "value": true },
                             { "key": "gpuav_shader_sanitizer", "value": true },
                             { "key": "gpuav_shared_memory_data_race", "value": true },
@@ -876,6 +877,21 @@
                                             "type": "BOOL",
                                             "view": "DEBUG",
                                             "default": true,
+                                            "dependence": {
+                                                "mode": "ALL",
+                                                "settings": [
+                                                    { "key": "gpuav_enable", "value": true },
+                                                    { "key": "gpuav_shader_instrumentation", "value": true }
+                                                ]
+                                            }
+                                        },
+                                        {
+                                            "key": "gpuav_validate_payload_type",
+                                            "label": "Ray Payload and Callable Shader Type validation",
+                                            "description": "Enable PayloadTypePass instrumentation. Intended for payload type-tag experiments.",
+                                            "type": "BOOL",
+                                            "view": "DEBUG",
+                                            "default": false,
                                             "dependence": {
                                                 "mode": "ALL",
                                                 "settings": [
