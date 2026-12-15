@@ -70,7 +70,7 @@ static void ReadDrawCounts(const CommandBufferSubState& cb_state, const vvl::Sub
     }
 
     for (const auto& draw : state->draw_counts) {
-        draw_counts.emplace(draw.command_number, *static_cast<const uint32_t*>(draw.readback.offset_mapped_ptr));
+        draw_counts.emplace(draw.command_number, *static_cast<const uint32_t*>(draw.readback.mapped_ptr));
     }
 }
 
@@ -129,7 +129,7 @@ void CopyDrawCounts(CommandBufferSubState& cb_state) {
 
     for (; state->next_copy < state->draw_counts.size(); state->next_copy++) {
         const auto& draw = state->draw_counts[state->next_copy];
-        const VkBufferCopy copy_region = {draw.api_offset, draw.readback.offset, sizeof(uint32_t)};
+        const VkBufferCopy copy_region = {draw.api_offset, draw.readback.byte_offset, sizeof(uint32_t)};
         DispatchCmdCopyBuffer(cb_state.VkHandle(), draw.api_buffer, draw.readback.buffer, 1, &copy_region);
     }
 

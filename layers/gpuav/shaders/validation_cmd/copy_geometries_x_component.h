@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "build_acceleration_structures.h"
+#include "gpuav/shaders/validation_cmd/build_acceleration_structures.h"
 
 namespace gpuav {
 namespace shader {

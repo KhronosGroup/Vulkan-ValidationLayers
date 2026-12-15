@@ -79,8 +79,8 @@ ValidationCommandsCbState::ValidationCommandsCbState(Validator& gpuav, CommandBu
 
     assert(cb.error_output_buffer_range_.buffer != VK_NULL_HANDLE);
     error_output_buffer_desc_info.buffer = cb.error_output_buffer_range_.buffer;
-    error_output_buffer_desc_info.offset = cb.error_output_buffer_range_.offset;
-    error_output_buffer_desc_info.range = cb.error_output_buffer_range_.size;
+    error_output_buffer_desc_info.offset = cb.error_output_buffer_range_.byte_offset;
+    error_output_buffer_desc_info.range = cb.error_output_buffer_range_.byte_size;
 
     validation_cmd_descriptor_writes[0] = vku::InitStructHelper();
     validation_cmd_descriptor_writes[0].dstBinding = shader::kBindingDiagErrorBuffer;

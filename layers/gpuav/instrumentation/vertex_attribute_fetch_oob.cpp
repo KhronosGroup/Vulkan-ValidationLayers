@@ -325,7 +325,7 @@ void RegisterVertexAttributeFetchOobValidation(Validator& gpuav, CommandBufferSu
             return vertex_attribute_fetch_limits_buffer_range;
         }
 
-        auto vertex_attribute_fetch_limits_buffer_ptr = (uint32_t*)vertex_attribute_fetch_limits_buffer_range.offset_mapped_ptr;
+        auto vertex_attribute_fetch_limits_buffer_ptr = (uint32_t*)vertex_attribute_fetch_limits_buffer_range.mapped_ptr;
 
         const auto [vertex_attribute_fetch_limit_vertex_input_rate, vertex_attribute_fetch_limit_instance_input_rate] =
             GetVertexAttributeFetchLimits(cb.base);
@@ -369,9 +369,9 @@ void RegisterVertexAttributeFetchOobValidation(Validator& gpuav, CommandBufferSu
                 }
 
                 out_update.buffer = buffer_range.buffer;
-                out_update.offset = buffer_range.offset;
-                out_update.range = buffer_range.size;
-                out_update.address = buffer_range.offset_address;
+                out_update.offset = buffer_range.byte_offset;
+                out_update.range = buffer_range.byte_size;
+                out_update.address = buffer_range.device_address;
             } else {
                 // Point all non-indexed draws to our global buffer that will bypass the check in shader
                 VertexAttributeFetchOff& resource = gpuav.shared_resources_cache.GetOrCreate<VertexAttributeFetchOff>(gpuav);

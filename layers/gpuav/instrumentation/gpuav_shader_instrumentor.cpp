@@ -175,8 +175,8 @@ void GpuShaderInstrumentor::SetupDescriptorBuffers(const Location& loc) {
     DispatchGetDescriptorSetLayoutSizeEXT(device, instrumentation_desc_layout_[vvl::DescriptorModeBuffer],
                                           &resource_descriptor_buffer_stride_);
 
-    resource_descriptor_buffer_offsets_.resize(shader::kTotalBindings);
-    for (uint32_t i = 0; i < shader::kTotalBindings; i++) {
+    resource_descriptor_buffer_offsets_.resize(shader::kTotalInstrumentationBindings);
+    for (uint32_t i = 0; i < shader::kTotalInstrumentationBindings; i++) {
         DispatchGetDescriptorSetLayoutBindingOffsetEXT(device, instrumentation_desc_layout_[vvl::DescriptorModeBuffer], i,
                                                        &resource_descriptor_buffer_offsets_[i]);
     }
@@ -191,7 +191,7 @@ void GpuShaderInstrumentor::SetupDescriptorHeap(const Location& loc) {
         return;
     }
 
-    heap_indirect_buffer_stride_ = sizeof(VkDeviceAddress) * shader::kTotalBindings;
+    heap_indirect_buffer_stride_ = sizeof(VkDeviceAddress) * shader::kTotalInstrumentationBindings;
 
     const VkPhysicalDeviceDescriptorHeapPropertiesEXT& descriptor_heap_props = phys_dev_ext_props.descriptor_heap_props;
     push_data_offset_ = static_cast<uint32_t>(descriptor_heap_props.maxPushDataSize) - 8u;
@@ -1434,7 +1434,7 @@ void GpuShaderInstrumentor::AddDescriptorHeapMappings(VkBaseOutStructure* create
         reinterpret_cast<const vku::safe_VkShaderDescriptorSetAndBindingMappingInfoEXT*>(
             vku::FindStructInPNextChain<VkShaderDescriptorSetAndBindingMappingInfoEXT>(create_info->pNext));
 
-    uint32_t mapping_count = shader::kTotalBindings;
+    uint32_t mapping_count = shader::kTotalInstrumentationBindings;
     uint32_t app_mapping_count = 0;
     if (mapping_info) {
         app_mapping_count = mapping_info->mappingCount;
@@ -1448,7 +1448,7 @@ void GpuShaderInstrumentor::AddDescriptorHeapMappings(VkBaseOutStructure* create
         }
     }
 
-    for (uint32_t i = 0; i < shader::kTotalBindings; i++) {
+    for (uint32_t i = 0; i < shader::kTotalInstrumentationBindings; i++) {
         vku::safe_VkDescriptorSetAndBindingMappingEXT& mapping = new_mappings[app_mapping_count + i];
         mapping = vku::safe_VkDescriptorSetAndBindingMappingEXT();
         mapping.descriptorSet = instrumentation_desc_set_bind_index_;

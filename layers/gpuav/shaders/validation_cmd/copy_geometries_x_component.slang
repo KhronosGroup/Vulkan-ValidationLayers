@@ -14,8 +14,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "common.h"
-#include "copy_geometries_x_component.h"
+#include "gpuav/shaders/validation_cmd/common.h"
+#include "gpuav/shaders/validation_cmd/copy_geometries_x_component.h"
 
 using namespace gpuav::shader;
 

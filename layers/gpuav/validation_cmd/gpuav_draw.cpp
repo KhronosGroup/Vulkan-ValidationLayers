@@ -890,7 +890,7 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
 
             // One draw will check all VkDrawIndexedIndirectCommand
             DispatchCmdDispatchIndirect(cb_state.VkHandle(), validation_dispatch_params_buffer_range.buffer,
-                                        validation_dispatch_params_buffer_range.offset);
+                                        validation_dispatch_params_buffer_range.byte_offset);
         }
     };
 

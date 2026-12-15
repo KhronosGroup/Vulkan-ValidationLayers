@@ -18,8 +18,8 @@
 
 #version 450
 #extension GL_GOOGLE_include_directive : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
 
 void inst_log_error(const uvec4 stage_info) {
     if (error_payload.inst_offset != 0) {

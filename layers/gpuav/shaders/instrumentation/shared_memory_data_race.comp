@@ -21,8 +21,8 @@
 #extension GL_EXT_debug_printf : enable
 #extension GL_KHR_memory_scope_semantics : enable
 #extension GL_KHR_shader_subgroup_basic : enable
-#include "common_descriptor_sets.h"
-#include "error_payload.h"
+#include "gpuav/shaders/instrumentation/common_descriptor_sets.h"
+#include "gpuav/shaders/instrumentation/error_payload.h"
 
 // Implement a state machine to detect data races on shared memory load/stores.
 // Assign a logical index to each shared memory location (one per scalar element).

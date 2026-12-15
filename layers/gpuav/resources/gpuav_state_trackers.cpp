@@ -80,17 +80,16 @@ void CommandBufferSubState::AllocateResources(const Location& loc) {
             return;
         }
 
-        memset(error_output_buffer_range_.offset_mapped_ptr, 0, (size_t)error_output_buffer_range_.size);
+        memset(error_output_buffer_range_.mapped_ptr, 0, (size_t)error_output_buffer_range_.byte_size);
 
-        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_u32_size_member_offset] =
-            uint32_t(error_output_buffer_range_.size / sizeof(uint32_t));
+        ((uint32_t*)error_output_buffer_range_.mapped_ptr)[shader::error_buffer_u32_size_member_offset] =
+            uint32_t(error_output_buffer_range_.byte_size / sizeof(uint32_t));
 
         cmd_buffer_id_ = gpuav_.next_cmd_buffer_id_++;
-        ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_cmd_buffer_id_member_offset] =
-            cmd_buffer_id_;
+        ((uint32_t*)error_output_buffer_range_.mapped_ptr)[shader::error_buffer_cmd_buffer_id_member_offset] = cmd_buffer_id_;
 
         if (gpuav_.gpuav_settings.shader_instrumentation.descriptor_checks) {
-            ((uint32_t*)error_output_buffer_range_.offset_mapped_ptr)[shader::error_buffer_flags_member_offset] =
+            ((uint32_t*)error_output_buffer_range_.mapped_ptr)[shader::error_buffer_flags_member_offset] =
                 shader::inst_buffer_oob_enabled;
         }
     }
@@ -420,7 +419,7 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
         GpuError gpu_error{};
         const bool is_device_lost = gpuav_.device_state->dispatch_device_->is_device_lost;
 
-        auto error_output_buffer_ptr = (uint32_t*)error_output_buffer_range_.offset_mapped_ptr;
+        auto error_output_buffer_ptr = (uint32_t*)error_output_buffer_range_.mapped_ptr;
 
         // The second word in the debug output buffer is the number of words that would have
         // been written by the shader instrumentation, if there was enough room in the buffer we provided.
@@ -504,7 +503,7 @@ void CommandBufferSubState::OnCompletion(VkQueue queue, gpuav::QueueSubmission& 
             assert(shader::kErrorBufferByteSize > shader::error_buffer_data_member_offset);
             error_output_buffer_ptr[shader::error_buffer_used_size_member_offset] = 0;
             memset(&error_output_buffer_ptr[shader::error_buffer_data_member_offset], 0,
-                   size_t(error_output_buffer_range_.size) - (shader::error_buffer_data_member_offset * sizeof(uint32_t)));
+                   size_t(error_output_buffer_range_.byte_size) - (shader::error_buffer_data_member_offset * sizeof(uint32_t)));
         }
         error_output_buffer_ptr[shader::error_buffer_used_size_member_offset] = 0;
     }
@@ -895,7 +894,7 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
 
     const VkDeviceSize build_cmd_copy_size =
         2 * sizeof(uint32_t) + build_info.geometryCount * sizeof(shader::AccelerationStructureGeometryGPU);
-    if (build_state_gpu_buffers.build_cmd_copy.size < build_cmd_copy_size) {
+    if (build_state_gpu_buffers.build_cmd_copy.byte_size < build_cmd_copy_size) {
         retired_build_buffers.emplace_back(build_state_gpu_buffers.build_cmd_copy);
         build_state_gpu_buffers.build_cmd_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange(build_cmd_copy_size);
     }
@@ -921,7 +920,7 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                 }();
 
                 vko::BufferRange& stored_geom_x_copy = build_state_gpu_buffers.geometries_x_component_copies[geom_i];
-                if (stored_geom_x_copy.size < geometry_x_component_copy_size) {
+                if (stored_geom_x_copy.byte_size < geometry_x_component_copy_size) {
                     retired_build_buffers.emplace_back(stored_geom_x_copy);
                     stored_geom_x_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange(geometry_x_component_copy_size);
                 }
@@ -939,7 +938,7 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                 }();
 
                 vko::BufferRange& stored_index_buffer_copy = build_state_gpu_buffers.index_buffer_copies[geom_i];
-                if (stored_index_buffer_copy.size < index_buffer_copy_size) {
+                if (stored_index_buffer_copy.byte_size < index_buffer_copy_size) {
                     retired_build_buffers.emplace_back(stored_index_buffer_copy);
                     stored_index_buffer_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange(index_buffer_copy_size);
                 }

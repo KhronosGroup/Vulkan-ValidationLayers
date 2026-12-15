@@ -228,6 +228,8 @@ vvl_sources = [
   "layers/gpuav/resources/gpuav_shader_resources.h",
   "layers/gpuav/resources/gpuav_state_trackers.cpp",
   "layers/gpuav/resources/gpuav_state_trackers.h",
+  "layers/gpuav/resources/gpuav_vulkan_buffer.cpp",
+  "layers/gpuav/resources/gpuav_vulkan_buffer.h",
   "layers/gpuav/resources/gpuav_vulkan_objects.cpp",
   "layers/gpuav/resources/gpuav_vulkan_objects.h",
   "layers/gpuav/shaders/gpuav_error_codes.h",

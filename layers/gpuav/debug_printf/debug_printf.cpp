@@ -213,8 +213,9 @@ void AnalyzeAndGenerateMessage(Validator& gpuav, VkCommandBuffer command_buffer,
         return;
     }
 
+    const VkDeviceSize buffer_dwords_count = buffer_info.output_mem_buffer.byte_size / sizeof(uint32_t);
     uint32_t output_record_i = gpuav::kDebugPrintf_OutputBuffer_Data;  // get first OutputRecord index
-    while (debug_output_buffer[output_record_i]) {
+    while (output_record_i < buffer_dwords_count && debug_output_buffer[output_record_i]) {
         std::ostringstream shader_message;
 
         const OutputRecord* debug_record = reinterpret_cast<const OutputRecord*>(&debug_output_buffer[output_record_i]);
@@ -438,13 +439,15 @@ void RegisterDebugPrintf(Validator& gpuav, CommandBufferSubState& cb_state) {
                 return;
             }
 
-            vko::BufferRange output_buffer = cb.gpu_resources_manager.GetHostCoherentBufferRange(debug_printf_buffer_size);
-            std::memset(output_buffer.offset_mapped_ptr, 0, (size_t)debug_printf_buffer_size);
+            // Ceil to dwords, DebugPrintfPass relies on it to compute its data[] buffer length
+            vko::BufferRange output_buffer =
+                cb.gpu_resources_manager.GetHostCoherentBufferRange(((debug_printf_buffer_size + 3) / 4) * sizeof(uint32_t));
+            output_buffer.Clear();
 
             out_update.buffer = output_buffer.buffer;
-            out_update.offset = output_buffer.offset;
-            out_update.range = output_buffer.size;
-            out_update.address = output_buffer.offset_address;
+            out_update.offset = output_buffer.byte_offset;
+            out_update.range = output_buffer.byte_size;
+            out_update.address = output_buffer.device_address;
 
             out_update.binding = shader::kBindingInstDebugPrintf;
 
@@ -462,7 +465,7 @@ void RegisterDebugPrintf(Validator& gpuav, CommandBufferSubState& cb_state) {
                 return true;
             }
             for (debug_printf::BufferInfo& buffer_info : debug_printf_cb_state->buffer_infos) {
-                uint32_t* output_ptr = (uint32_t*)buffer_info.output_mem_buffer.offset_mapped_ptr;
+                uint32_t* output_ptr = (uint32_t*)buffer_info.output_mem_buffer.mapped_ptr;
                 debug_printf::AnalyzeAndGenerateMessage(gpuav, cb.VkHandle(), buffer_info, output_ptr, loc);
             }
             return true;

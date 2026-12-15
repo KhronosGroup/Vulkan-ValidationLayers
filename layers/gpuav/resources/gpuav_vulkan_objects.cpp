@@ -143,124 +143,6 @@ void DescriptorSetManager::PutBackDescriptorSet(VkDescriptorPool desc_pool, VkDe
     return;
 }
 
-void* Buffer::GetMappedPtr() const { return mapped_ptr; }
-
-void Buffer::FlushAllocation(VkDeviceSize offset, VkDeviceSize size) const {
-    VkResult result = vmaFlushAllocation(gpuav.vma_allocator_, allocation, offset, size);
-    if (result != VK_SUCCESS) {
-        gpuav.InternalVmaError(gpuav.device, result, "Unable to flush device memory.");
-    }
-}
-
-void Buffer::InvalidateAllocation(VkDeviceSize offset, VkDeviceSize size) const {
-    VkResult result = vmaInvalidateAllocation(gpuav.vma_allocator_, allocation, offset, size);
-    if (result != VK_SUCCESS) {
-        gpuav.InternalVmaError(gpuav.device, result, "Unable to invalidate device memory.");
-    }
-}
-
-VkResult Buffer::Create(const VkBufferCreateInfo* buffer_create_info, const VmaAllocationCreateInfo* allocation_create_info) {
-    VkResult result =
-        vmaCreateBuffer(gpuav.vma_allocator_, buffer_create_info, allocation_create_info, &buffer, &allocation, nullptr);
-    if (result != VK_SUCCESS) {
-        gpuav.InternalVmaError(gpuav.device, result, "Unable to allocate device memory for internal buffer.");
-        return result;
-    }
-    size = buffer_create_info->size;
-
-    if (buffer_create_info->usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) {
-        // After creating the buffer, get the address right away
-        device_address = gpuav.device_state->GetBufferDeviceAddressHelper(buffer, &gpuav.modified_extensions);
-        if (device_address == 0) {
-            gpuav.InternalVmaError(gpuav.device, VK_ERROR_UNKNOWN, "Failed to get address with DispatchGetBufferDeviceAddress.");
-            return VK_ERROR_UNKNOWN;
-        }
-    }
-
-    VkMemoryPropertyFlags mem_prop_flags = {};
-    vmaGetAllocationMemoryProperties(gpuav.vma_allocator_, allocation, &mem_prop_flags);
-    if (mem_prop_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
-        result = vmaMapMemory(gpuav.vma_allocator_, allocation, &mapped_ptr);
-        if (result != VK_SUCCESS) {
-            mapped_ptr = nullptr;
-            gpuav.InternalVmaError(gpuav.device, result, "Unable to map device memory.");
-            return result;
-        }
-    }
-#if defined(VVL_TRACY_GPU)
-    static_assert(VK_MAX_MEMORY_HEAPS <= 16u);
-    VmaBudget budgets[VK_MAX_MEMORY_HEAPS] = {};
-    vmaGetHeapBudgets(gpuav.vma_allocator_, budgets);
-    constexpr std::array<const char*, VK_MAX_MEMORY_HEAPS> heap_names = {
-        {"GPU Heap 0 (kB)", "GPU Heap 1 (kB)", "GPU Heap 2 (kB)", "GPU Heap 3 (kB)", "GPU Heap 4 (kB)", "GPU Heap 5 (kB)",
-         "GPU Heap 6 (kB)", "GPU Heap 7 (kB)", "GPU Heap 8 (kB)", "GPU Heap 9 (kB)", "GPU Heap 10 (kB)", "GPU Heap 11 (kB)",
-         "GPU Heap 12 (kB)", "GPU Heap 13 (kB)", "GPU Heap 14 (kB)", "GPU Heap 15 (kB)"}};
-    for (uint32_t heap_i = 0; heap_i < gpuav.phys_dev_mem_props.memoryHeapCount; ++heap_i) {
-        VVL_TracyPlot(heap_names[heap_i], int64_t(budgets[heap_i].statistics.blockBytes / 1024));
-    }
-#endif
-
-    return VK_SUCCESS;
-}
-
-void Buffer::Destroy() {
-    if (buffer != VK_NULL_HANDLE) {
-        if (mapped_ptr != nullptr) {
-            vmaUnmapMemory(gpuav.vma_allocator_, allocation);
-            mapped_ptr = nullptr;
-        }
-        vmaDestroyBuffer(gpuav.vma_allocator_, buffer, allocation);
-        buffer = VK_NULL_HANDLE;
-        allocation = VK_NULL_HANDLE;
-        device_address = 0;
-    }
-#if defined(VVL_TRACY_GPU)
-    static_assert(VK_MAX_MEMORY_HEAPS <= 16u);
-    VmaBudget budgets[VK_MAX_MEMORY_HEAPS] = {};
-    vmaGetHeapBudgets(gpuav.vma_allocator_, budgets);
-    constexpr std::array<const char*, VK_MAX_MEMORY_HEAPS> heap_names = {
-        {"GPU Heap 0 (kB)", "GPU Heap 1 (kB)", "GPU Heap 2 (kB)", "GPU Heap 3 (kB)", "GPU Heap 4 (kB)", "GPU Heap 5 (kB)",
-         "GPU Heap 6 (kB)", "GPU Heap 7 (kB)", "GPU Heap 8 (kB)", "GPU Heap 9 (kB)", "GPU Heap 10 (kB)", "GPU Heap 11 (kB)",
-         "GPU Heap 12 (kB)", "GPU Heap 13 (kB)", "GPU Heap 14 (kB)", "GPU Heap 15 (kB)"}};
-    for (uint32_t heap_i = 0; heap_i < gpuav.phys_dev_mem_props.memoryHeapCount; ++heap_i) {
-        VVL_TracyPlot(heap_names[heap_i], int64_t(budgets[heap_i].statistics.blockBytes / 1024));
-    }
-#endif
-}
-
-void Buffer::Clear() const {
-    // Caller is in charge of calling Flush/Invalidate as needed
-    assert(mapped_ptr);
-    memset((uint8_t*)mapped_ptr, 0, static_cast<size_t>(size));
-}
-
-void BufferRange::Clear() const {
-    // Caller is in charge of calling Flush/Invalidate as needed
-    assert(offset_mapped_ptr);
-    memset((uint8_t*)offset_mapped_ptr, 0, static_cast<size_t>(size));
-}
-
-void CmdSynchronizedCopyBufferRange(VkCommandBuffer cb, const vko::BufferRange& dst, const vko::BufferRange& src) {
-    assert(dst.size == src.size);
-    VkMemoryBarrier barrier_write_after_read = vku::InitStructHelper();
-    barrier_write_after_read.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier_write_after_read.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
-                               &barrier_write_after_read, 0, nullptr, 0, nullptr);
-
-    VkBufferCopy copy;
-    copy.srcOffset = src.offset;
-    copy.dstOffset = dst.offset;
-    copy.size = src.size;
-    DispatchCmdCopyBuffer(cb, src.buffer, dst.buffer, 1, &copy);
-
-    VkMemoryBarrier barrier_read_before_write = vku::InitStructHelper();
-    barrier_read_before_write.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier_read_before_write.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-    DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1,
-                               &barrier_read_before_write, 0, nullptr, 0, nullptr);
-}
-
 GpuResourcesManager::GpuResourcesManager(Validator& gpuav, bool thread_safe_buffer_caches)
     : gpuav_(gpuav), buffer_caches_(thread_safe_buffer_caches) {
     const bool force_host_access = gpuav.IsAllDeviceLocalMappable();
@@ -492,7 +374,7 @@ vko::BufferRange GpuResourcesManager::BufferCache::GetBufferRange(Validator& gpu
                 vko::BufferRange range{
                     cached_buffer.buffer.VkHandle(),  buffer_offset, returned_addr_range.size(), offset_mapped_ptr, offset_address,
                     cached_buffer.buffer.Allocation()};
-                assert(range.offset + range.size <= cached_buffer.buffer.Size());
+                assert(range.byte_offset + range.byte_size <= cached_buffer.buffer.Size());
                 return range;
             }
         }
@@ -521,7 +403,7 @@ vko::BufferRange GpuResourcesManager::BufferCache::GetBufferRange(Validator& gpu
                            (uint8_t*)cached_buffer_block.buffer.GetMappedPtr() + buffer_offset,
                            returned_addr,
                            cached_buffer_block.buffer.Allocation()};
-    assert(range.offset + range.size <= buffer_ci.size);
+    assert(range.byte_offset + range.byte_size <= buffer_ci.size);
     return range;
 }
 
@@ -536,13 +418,13 @@ void GpuResourcesManager::BufferCache::ReturnBufferRange(const vko::BufferRange&
             continue;
         }
 
-        const VkDeviceAddress buffer_range_end_addr = buffer_range.offset_address + buffer_range.size;
+        const VkDeviceAddress buffer_range_end_addr = buffer_range.device_address + buffer_range.byte_size;
         if (buffer_range_end_addr != cached_buffer_block.used_range.end) {
             continue;
         }
 
-        cached_buffer_block.used_range.end -= buffer_range.size;
-        total_available_byte_size_ += buffer_range.size;
+        cached_buffer_block.used_range.end -= buffer_range.byte_size;
+        total_available_byte_size_ += buffer_range.byte_size;
         return;
     }
 }
@@ -625,7 +507,7 @@ StagingBuffer::StagingBuffer(GpuResourcesManager& gpu_resources_manager, VkDevic
         DispatchCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1,
                                    &barrier_access_before_write, 0, nullptr, 0, nullptr);
 
-        DispatchCmdFillBuffer(cb, device_buffer_range.buffer, device_buffer_range.offset, device_buffer_range.size, 0);
+        DispatchCmdFillBuffer(cb, device_buffer_range.buffer, device_buffer_range.byte_offset, device_buffer_range.byte_size, 0);
 
         VkMemoryBarrier barrier_access_after_write = vku::InitStructHelper();
         barrier_access_after_write.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -637,7 +519,7 @@ StagingBuffer::StagingBuffer(GpuResourcesManager& gpu_resources_manager, VkDevic
         host_buffer_range = gpu_resources_manager.GetHostCachedBufferRange(size);
     }
 
-    std::memset(host_buffer_range.offset_mapped_ptr, 0, (size_t)host_buffer_range.size);
+    std::memset(host_buffer_range.mapped_ptr, 0, (size_t)host_buffer_range.byte_size);
     gpu_resources_manager.FlushAllocation(host_buffer_range);
 }
 
@@ -658,9 +540,9 @@ void StagingBuffer::CmdCopyDeviceToHost(VkCommandBuffer cb) const {
                                0, nullptr);
 
     VkBufferCopy copy = {};
-    copy.srcOffset = device_buffer_range.offset;
-    copy.dstOffset = host_buffer_range.offset;
-    copy.size = device_buffer_range.size;
+    copy.srcOffset = device_buffer_range.byte_offset;
+    copy.dstOffset = host_buffer_range.byte_offset;
+    copy.size = device_buffer_range.byte_size;
     DispatchCmdCopyBuffer(cb, device_buffer_range.buffer, host_buffer_range.buffer, 1, &copy);
 
     // No additional barrier, host_visible_range will be read on the host

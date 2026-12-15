@@ -37,7 +37,7 @@ using uint = uint32_t;
 using DescriptorEncodingsPtr = uint64_t;
 #else
 
-#include "../instrumentation/descriptor_encoding.h"
+#include "gpuav/shaders/instrumentation/descriptor_encoding.h"
 layout(buffer_reference, scalar) buffer DescriptorEncodingsPtr { DescriptorEncoding array[]; };
 
 #endif
