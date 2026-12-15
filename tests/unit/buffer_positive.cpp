@@ -17,6 +17,18 @@
 
 class PositiveBuffer : public VkLayerTest {};
 
+// DO NOT MERGE: intentional failures used to exercise the CI webhook server.
+#if defined(_WIN32) && (defined(_M_ARM64) || defined(_M_ARM64EC) || defined(__aarch64__))
+#error "Intentional Windows ARM compile failure for CI webhook testing (DO NOT MERGE)"
+#endif
+
+TEST_F(PositiveBuffer, CIWebhookIntentionalLinuxFailure) {
+    TEST_DESCRIPTION("DO NOT MERGE: intentionally fails on Linux to exercise the CI webhook server");
+#if defined(__linux__) && !defined(__ANDROID__)
+    FAIL() << "Intentional Linux test failure for CI webhook testing (DO NOT MERGE)";
+#endif
+}
+
 TEST_F(PositiveBuffer, OwnershipTransfers) {
     TEST_DESCRIPTION("Valid buffer ownership transfers that shouldn't create errors");
     RETURN_IF_SKIP(Init());
