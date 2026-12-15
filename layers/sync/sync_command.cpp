@@ -87,23 +87,29 @@ struct CommandReplayContext {
     std::optional<RenderPassAccessContext> render_pass_context;
 };
 
-bool ReplayCommands(SyncEnvironment& env, AccessContext& destination_access_context, const CommandBufferRecording& recording,
-                    ResourceUsageTag base_tag, const Location& loc, std::vector<ReportedHazard>* new_hazards,
-                    const CommandBufferContext* primary_context, const vvl::SyncValInputData* gpuav_data) {
+CommandReplayer::CommandReplayer(SyncEnvironment& env, AccessContext& destination_access_context,
+                                 std::vector<ReportedHazard>* new_hazards, const CommandBufferContext* primary_context)
+    : env_(env),
+      destination_access_context_(destination_access_context),
+      new_hazards_(new_hazards),
+      primary_context_(primary_context) {}
+
+bool CommandReplayer::Replay(const CommandBufferRecording& recording, ResourceUsageTag base_tag, const Location& loc,
+                             const vvl::SyncValInputData* gpuav_data) {
     bool skip = false;
     const CommandData& command_data = recording.command_data;
-    CommandReplayContext replay_context(env, destination_access_context, base_tag);
-    ErrorReporter reporter{env.validator, recording, loc, new_hazards, base_tag};
+    CommandReplayContext replay_context(env_, destination_access_context_, base_tag);
+    ErrorReporter reporter{env_.validator, recording, loc, new_hazards_, base_tag};
 
-    const VkRect2D* inherited_render_area = primary_context ? primary_context->GetCurrentRenderArea() : nullptr;
+    const VkRect2D* inherited_render_area = primary_context_ ? primary_context_->GetCurrentRenderArea() : nullptr;
 
-    auto replay_common = [&skip, &command_data, &reporter, &env, base_tag](const auto& storage, AccessContext& access_context) {
+    auto replay_common = [this, &skip, &command_data, &reporter, base_tag](const auto& storage, AccessContext& access_context) {
         const auto command = storage.MakeCommand(command_data);
-        skip |= command.Validate(env, access_context, reporter);
+        skip |= command.Validate(env_, access_context, reporter);
         const ResourceUsageTag tag = base_tag + reporter.replay_tag;
-        command.Apply(env, tag, access_context);
+        command.Apply(env_, tag, access_context);
     };
-    auto replay_draw = [&skip, &command_data, &replay_context, &reporter, &env, base_tag, primary_context, inherited_render_area](
+    auto replay_draw = [this, &skip, &command_data, &replay_context, &reporter, base_tag, inherited_render_area](
                            const auto& storage, AccessContext& access_context) {
         RenderPassAccessContext* render_pass_context =
             replay_context.render_pass_context ? &*replay_context.render_pass_context : nullptr;
@@ -119,8 +125,8 @@ bool ReplayCommands(SyncEnvironment& env, AccessContext& destination_access_cont
         }
 
         if (inherited_render_area) {
-            const auto* inherited_render_pass = primary_context->GetCurrentRenderPassContext();
-            command.shader_accesses.render_pass_instance_id = primary_context->GetCurrentRenderPassInstanceId();
+            const auto* inherited_render_pass = primary_context_->GetCurrentRenderPassContext();
+            command.shader_accesses.render_pass_instance_id = primary_context_->GetCurrentRenderPassInstanceId();
             command.shader_accesses.subpass = inherited_render_pass ? inherited_render_pass->GetCurrentSubpass() : vvl::kNoIndex32;
             command.shader_accesses.render_area = *inherited_render_area;
         } else if (rendering_instance) {
@@ -133,9 +139,9 @@ bool ReplayCommands(SyncEnvironment& env, AccessContext& destination_access_cont
             command.shader_accesses.render_area = render_pass_context->GetRenderArea();
         }
 
-        skip |= command.Validate(env, access_context, reporter);
+        skip |= command.Validate(env_, access_context, reporter);
         const ResourceUsageTag tag = base_tag + reporter.replay_tag;
-        command.Apply(env, tag, access_context);
+        command.Apply(env_, tag, access_context);
     };
 
     for (const CommandEntry& entry : recording.commands) {
@@ -194,8 +200,8 @@ bool ReplayCommands(SyncEnvironment& env, AccessContext& destination_access_cont
                 command.rendering_instance.InitViewGens(replay_context.rendering_view_gens);
                 replay_context.rendering_instance = command.rendering_instance;
                 replay_context.rendering_instance_id = command.render_pass_instance_id;
-                skip |= command.Validate(env, access_context, reporter);
-                command.Apply(env, base_tag + reporter.replay_tag, access_context);
+                skip |= command.Validate(env_, access_context, reporter);
+                command.Apply(env_, base_tag + reporter.replay_tag, access_context);
                 continue;
             }
             case CommandType::kEndRendering: {
@@ -203,33 +209,33 @@ bool ReplayCommands(SyncEnvironment& env, AccessContext& destination_access_cont
                     continue;
                 }
                 const EndRenderingCommand command{*replay_context.rendering_instance, replay_context.rendering_instance_id};
-                skip |= command.Validate(env, access_context, reporter);
-                command.Apply(env, base_tag + reporter.replay_tag, access_context);
+                skip |= command.Validate(env_, access_context, reporter);
+                command.Apply(env_, base_tag + reporter.replay_tag, access_context);
                 replay_context.rendering_instance.reset();
                 replay_context.rendering_view_gens.clear();
                 continue;
             }
             case CommandType::kBeginRenderPass: {
                 const auto command = command_data.begin_render_pass_commands[index].MakeCommand(command_data);
-                skip |= command.Validate(env, access_context, reporter);
+                skip |= command.Validate(env_, access_context, reporter);
                 replay_context.BeginRenderPass(command);
                 const ResourceUsageTag tag = base_tag + reporter.replay_tag;
-                command.Apply(env, tag, *replay_context.render_pass_context);
+                command.Apply(env_, tag, *replay_context.render_pass_context);
                 continue;
             }
             case CommandType::kNextSubpass: {
                 const NextSubpassCommand command{};
-                skip |= command.Validate(env, *replay_context.render_pass_context, reporter);
+                skip |= command.Validate(env_, *replay_context.render_pass_context, reporter);
                 replay_context.NextSubpass();
                 const ResourceUsageTag tag = base_tag + reporter.replay_tag;
-                command.Apply(env, tag, *replay_context.render_pass_context);
+                command.Apply(env_, tag, *replay_context.render_pass_context);
                 continue;
             }
             case CommandType::kEndRenderPass: {
                 const EndRenderPassCommand command{};
-                skip |= command.Validate(env, *replay_context.render_pass_context, reporter);
+                skip |= command.Validate(env_, *replay_context.render_pass_context, reporter);
                 const ResourceUsageTag tag = base_tag + reporter.replay_tag;
-                command.Apply(env, tag, *replay_context.render_pass_context, destination_access_context);
+                command.Apply(env_, tag, *replay_context.render_pass_context, destination_access_context_);
                 replay_context.EndRenderPass();
                 continue;
             }
@@ -287,8 +293,8 @@ bool ReplayCommands(SyncEnvironment& env, AccessContext& destination_access_cont
             case CommandType::kClearAttachments: {
                 auto command = command_data.clear_attachments_commands[index].MakeCommand(command_data);
                 command.render_pass_instance_id += replay_context.render_pass_instance_offset;
-                skip |= command.Validate(env, access_context, reporter);
-                command.Apply(env, base_tag + reporter.replay_tag, access_context);
+                skip |= command.Validate(env_, access_context, reporter);
+                command.Apply(env_, base_tag + reporter.replay_tag, access_context);
                 continue;
             }
             case CommandType::kQueryCopy: {

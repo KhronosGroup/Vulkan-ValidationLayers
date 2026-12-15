@@ -1101,9 +1101,20 @@ struct CommandEntry {
     ResourceUsageTag tag;
 };
 
-// new_hazards collects newly reported errors during vkCmdExecuteCommands validation. Null during queue submission
-bool ReplayCommands(SyncEnvironment& env, AccessContext& access_context, const CommandBufferRecording& recording,
-                    ResourceUsageTag base_tag, const Location& loc, std::vector<ReportedHazard>* new_hazards = nullptr,
-                    const CommandBufferContext* primary_context = nullptr, const vvl::SyncValInputData* gpuav_data = nullptr);
+class CommandReplayer {
+  public:
+    // new_hazards collects newly reported errors during vkCmdExecuteCommands validation. Null during queue submission
+    CommandReplayer(SyncEnvironment& env, AccessContext& destination_access_context,
+                    std::vector<ReportedHazard>* new_hazards = nullptr, const CommandBufferContext* primary_context = nullptr);
+
+    bool Replay(const CommandBufferRecording& recording, ResourceUsageTag base_tag, const Location& loc,
+                const vvl::SyncValInputData* gpuav_data = nullptr);
+
+  private:
+    SyncEnvironment& env_;
+    AccessContext& destination_access_context_;
+    std::vector<ReportedHazard>* new_hazards_;
+    const CommandBufferContext* primary_context_;
+};
 
 }  // namespace syncval

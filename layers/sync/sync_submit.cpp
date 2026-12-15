@@ -703,6 +703,7 @@ bool QueueBatchContext::ValidateSubmit(vvl::span<const CommandBufferRecordingPtr
     }
     batch.base_tag = SetupBatchTags(tag_count);
 
+    CommandReplayer replayer(GetSyncEnvironment(), GetAccessContext());
     for (uint32_t index = 0; index < (uint32_t)recordings.size(); index++) {
         const CommandBufferRecordingPtr& recording = recordings[index];
         if (!recording) {
@@ -717,8 +718,7 @@ bool QueueBatchContext::ValidateSubmit(vvl::span<const CommandBufferRecordingPtr
 
             batch_log_.Import(batch, recording, current_label_stack);
 
-            skip |= ReplayCommands(GetSyncEnvironment(), GetAccessContext(), *recording, batch.base_tag, cb_loc, nullptr, nullptr,
-                                   gpuav_data.empty() ? nullptr : gpuav_data[index].get());
+            skip |= replayer.Replay(*recording, batch.base_tag, cb_loc, gpuav_data.empty() ? nullptr : gpuav_data[index].get());
             batch.base_tag += recording->GetTagCount();
         }
         // Apply debug label commands
