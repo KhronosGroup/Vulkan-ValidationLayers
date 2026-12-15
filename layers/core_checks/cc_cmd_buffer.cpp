@@ -356,6 +356,12 @@ bool CoreChecks::ValidateBeginCommandBufferInheritanceInfo(const vvl::CommandBuf
             }
 
             const auto& heap_range = descriptor_heap_info->pSamplerHeapBindInfo->heapRange;
+            if (heap_range.address == 0) {
+                skip |= LogError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pSamplerHeapBindInfo-11470",
+                                 cb_state.Handle(), sampler_heap_loc.dot(Field::heapRange).dot(Field::address),
+                                 "is zero, but it must be a device address range allocated from a buffer created with "
+                                 "VK_BUFFER_USAGE_DESCRIPTOR_HEAP_BIT_EXT.");
+            }
             skip |= ValidateDeviceAddressRange(heap_range.address, heap_range.size, false, sampler_heap_loc.dot(Field::heapRange),
                                                LogObjectList(cb_state.Handle()), VK_BUFFER_USAGE_2_DESCRIPTOR_HEAP_BIT_EXT,
                                                "VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pSamplerHeapBindInfo-11470");
@@ -370,6 +376,12 @@ bool CoreChecks::ValidateBeginCommandBufferInheritanceInfo(const vvl::CommandBuf
             }
 
             const auto& heap_range = descriptor_heap_info->pResourceHeapBindInfo->heapRange;
+            if (heap_range.address == 0) {
+                skip |= LogError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pResourceHeapBindInfo-11471",
+                                 cb_state.Handle(), resource_heap_loc.dot(Field::heapRange).dot(Field::address),
+                                 "is zero, but it must be a device address range allocated from a buffer created with "
+                                 "VK_BUFFER_USAGE_DESCRIPTOR_HEAP_BIT_EXT.");
+            }
             skip |= ValidateDeviceAddressRange(heap_range.address, heap_range.size, false, resource_heap_loc.dot(Field::heapRange),
                                                LogObjectList(cb_state.Handle()), VK_BUFFER_USAGE_2_DESCRIPTOR_HEAP_BIT_EXT,
                                                "VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pResourceHeapBindInfo-11471");

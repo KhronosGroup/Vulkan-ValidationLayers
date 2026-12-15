@@ -1255,6 +1255,8 @@ TEST_F(NegativeDescriptorHeapEXT, CmdBindSamplerHeapSecondaryBuffer) {
 
     VkCommandBufferInheritanceDescriptorHeapInfoEXT inh_desc_heap_info = vku::InitStructHelper();
     VkBindHeapInfoEXT samplerHeapBindInfo = vku::InitStructHelper();
+    samplerHeapBindInfo.heapRange = heap.AddressRange();
+    samplerHeapBindInfo.reservedRangeSize = heap_props.minSamplerHeapReservedRange;
     inh_desc_heap_info.pSamplerHeapBindInfo = &samplerHeapBindInfo;
 
     VkCommandBufferInheritanceInfo inh = vku::InitStructHelper(&inh_desc_heap_info);
@@ -1392,6 +1394,25 @@ TEST_F(NegativeDescriptorHeapEXT, SamplerInheritance) {
     }
 }
 
+TEST_F(NegativeDescriptorHeapEXT, ResourceInheritanceNullRange) {
+    TEST_DESCRIPTION("pResourceHeapBindInfo->heapRange is zero, which is not allocated from a descriptor heap buffer");
+    RETURN_IF_SKIP(InitBasicDescriptorHeap());
+
+    vkt::CommandBuffer secondary(*m_device, m_command_pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY);
+
+    VkCommandBufferInheritanceDescriptorHeapInfoEXT inh_desc_heap_info = vku::InitStructHelper();
+    VkBindHeapInfoEXT bind_info = vku::InitStructHelper();  // heapRange is {0, 0}
+    inh_desc_heap_info.pResourceHeapBindInfo = &bind_info;
+
+    VkCommandBufferInheritanceInfo inh = vku::InitStructHelper(&inh_desc_heap_info);
+    VkCommandBufferBeginInfo cbbi = vku::InitStructHelper();
+    cbbi.pInheritanceInfo = &inh;
+
+    m_errorMonitor->SetDesiredError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pResourceHeapBindInfo-11471");
+    vk::BeginCommandBuffer(secondary, &cbbi);
+    m_errorMonitor->VerifyFound();
+}
+
 TEST_F(NegativeDescriptorHeapEXT, ResourceInheritance) {
     TEST_DESCRIPTION("Validate that inherited ranges match primary buffer");
     RETURN_IF_SKIP(InitBasicDescriptorHeap());
@@ -1492,6 +1513,8 @@ TEST_F(NegativeDescriptorHeapEXT, CmdBindResourceHeapSecondaryBuffer) {
 
     VkCommandBufferInheritanceDescriptorHeapInfoEXT inh_desc_heap_info = vku::InitStructHelper();
     VkBindHeapInfoEXT inh_bind_info = vku::InitStructHelper();
+    inh_bind_info.heapRange = desc_heap.resource_heap_.AddressRange();
+    inh_bind_info.reservedRangeSize = heap_props.minResourceHeapReservedRange;
     inh_desc_heap_info.pResourceHeapBindInfo = &inh_bind_info;
 
     VkCommandBufferInheritanceInfo inh = vku::InitStructHelper(&inh_desc_heap_info);
@@ -5758,6 +5781,8 @@ TEST_F(NegativeDescriptorHeapEXT, PushDescriptorSet) {
 
     VkCommandBufferInheritanceDescriptorHeapInfoEXT inh_desc_heap_info = vku::InitStructHelper();
     VkBindHeapInfoEXT samplerHeapBindInfo = vku::InitStructHelper();
+    samplerHeapBindInfo.heapRange = heap.AddressRange();
+    samplerHeapBindInfo.reservedRangeSize = heap_props.minSamplerHeapReservedRange;
     inh_desc_heap_info.pSamplerHeapBindInfo = &samplerHeapBindInfo;
 
     VkCommandBufferInheritanceInfo inh = vku::InitStructHelper(&inh_desc_heap_info);
