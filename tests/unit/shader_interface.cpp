@@ -1185,6 +1185,58 @@ TEST_F(NegativeShaderInterface, VsFsTypeMismatchShaderObject) {
     m_command_buffer.End();
 }
 
+TEST_F(NegativeShaderInterface, MeshFsTypeMismatchShaderObject) {
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_EXT_SHADER_OBJECT_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_4_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    AddRequiredFeature(vkt::Feature::shaderObject);
+    AddRequiredFeature(vkt::Feature::meshShader);
+    AddRequiredFeature(vkt::Feature::maintenance4);
+    RETURN_IF_SKIP(Init());
+    InitDynamicRenderTarget();
+
+    const char* ms_source = R"glsl(
+        #version 460
+        #extension GL_EXT_mesh_shader : require
+        layout(local_size_x = 1) in;
+        layout(max_vertices = 3, max_primitives = 1) out;
+        layout(triangles) out;
+        layout(location = 0) out int x[];  // Mesh writes int
+        void main() {
+            SetMeshOutputsEXT(3, 1);
+            x[0] = 0;
+            gl_MeshVerticesEXT[0].gl_Position = vec4(1);
+            gl_PrimitiveTriangleIndicesEXT[0] = uvec3(0, 1, 2);
+        }
+    )glsl";
+    const char* fs_source = R"glsl(
+        #version 460
+        layout(location = 0) in float x;  // FS reads float
+        layout(location = 0) out vec4 color;
+        void main() {
+            color = vec4(x);
+        }
+    )glsl";
+
+    const auto ms_spv = GLSLToSPV(VK_SHADER_STAGE_MESH_BIT_EXT, ms_source, SPV_ENV_VULKAN_1_3);
+    const VkShaderCreateInfoEXT ms_create_info =
+        ShaderCreateInfoFlagEXT(ms_spv, VK_SHADER_STAGE_MESH_BIT_EXT, VK_SHADER_CREATE_NO_TASK_SHADER_BIT_EXT);
+    const vkt::ShaderEXT mesh_shader(*m_device, ms_create_info);
+    const vkt::ShaderEXT frag_shader(*m_device, VK_SHADER_STAGE_FRAGMENT_BIT, fs_source);
+
+    m_command_buffer.Begin();
+    m_command_buffer.BeginRenderingColor(GetDynamicRenderTarget(), GetRenderTargetArea());
+    SetDefaultDynamicStatesExcludeEXT();
+    m_command_buffer.BindMeshShadersEXT(mesh_shader, frag_shader);
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpEntryPoint-07754");
+    vk::CmdDrawMeshTasksEXT(m_command_buffer, 1, 1, 1);
+    m_errorMonitor->VerifyFound();
+    m_command_buffer.EndRendering();
+    m_command_buffer.End();
+}
+
 TEST_F(NegativeShaderInterface, VsFsTypeMismatchVectorSizeShaderObject) {
     SetTargetApiVersion(VK_API_VERSION_1_1);
     AddRequiredExtensions(VK_EXT_SHADER_OBJECT_EXTENSION_NAME);
