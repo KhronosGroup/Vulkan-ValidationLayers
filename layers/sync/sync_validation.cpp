@@ -2302,7 +2302,8 @@ bool SyncValidator::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuf
     auto& proxy_label_commands = proxy_cb_context.GetProxyLabelCommands();
     proxy_label_commands = cb_state->GetLabelCommands();
 
-    // Make working copies of the access and events contexts
+    CommandReplayer replayer(proxy_cb_context.GetSyncEnvironment(), proxy_cb_context.GetCbAccessContext(), &new_hazards,
+                             &cb_context);
     for (uint32_t cb_index = 0; cb_index < commandBufferCount; ++cb_index) {
         if (cb_index == 0) {
             proxy_cb_context.NextCommandTag(error_obj.location.function);
@@ -2322,8 +2323,7 @@ bool SyncValidator::PreCallValidateCmdExecuteCommands(VkCommandBuffer commandBuf
 
         proxy_cb_context.ImportRecordedAccessLog(recording);
 
-        skip |= ReplayCommands(proxy_cb_context.GetSyncEnvironment(), proxy_cb_context.GetCbAccessContext(), *recording, base_tag,
-                               cb_loc, &new_hazards, &cb_context);
+        skip |= replayer.Replay(*recording, base_tag, cb_loc);
     }
     // A skipped command is not recorded, its tag goes to the next command
     if (!skip) {
