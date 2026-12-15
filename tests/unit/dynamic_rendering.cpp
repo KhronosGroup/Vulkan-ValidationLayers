@@ -7614,9 +7614,8 @@ TEST_F(NegativeDynamicRendering, InheritanceRenderingInfoDescriptorHeap) {
     AddRequiredExtensions(VK_EXT_DESCRIPTOR_HEAP_EXTENSION_NAME);
     RETURN_IF_SKIP(InitBasicDynamicRendering());
 
+    VkFormat format = VK_FORMAT_R32G32B32A32_UINT;
     for (int i = 0; i < 2; i++) {
-        VkFormat format = VK_FORMAT_R32G32B32A32_UINT;
-
         CreatePipelineHelper pipe(*this);
         pipe.SetDynamicRendering({format});
         pipe.CreateGraphicsPipeline();
@@ -7627,11 +7626,8 @@ TEST_F(NegativeDynamicRendering, InheritanceRenderingInfoDescriptorHeap) {
         cmd_buffer_allocate_info.commandBufferCount = 0x1;
 
         VkCommandBuffer secondary_cmd_buffer;
-        VkResult err = vk::AllocateCommandBuffers(device(), &cmd_buffer_allocate_info, &secondary_cmd_buffer);
-        ASSERT_EQ(VK_SUCCESS, err);
+        vk::AllocateCommandBuffers(device(), &cmd_buffer_allocate_info, &secondary_cmd_buffer);
 
-        const char* expected = (i == 0) ? "VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-descriptorHeap-11200"
-                                        : "VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-descriptorHeap-11201";
         VkCommandBufferInheritanceDescriptorHeapInfoEXT descriptor_heap_info = vku::InitStructHelper();
         VkBindHeapInfoEXT heap_bind_info = vku::InitStructHelper();
         descriptor_heap_info.pSamplerHeapBindInfo = i == 0 ? &heap_bind_info : nullptr;
@@ -7647,7 +7643,13 @@ TEST_F(NegativeDynamicRendering, InheritanceRenderingInfoDescriptorHeap) {
         begin_info.flags = VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
         begin_info.pInheritanceInfo = &cmd_buffer_inheritance_info;
 
-        m_errorMonitor->SetDesiredError(expected);
+        if (i == 0) {
+            m_errorMonitor->SetDesiredError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-descriptorHeap-11200");
+            m_errorMonitor->SetDesiredError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pSamplerHeapBindInfo-11470");
+        } else {
+            m_errorMonitor->SetDesiredError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-descriptorHeap-11201");
+            m_errorMonitor->SetDesiredError("VUID-VkCommandBufferInheritanceDescriptorHeapInfoEXT-pResourceHeapBindInfo-11471");
+        }
         vk::BeginCommandBuffer(secondary_cmd_buffer, &begin_info);
         m_errorMonitor->VerifyFound();
     }
