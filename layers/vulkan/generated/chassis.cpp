@@ -31649,6 +31649,97 @@ VKAPI_ATTR VkDeviceAddress VKAPI_CALL GetPipelineIndirectDeviceAddressNV(VkDevic
     return result;
 }
 
+VKAPI_ATTR VkResult VKAPI_CALL GetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData) {
+    VVL_ZoneScoped;
+
+    auto instance_dispatch = vvl::GetDispatchInstance(physicalDevice);
+    bool skip = false;
+    ErrorObject error_obj(vvl::Func::vkGetApplicationDriverStateDataNV,
+                          VulkanTypedHandle(physicalDevice, kVulkanObjectTypePhysicalDevice));
+    {
+        VVL_ZoneScopedN("PreCallValidate_vkGetApplicationDriverStateDataNV");
+        for (const auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            skip |= vo->PreCallValidateGetApplicationDriverStateDataNV(physicalDevice, pDataSize, pData, error_obj);
+            if (skip) return VK_ERROR_VALIDATION_FAILED_EXT;
+        }
+    }
+    RecordObject record_obj(vvl::Func::vkGetApplicationDriverStateDataNV);
+    {
+        VVL_ZoneScopedN("PreCallRecord_vkGetApplicationDriverStateDataNV");
+        for (auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            vo->PreCallRecordGetApplicationDriverStateDataNV(physicalDevice, pDataSize, pData, record_obj);
+        }
+    }
+    VkResult result;
+    {
+        VVL_ZoneScopedN("Dispatch_vkGetApplicationDriverStateDataNV");
+        result = instance_dispatch->GetApplicationDriverStateDataNV(physicalDevice, pDataSize, pData);
+    }
+    record_obj.result = result;
+    {
+        VVL_ZoneScopedN("PostCallRecord_vkGetApplicationDriverStateDataNV");
+        for (auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            vo->PostCallRecordGetApplicationDriverStateDataNV(physicalDevice, pDataSize, pData, record_obj);
+        }
+    }
+    return result;
+}
+
+VKAPI_ATTR VkResult VKAPI_CALL RestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                               const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo) {
+    VVL_ZoneScoped;
+
+    auto instance_dispatch = vvl::GetDispatchInstance(physicalDevice);
+    bool skip = false;
+    ErrorObject error_obj(vvl::Func::vkRestoreApplicationDriverStateNV,
+                          VulkanTypedHandle(physicalDevice, kVulkanObjectTypePhysicalDevice));
+    {
+        VVL_ZoneScopedN("PreCallValidate_vkRestoreApplicationDriverStateNV");
+        for (const auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            skip |= vo->PreCallValidateRestoreApplicationDriverStateNV(physicalDevice, pRestoreInfo, error_obj);
+            if (skip) return VK_ERROR_VALIDATION_FAILED_EXT;
+        }
+    }
+    RecordObject record_obj(vvl::Func::vkRestoreApplicationDriverStateNV);
+    {
+        VVL_ZoneScopedN("PreCallRecord_vkRestoreApplicationDriverStateNV");
+        for (auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            vo->PreCallRecordRestoreApplicationDriverStateNV(physicalDevice, pRestoreInfo, record_obj);
+        }
+    }
+    VkResult result;
+    {
+        VVL_ZoneScopedN("Dispatch_vkRestoreApplicationDriverStateNV");
+        result = instance_dispatch->RestoreApplicationDriverStateNV(physicalDevice, pRestoreInfo);
+    }
+    record_obj.result = result;
+    {
+        VVL_ZoneScopedN("PostCallRecord_vkRestoreApplicationDriverStateNV");
+        for (auto& vo : instance_dispatch->object_dispatch) {
+            if (!vo) {
+                continue;
+            }
+            vo->PostCallRecordRestoreApplicationDriverStateNV(physicalDevice, pRestoreInfo, record_obj);
+        }
+    }
+    return result;
+}
+
 #ifdef VK_USE_PLATFORM_OHOS
 VKAPI_ATTR VkResult VKAPI_CALL GetNativeBufferPropertiesOHOS(VkDevice device, const struct OH_NativeBuffer* buffer,
                                                              VkNativeBufferPropertiesOHOS* pProperties) {
@@ -39484,6 +39575,8 @@ const vvl::unordered_map<std::string, function_data>& GetNameToFuncPtrMap() {
         {"vkGetPipelineIndirectMemoryRequirementsNV", {kFuncTypeDev, (void*)GetPipelineIndirectMemoryRequirementsNV}},
         {"vkCmdUpdatePipelineIndirectBufferNV", {kFuncTypeDev, (void*)CmdUpdatePipelineIndirectBufferNV}},
         {"vkGetPipelineIndirectDeviceAddressNV", {kFuncTypeDev, (void*)GetPipelineIndirectDeviceAddressNV}},
+        {"vkGetApplicationDriverStateDataNV", {kFuncTypePdev, (void*)GetApplicationDriverStateDataNV}},
+        {"vkRestoreApplicationDriverStateNV", {kFuncTypePdev, (void*)RestoreApplicationDriverStateNV}},
 #ifdef VK_USE_PLATFORM_OHOS
         {"vkGetNativeBufferPropertiesOHOS", {kFuncTypeDev, (void*)GetNativeBufferPropertiesOHOS}},
         {"vkGetMemoryNativeBufferOHOS", {kFuncTypeDev, (void*)GetMemoryNativeBufferOHOS}},

@@ -77,6 +77,7 @@ using PnextChainVkPhysicalDeviceImageFormatInfo2 = std::tuple<
 	VkPhysicalDeviceExternalImageFormatInfo,
 	VkPhysicalDeviceImageDrmFormatModifierInfoEXT,
 	VkPhysicalDeviceImageViewImageFormatInfoEXT,
+	VkVideoEncodeDownsampledPictureImageCreateInfoNV,
 	VkVideoProfileListInfoKHR>;
 template <>
 void *PnextChainExtract(const void *in_pnext_chain, PnextChainVkPhysicalDeviceImageFormatInfo2 &out);

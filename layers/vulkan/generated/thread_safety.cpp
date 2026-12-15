@@ -8071,6 +8071,20 @@ void Device::PostCallRecordGetPipelineIndirectDeviceAddressNV(VkDevice device, c
     FinishReadObjectParentInstance(device, record_obj.location);
 }
 
+void Instance::PreCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                            const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                            const RecordObject& record_obj) {
+    StartWriteObject(physicalDevice, record_obj.location);
+    // Host access to physicalDevice must be externally synchronized
+}
+
+void Instance::PostCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                             const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                             const RecordObject& record_obj) {
+    FinishWriteObject(physicalDevice, record_obj.location);
+    // Host access to physicalDevice must be externally synchronized
+}
+
 #ifdef VK_USE_PLATFORM_OHOS
 void Device::PreCallRecordGetNativeBufferPropertiesOHOS(VkDevice device, const struct OH_NativeBuffer* buffer,
                                                         VkNativeBufferPropertiesOHOS* pProperties, const RecordObject& record_obj) {

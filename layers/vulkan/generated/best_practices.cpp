@@ -56,6 +56,7 @@ std::string GetSpecialUse(vvl::Extension extension_name) {
         {vvl::Extension::_VK_EXT_image_sliced_view_of_3d, "d3demulation"},
         {vvl::Extension::_VK_VALVE_descriptor_set_host_mapping, "d3demulation"},
         {vvl::Extension::_VK_EXT_non_seamless_cube_map, "d3demulation, glemulation"},
+        {vvl::Extension::_VK_NV_application_driver_state, "devtools"},
         {vvl::Extension::_VK_GOOGLE_surfaceless_query, "glemulation"},
         {vvl::Extension::_VK_EXT_legacy_dithering, "glemulation"},
         {vvl::Extension::_VK_ANDROID_external_format_resolve, "glemulation"},
@@ -1791,6 +1792,17 @@ void BestPractices::PostCallRecordWriteMicromapsPropertiesEXT(VkDevice device, u
                                                               size_t dataSize, void* pData, size_t stride,
                                                               const RecordObject& record_obj) {
     bp_state::LogResult(*this, device, record_obj);
+}
+
+void bp_state::Instance::PostCallRecordGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize,
+                                                                       void* pData, const RecordObject& record_obj) {
+    bp_state::LogResult(*this, physicalDevice, record_obj);
+}
+
+void bp_state::Instance::PostCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                                       const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                                       const RecordObject& record_obj) {
+    bp_state::LogResult(*this, physicalDevice, record_obj);
 }
 
 #ifdef VK_USE_PLATFORM_OHOS

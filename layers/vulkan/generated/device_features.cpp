@@ -1568,6 +1568,12 @@ void GetEnabledDeviceFeatures(const VkDeviceCreateInfo* pCreateInfo, DeviceFeatu
                 features->linearColorAttachment |= enabled->linearColorAttachment == VK_TRUE;
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_FEATURES_NV: {
+                const VkPhysicalDeviceApplicationDriverStateFeaturesNV* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceApplicationDriverStateFeaturesNV*>(pNext);
+                features->applicationDriverState |= enabled->applicationDriverState == VK_TRUE;
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_COMPRESSION_CONTROL_SWAPCHAIN_FEATURES_EXT: {
                 const VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT* enabled =
                     reinterpret_cast<const VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT*>(pNext);
@@ -2165,6 +2171,18 @@ void GetEnabledDeviceFeatures(const VkDeviceCreateInfo* pCreateInfo, DeviceFeatu
                 const VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV* enabled =
                     reinterpret_cast<const VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV*>(pNext);
                 features->ycbcrImageMipmaps |= enabled->ycbcrImageMipmaps == VK_TRUE;
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_FEATURES_NV: {
+                const VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV*>(pNext);
+                features->videoEncodeDownsampledPictures |= enabled->videoEncodeDownsampledPictures == VK_TRUE;
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_FEATURES_NV: {
+                const VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV* enabled =
+                    reinterpret_cast<const VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV*>(pNext);
+                features->videoEncodeRateLimitedQuantizationMap |= enabled->videoEncodeRateLimitedQuantizationMap == VK_TRUE;
                 break;
             }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HDR_SMPTE_ST_209450_FEATURES_GOOGLE: {

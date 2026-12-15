@@ -823,6 +823,8 @@ PFN_vkCmdDecompressMemoryIndirectCountNV CmdDecompressMemoryIndirectCountNV;
 PFN_vkGetPipelineIndirectMemoryRequirementsNV GetPipelineIndirectMemoryRequirementsNV;
 PFN_vkCmdUpdatePipelineIndirectBufferNV CmdUpdatePipelineIndirectBufferNV;
 PFN_vkGetPipelineIndirectDeviceAddressNV GetPipelineIndirectDeviceAddressNV;
+PFN_vkGetApplicationDriverStateDataNV GetApplicationDriverStateDataNV;
+PFN_vkRestoreApplicationDriverStateNV RestoreApplicationDriverStateNV;
 #ifdef VK_USE_PLATFORM_OHOS
 PFN_vkGetNativeBufferPropertiesOHOS GetNativeBufferPropertiesOHOS;
 PFN_vkGetMemoryNativeBufferOHOS GetMemoryNativeBufferOHOS;
@@ -1740,6 +1742,12 @@ void InitInstanceExtension(VkInstance instance, const char* extension_name) {
             }
         },
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+        {
+            "VK_NV_application_driver_state", [](VkInstance instance) {
+                GetApplicationDriverStateDataNV = reinterpret_cast<PFN_vkGetApplicationDriverStateDataNV>(GetInstanceProcAddr(instance, "vkGetApplicationDriverStateDataNV"));
+                RestoreApplicationDriverStateNV = reinterpret_cast<PFN_vkRestoreApplicationDriverStateNV>(GetInstanceProcAddr(instance, "vkRestoreApplicationDriverStateNV"));
+            }
+        },
 #ifdef VK_USE_PLATFORM_OHOS
         {
             "VK_OHOS_surface", [](VkInstance instance) {
@@ -3539,6 +3547,8 @@ void ResetAllExtensions() {
     GetPipelineIndirectMemoryRequirementsNV = nullptr;
     CmdUpdatePipelineIndirectBufferNV = nullptr;
     GetPipelineIndirectDeviceAddressNV = nullptr;
+    GetApplicationDriverStateDataNV = nullptr;
+    RestoreApplicationDriverStateNV = nullptr;
 #ifdef VK_USE_PLATFORM_OHOS
     GetNativeBufferPropertiesOHOS = nullptr;
     GetMemoryNativeBufferOHOS = nullptr;

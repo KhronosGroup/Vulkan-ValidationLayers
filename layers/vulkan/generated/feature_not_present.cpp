@@ -327,6 +327,17 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                 }
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_FEATURES_NV: {
+                VkPhysicalDeviceApplicationDriverStateFeaturesNV supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceApplicationDriverStateFeaturesNV* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceApplicationDriverStateFeaturesNV*>(current);
+                if (enabling->applicationDriverState && !supported.applicationDriverState) {
+                    ss << "VkPhysicalDeviceApplicationDriverStateFeaturesNV::applicationDriverState is not supported\n";
+                }
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT: {
                 VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT supported = vku::InitStructHelper();
                 features_2.pNext = &supported;
@@ -3953,6 +3964,18 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                 }
                 break;
             }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_FEATURES_NV: {
+                VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV*>(current);
+                if (enabling->videoEncodeDownsampledPictures && !supported.videoEncodeDownsampledPictures) {
+                    ss << "VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV::videoEncodeDownsampledPictures is not "
+                          "supported\n";
+                }
+                break;
+            }
             case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_FEEDBACK_2_FEATURES_KHR: {
                 VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR supported = vku::InitStructHelper();
                 features_2.pNext = &supported;
@@ -3983,6 +4006,18 @@ void DispatchInstance::ReportErrorFeatureNotPresent(VkPhysicalDevice gpu, const 
                     reinterpret_cast<const VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR*>(current);
                 if (enabling->videoEncodeQuantizationMap && !supported.videoEncodeQuantizationMap) {
                     ss << "VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR::videoEncodeQuantizationMap is not supported\n";
+                }
+                break;
+            }
+            case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_FEATURES_NV: {
+                VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV supported = vku::InitStructHelper();
+                features_2.pNext = &supported;
+                DispatchGetPhysicalDeviceFeatures2(gpu, &features_2);
+                const VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV* enabling =
+                    reinterpret_cast<const VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV*>(current);
+                if (enabling->videoEncodeRateLimitedQuantizationMap && !supported.videoEncodeRateLimitedQuantizationMap) {
+                    ss << "VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV::videoEncodeRateLimitedQuantizationMap "
+                          "is not supported\n";
                 }
                 break;
             }

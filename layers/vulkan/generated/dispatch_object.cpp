@@ -452,6 +452,17 @@ void HandleWrapper::UnwrapPnextChainHandles(const void* pNext) {
                     safe_struct->queryPool = Unwrap(safe_struct->queryPool);
                 }
             } break;
+            case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_INFO_NV: {
+                auto* safe_struct = reinterpret_cast<vku::safe_VkVideoEncodeDownsampledPicturesInfoNV*>(cur_pnext);
+                if (safe_struct->pDownsampledInputPictures) {
+                    for (uint32_t index0 = 0; index0 < safe_struct->downsampledInputPictureCount; ++index0) {
+                        if (safe_struct->pDownsampledInputPictures[index0].imageViewBinding) {
+                            safe_struct->pDownsampledInputPictures[index0].imageViewBinding =
+                                Unwrap(safe_struct->pDownsampledInputPictures[index0].imageViewBinding);
+                        }
+                    }
+                }
+            } break;
             case VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUANTIZATION_MAP_INFO_KHR: {
                 auto* safe_struct = reinterpret_cast<vku::safe_VkVideoEncodeQuantizationMapInfoKHR*>(cur_pnext);
 
@@ -8677,6 +8688,19 @@ VkDeviceAddress DispatchDevice::GetPipelineIndirectDeviceAddressNV(VkDevice devi
     }
     VkDeviceAddress result =
         device_dispatch_table.GetPipelineIndirectDeviceAddressNV(device, (const VkPipelineIndirectDeviceAddressInfoNV*)local_pInfo);
+
+    return result;
+}
+
+VkResult DispatchInstance::GetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData) {
+    VkResult result = instance_dispatch_table.GetApplicationDriverStateDataNV(physicalDevice, pDataSize, pData);
+
+    return result;
+}
+
+VkResult DispatchInstance::RestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                           const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo) {
+    VkResult result = instance_dispatch_table.RestoreApplicationDriverStateNV(physicalDevice, pRestoreInfo);
 
     return result;
 }

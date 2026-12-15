@@ -1325,6 +1325,11 @@ static VKAPI_ATTR VkDeviceAddress VKAPI_CALL StubGetPipelineIndirectDeviceAddres
                                                                                     const VkPipelineIndirectDeviceAddressInfoNV*) {
     return 0;
 }
+static VKAPI_ATTR VkResult VKAPI_CALL StubGetApplicationDriverStateDataNV(VkPhysicalDevice, size_t*, void*) { return VK_SUCCESS; }
+static VKAPI_ATTR VkResult VKAPI_CALL StubRestoreApplicationDriverStateNV(VkPhysicalDevice,
+                                                                          const VkApplicationDriverStateRestoreInfoNV*) {
+    return VK_SUCCESS;
+}
 #ifdef VK_USE_PLATFORM_OHOS
 static VKAPI_ATTR VkResult VKAPI_CALL StubGetNativeBufferPropertiesOHOS(VkDevice, const struct OH_NativeBuffer*,
                                                                         VkNativeBufferPropertiesOHOS*) {
@@ -5775,6 +5780,16 @@ void layer_init_instance_dispatch_table(VkInstance instance, VkLayerInstanceDisp
             (PFN_vkGetPhysicalDeviceScreenPresentationSupportQNX)StubGetPhysicalDeviceScreenPresentationSupportQNX;
     }
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+    table->GetApplicationDriverStateDataNV =
+        (PFN_vkGetApplicationDriverStateDataNV)gpa(instance, "vkGetApplicationDriverStateDataNV");
+    if (table->GetApplicationDriverStateDataNV == nullptr) {
+        table->GetApplicationDriverStateDataNV = (PFN_vkGetApplicationDriverStateDataNV)StubGetApplicationDriverStateDataNV;
+    }
+    table->RestoreApplicationDriverStateNV =
+        (PFN_vkRestoreApplicationDriverStateNV)gpa(instance, "vkRestoreApplicationDriverStateNV");
+    if (table->RestoreApplicationDriverStateNV == nullptr) {
+        table->RestoreApplicationDriverStateNV = (PFN_vkRestoreApplicationDriverStateNV)StubRestoreApplicationDriverStateNV;
+    }
     table->GetPhysicalDeviceExternalTensorPropertiesARM =
         (PFN_vkGetPhysicalDeviceExternalTensorPropertiesARM)gpa(instance, "vkGetPhysicalDeviceExternalTensorPropertiesARM");
     if (table->GetPhysicalDeviceExternalTensorPropertiesARM == nullptr) {

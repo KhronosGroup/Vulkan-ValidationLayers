@@ -363,6 +363,11 @@ bool PreCallValidateGetPhysicalDeviceScreenPresentationSupportQNX(VkPhysicalDevi
                                                                   struct _screen_window* window,
                                                                   const ErrorObject& error_obj) const override;
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+bool PreCallValidateGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData,
+                                                    const ErrorObject& error_obj) const override;
+bool PreCallValidateRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                    const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                    const ErrorObject& error_obj) const override;
 bool PreCallValidateGetPhysicalDeviceExternalTensorPropertiesARM(VkPhysicalDevice physicalDevice,
                                                                  const VkPhysicalDeviceExternalTensorInfoARM* pExternalTensorInfo,
                                                                  VkExternalTensorPropertiesARM* pExternalTensorProperties,

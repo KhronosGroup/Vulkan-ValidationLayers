@@ -2694,6 +2694,17 @@ bool Context::ValidatePnextFeatureStructContents(const Location& loc, const VkBa
             }
         } break;
 
+        // Validation code for VkPhysicalDeviceApplicationDriverStateFeaturesNV structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_FEATURES_NV: {  // Covers
+                                                                                        // VUID-VkPhysicalDeviceApplicationDriverStateFeaturesNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkPhysicalDeviceApplicationDriverStateFeaturesNV);
+                VkPhysicalDeviceApplicationDriverStateFeaturesNV* structure =
+                    (VkPhysicalDeviceApplicationDriverStateFeaturesNV*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::applicationDriverState), structure->applicationDriverState);
+            }
+        } break;
+
         // Validation code for VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT structure members
         case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_COMPRESSION_CONTROL_SWAPCHAIN_FEATURES_EXT: {  // Covers
                                                                                                     // VUID-VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT-sType-sType
@@ -3808,6 +3819,32 @@ bool Context::ValidatePnextFeatureStructContents(const Location& loc, const VkBa
                 [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV);
                 VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV* structure = (VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV*)header;
                 skip |= ValidateBool32(pNext_loc.dot(Field::ycbcrImageMipmaps), structure->ycbcrImageMipmaps);
+            }
+        } break;
+
+        // Validation code for VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_FEATURES_NV: {  // Covers
+                                                                                                 // VUID-VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc =
+                    loc.pNext(Struct::VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV);
+                VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV* structure =
+                    (VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV*)header;
+                skip |=
+                    ValidateBool32(pNext_loc.dot(Field::videoEncodeDownsampledPictures), structure->videoEncodeDownsampledPictures);
+            }
+        } break;
+
+        // Validation code for VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV structure members
+        case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_FEATURES_NV: {  // Covers
+                                                                                                          // VUID-VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc =
+                    loc.pNext(Struct::VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV);
+                VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV* structure =
+                    (VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::videoEncodeRateLimitedQuantizationMap),
+                                       structure->videoEncodeRateLimitedQuantizationMap);
             }
         } break;
 
@@ -9373,6 +9410,103 @@ bool Context::ValidatePnextStructContents(const Location& loc, const VkBaseOutSt
         // No Validation code for VkYcbcrImageMipmapsImageFormatPropertiesNV structure members  -- Covers
         // VUID-VkYcbcrImageMipmapsImageFormatPropertiesNV-sType-sType
 
+        // No Validation code for VkVideoEncodeDownsampledPicturesCapabilitiesNV structure members  -- Covers
+        // VUID-VkVideoEncodeDownsampledPicturesCapabilitiesNV-sType-sType
+
+        // No Validation code for VkVideoEncodeQualityLevelDownsampledPicturesPropertiesNV structure members  -- Covers
+        // VUID-VkVideoEncodeQualityLevelDownsampledPicturesPropertiesNV-sType-sType
+
+        // Validation code for VkVideoEncodeDownsampledPicturesInfoNV structure members
+        case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_INFO_NV: {  // Covers
+                                                                             // VUID-VkVideoEncodeDownsampledPicturesInfoNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkVideoEncodeDownsampledPicturesInfoNV);
+                VkVideoEncodeDownsampledPicturesInfoNV* structure = (VkVideoEncodeDownsampledPicturesInfoNV*)header;
+                skip |= ValidateFlags(pNext_loc.dot(Field::downsampleFactors),
+                                      vvl::FlagBitmask::VkVideoEncodeDownsampleFactorFlagBitsNV,
+                                      AllVkVideoEncodeDownsampleFactorFlagBitsNV, structure->downsampleFactors, kRequiredFlags,
+                                      "VUID-VkVideoEncodeDownsampledPicturesInfoNV-downsampleFactors-parameter", nullptr, false);
+
+                skip |= ValidateStructTypeArray(
+                    pNext_loc.dot(Field::downsampledInputPictureCount), pNext_loc.dot(Field::pDownsampledInputPictures),
+                    structure->downsampledInputPictureCount, structure->pDownsampledInputPictures,
+                    VK_STRUCTURE_TYPE_VIDEO_PICTURE_RESOURCE_INFO_KHR, true, true, "VUID-VkVideoPictureResourceInfoKHR-sType-sType",
+                    "VUID-VkVideoEncodeDownsampledPicturesInfoNV-pDownsampledInputPictures-parameter",
+                    "VUID-VkVideoEncodeDownsampledPicturesInfoNV-downsampledInputPictureCount-arraylength");
+
+                if (structure->pDownsampledInputPictures != nullptr) {
+                    for (uint32_t downsampledInputPictureIndex = 0;
+                         downsampledInputPictureIndex < structure->downsampledInputPictureCount; ++downsampledInputPictureIndex) {
+                        [[maybe_unused]] const Location pDownsampledInputPictures_loc =
+                            pNext_loc.dot(Field::pDownsampledInputPictures, downsampledInputPictureIndex);
+                        skip |= ValidateStructPnext(pDownsampledInputPictures_loc,
+                                                    structure->pDownsampledInputPictures[downsampledInputPictureIndex].pNext, 0,
+                                                    nullptr, GeneratedVulkanHeaderVersion,
+                                                    "VUID-VkVideoPictureResourceInfoKHR-pNext-pNext", kVUIDUndefined, true);
+
+                        skip |= ValidateRequiredHandle(
+                            pDownsampledInputPictures_loc.dot(Field::imageViewBinding),
+                            structure->pDownsampledInputPictures[downsampledInputPictureIndex].imageViewBinding);
+                    }
+                }
+
+                skip |=
+                    ValidateRangedEnum(pNext_loc.dot(Field::filterClass), vvl::Enum::VkVideoEncodeDownsamplingFilterClassNV,
+                                       structure->filterClass, "VUID-VkVideoEncodeDownsampledPicturesInfoNV-filterClass-parameter");
+
+                skip |= ValidateFlags(
+                    pNext_loc.dot(Field::referenceSource), vvl::FlagBitmask::VkVideoEncodeDownsampledReferenceSourceFlagBitsNV,
+                    AllVkVideoEncodeDownsampledReferenceSourceFlagBitsNV, structure->referenceSource, kOptionalSingleBit,
+                    "VUID-VkVideoEncodeDownsampledPicturesInfoNV-referenceSource-parameter", nullptr, false);
+
+                skip |= ValidateFlags(pNext_loc.dot(Field::components),
+                                      vvl::FlagBitmask::VkVideoEncodeDownsampledPictureComponentFlagBitsNV,
+                                      AllVkVideoEncodeDownsampledPictureComponentFlagBitsNV, structure->components, kRequiredFlags,
+                                      "VUID-VkVideoEncodeDownsampledPicturesInfoNV-components-parameter", nullptr, false);
+            }
+        } break;
+
+        // Validation code for VkVideoEncodeDownsampledPicturesSessionCreateInfoNV structure members
+        case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_SESSION_CREATE_INFO_NV: {  // Covers
+                                                                                            // VUID-VkVideoEncodeDownsampledPicturesSessionCreateInfoNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkVideoEncodeDownsampledPicturesSessionCreateInfoNV);
+                VkVideoEncodeDownsampledPicturesSessionCreateInfoNV* structure =
+                    (VkVideoEncodeDownsampledPicturesSessionCreateInfoNV*)header;
+                skip |= ValidateFlags(
+                    pNext_loc.dot(Field::downsampleFactors), vvl::FlagBitmask::VkVideoEncodeDownsampleFactorFlagBitsNV,
+                    AllVkVideoEncodeDownsampleFactorFlagBitsNV, structure->downsampleFactors, kRequiredFlags,
+                    "VUID-VkVideoEncodeDownsampledPicturesSessionCreateInfoNV-downsampleFactors-parameter", nullptr, false);
+            }
+        } break;
+
+        // Validation code for VkVideoEncodeDownsampledPictureImageCreateInfoNV structure members
+        case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV: {  // Covers
+                                                                                         // VUID-VkVideoEncodeDownsampledPictureImageCreateInfoNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkVideoEncodeDownsampledPictureImageCreateInfoNV);
+                VkVideoEncodeDownsampledPictureImageCreateInfoNV* structure =
+                    (VkVideoEncodeDownsampledPictureImageCreateInfoNV*)header;
+                skip |= ValidateFlags(
+                    pNext_loc.dot(Field::downsampleFactors), vvl::FlagBitmask::VkVideoEncodeDownsampleFactorFlagBitsNV,
+                    AllVkVideoEncodeDownsampleFactorFlagBitsNV, structure->downsampleFactors, kRequiredFlags,
+                    "VUID-VkVideoEncodeDownsampledPictureImageCreateInfoNV-downsampleFactors-parameter", nullptr, false);
+            }
+        } break;
+
+        // No Validation code for VkVideoEncodeRateLimitedQuantizationMapCapabilitiesNV structure members  -- Covers
+        // VUID-VkVideoEncodeRateLimitedQuantizationMapCapabilitiesNV-sType-sType
+
+        // Validation code for VkVideoEncodeRateLimitedQuantizationMapInfoNV structure members
+        case VK_STRUCTURE_TYPE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_INFO_NV: {  // Covers
+                                                                                      // VUID-VkVideoEncodeRateLimitedQuantizationMapInfoNV-sType-sType
+            if (is_const_param) {
+                [[maybe_unused]] const Location pNext_loc = loc.pNext(Struct::VkVideoEncodeRateLimitedQuantizationMapInfoNV);
+                VkVideoEncodeRateLimitedQuantizationMapInfoNV* structure = (VkVideoEncodeRateLimitedQuantizationMapInfoNV*)header;
+                skip |= ValidateBool32(pNext_loc.dot(Field::rateLimited), structure->rateLimited);
+            }
+        } break;
+
         // Validation code for VkHdrSmpteSt209450GOOGLE structure members
         case VK_STRUCTURE_TYPE_HDR_SMPTE_ST_209450_GOOGLE: {  // Covers VUID-VkHdrSmpteSt209450GOOGLE-sType-sType
             if (is_const_param) {
@@ -9671,7 +9805,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
                                        "VUID-vkCreateDevice-pCreateInfo-parameter", "VUID-VkDeviceCreateInfo-sType-sType");
     if (pCreateInfo != nullptr) {
         [[maybe_unused]] const Location pCreateInfo_loc = loc.dot(Field::pCreateInfo);
-        constexpr std::array<VkStructureType, 296> allowed_structs_VkDeviceCreateInfo = {
+        constexpr std::array<VkStructureType, 299> allowed_structs_VkDeviceCreateInfo = {
             VK_STRUCTURE_TYPE_DEVICE_DEVICE_MEMORY_REPORT_CREATE_INFO_EXT,
             VK_STRUCTURE_TYPE_DEVICE_DIAGNOSTICS_CONFIG_CREATE_INFO_NV,
             VK_STRUCTURE_TYPE_DEVICE_GROUP_DEVICE_CREATE_INFO,
@@ -9688,6 +9822,7 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ADDRESS_BINDING_REPORT_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_AMIGO_PROFILING_FEATURES_SEC,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ANTI_LAG_FEATURES_AMD,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_DYNAMIC_STATE_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BLEND_OPERATION_ADVANCED_FEATURES_EXT,
@@ -9948,9 +10083,11 @@ bool Instance::PreCallValidateCreateDevice(VkPhysicalDevice physicalDevice, cons
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VERTEX_INPUT_DYNAMIC_STATE_FEATURES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_DECODE_VP9_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_AV1_FEATURES_KHR,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_FEEDBACK_2_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_INTRA_REFRESH_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_QUANTIZATION_MAP_FEATURES_KHR,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_FEATURES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_RGB_CONVERSION_FEATURES_VALVE,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_MAINTENANCE_1_FEATURES_KHR,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_MAINTENANCE_2_FEATURES_KHR,
@@ -10758,7 +10895,7 @@ bool Device::PreCallValidateCreateImage(VkDevice device, const VkImageCreateInfo
                                        "VUID-vkCreateImage-pCreateInfo-parameter", "VUID-VkImageCreateInfo-sType-sType");
     if (pCreateInfo != nullptr) {
         [[maybe_unused]] const Location pCreateInfo_loc = loc.dot(Field::pCreateInfo);
-        constexpr std::array<VkStructureType, 28> allowed_structs_VkImageCreateInfo = {
+        constexpr std::array<VkStructureType, 29> allowed_structs_VkImageCreateInfo = {
             VK_STRUCTURE_TYPE_BUFFER_COLLECTION_IMAGE_CREATE_INFO_FUCHSIA,
             VK_STRUCTURE_TYPE_DATA_GRAPH_OPTICAL_FLOW_IMAGE_FORMAT_INFO_ARM,
             VK_STRUCTURE_TYPE_DEDICATED_ALLOCATION_IMAGE_CREATE_INFO_NV,
@@ -10784,6 +10921,7 @@ bool Device::PreCallValidateCreateImage(VkDevice device, const VkImageCreateInfo
             VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT,
             VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT,
             VK_STRUCTURE_TYPE_OPTICAL_FLOW_IMAGE_FORMAT_INFO_NV,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV,
             VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR,
             VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
             VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_TAG_INFO_EXT};
@@ -13193,8 +13331,9 @@ bool Instance::PreCallValidateGetPhysicalDeviceProperties2(VkPhysicalDevice phys
                                        "VUID-VkPhysicalDeviceProperties2-sType-sType");
     if (pProperties != nullptr) {
         [[maybe_unused]] const Location pProperties_loc = loc.dot(Field::pProperties);
-        constexpr std::array<VkStructureType, 127> allowed_structs_VkPhysicalDeviceProperties2 = {
+        constexpr std::array<VkStructureType, 128> allowed_structs_VkPhysicalDeviceProperties2 = {
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR,
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_PROPERTIES_NV,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BLEND_OPERATION_ADVANCED_PROPERTIES_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_PROPERTIES_VALVE,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CLUSTER_ACCELERATION_STRUCTURE_PROPERTIES_NV,
@@ -13385,7 +13524,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceImageFormatProperties2(VkPhysical
                                        "VUID-VkPhysicalDeviceImageFormatInfo2-sType-sType");
     if (pImageFormatInfo != nullptr) {
         [[maybe_unused]] const Location pImageFormatInfo_loc = loc.dot(Field::pImageFormatInfo);
-        constexpr std::array<VkStructureType, 12> allowed_structs_VkPhysicalDeviceImageFormatInfo2 = {
+        constexpr std::array<VkStructureType, 13> allowed_structs_VkPhysicalDeviceImageFormatInfo2 = {
             VK_STRUCTURE_TYPE_DATA_GRAPH_OPTICAL_FLOW_IMAGE_FORMAT_INFO_ARM,
             VK_STRUCTURE_TYPE_IMAGE_COMPRESSION_CONTROL_EXT,
             VK_STRUCTURE_TYPE_IMAGE_CREATE_FLAGS_2_CREATE_INFO_KHR,
@@ -13397,6 +13536,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceImageFormatProperties2(VkPhysical
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_DRM_FORMAT_MODIFIER_INFO_EXT,
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_VIEW_IMAGE_FORMAT_INFO_EXT,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV,
             VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR};
 
         skip |= context.ValidateStructPnext(
@@ -15156,7 +15296,7 @@ bool Device::PreCallValidateGetDeviceImageMemoryRequirements(VkDevice device, co
 
         if (pInfo->pCreateInfo != nullptr) {
             [[maybe_unused]] const Location pCreateInfo_loc = pInfo_loc.dot(Field::pCreateInfo);
-            constexpr std::array<VkStructureType, 28> allowed_structs_VkImageCreateInfo = {
+            constexpr std::array<VkStructureType, 29> allowed_structs_VkImageCreateInfo = {
                 VK_STRUCTURE_TYPE_BUFFER_COLLECTION_IMAGE_CREATE_INFO_FUCHSIA,
                 VK_STRUCTURE_TYPE_DATA_GRAPH_OPTICAL_FLOW_IMAGE_FORMAT_INFO_ARM,
                 VK_STRUCTURE_TYPE_DEDICATED_ALLOCATION_IMAGE_CREATE_INFO_NV,
@@ -15182,6 +15322,7 @@ bool Device::PreCallValidateGetDeviceImageMemoryRequirements(VkDevice device, co
                 VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT,
                 VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT,
                 VK_STRUCTURE_TYPE_OPTICAL_FLOW_IMAGE_FORMAT_INFO_NV,
+                VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV,
                 VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR,
                 VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
                 VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_TAG_INFO_EXT};
@@ -15259,7 +15400,7 @@ bool Device::PreCallValidateGetDeviceImageSparseMemoryRequirements(VkDevice devi
 
         if (pInfo->pCreateInfo != nullptr) {
             [[maybe_unused]] const Location pCreateInfo_loc = pInfo_loc.dot(Field::pCreateInfo);
-            constexpr std::array<VkStructureType, 28> allowed_structs_VkImageCreateInfo = {
+            constexpr std::array<VkStructureType, 29> allowed_structs_VkImageCreateInfo = {
                 VK_STRUCTURE_TYPE_BUFFER_COLLECTION_IMAGE_CREATE_INFO_FUCHSIA,
                 VK_STRUCTURE_TYPE_DATA_GRAPH_OPTICAL_FLOW_IMAGE_FORMAT_INFO_ARM,
                 VK_STRUCTURE_TYPE_DEDICATED_ALLOCATION_IMAGE_CREATE_INFO_NV,
@@ -15285,6 +15426,7 @@ bool Device::PreCallValidateGetDeviceImageSparseMemoryRequirements(VkDevice devi
                 VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT,
                 VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT,
                 VK_STRUCTURE_TYPE_OPTICAL_FLOW_IMAGE_FORMAT_INFO_NV,
+                VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV,
                 VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR,
                 VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
                 VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_TAG_INFO_EXT};
@@ -16205,7 +16347,7 @@ bool Device::PreCallValidateGetDeviceImageSubresourceLayout(VkDevice device, con
 
         if (pInfo->pCreateInfo != nullptr) {
             [[maybe_unused]] const Location pCreateInfo_loc = pInfo_loc.dot(Field::pCreateInfo);
-            constexpr std::array<VkStructureType, 28> allowed_structs_VkImageCreateInfo = {
+            constexpr std::array<VkStructureType, 29> allowed_structs_VkImageCreateInfo = {
                 VK_STRUCTURE_TYPE_BUFFER_COLLECTION_IMAGE_CREATE_INFO_FUCHSIA,
                 VK_STRUCTURE_TYPE_DATA_GRAPH_OPTICAL_FLOW_IMAGE_FORMAT_INFO_ARM,
                 VK_STRUCTURE_TYPE_DEDICATED_ALLOCATION_IMAGE_CREATE_INFO_NV,
@@ -16231,6 +16373,7 @@ bool Device::PreCallValidateGetDeviceImageSubresourceLayout(VkDevice device, con
                 VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT,
                 VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT,
                 VK_STRUCTURE_TYPE_OPTICAL_FLOW_IMAGE_FORMAT_INFO_NV,
+                VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV,
                 VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR,
                 VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
                 VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_TAG_INFO_EXT};
@@ -17659,7 +17802,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhysicalDe
                                        "VUID-VkVideoCapabilitiesKHR-sType-sType");
     if (pCapabilities != nullptr) {
         [[maybe_unused]] const Location pCapabilities_loc = loc.dot(Field::pCapabilities);
-        constexpr std::array<VkStructureType, 16> allowed_structs_VkVideoCapabilitiesKHR = {
+        constexpr std::array<VkStructureType, 18> allowed_structs_VkVideoCapabilitiesKHR = {
             VK_STRUCTURE_TYPE_VIDEO_DECODE_AV1_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_DECODE_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_DECODE_H264_CAPABILITIES_KHR,
@@ -17668,6 +17811,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhysicalDe
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_QUANTIZATION_MAP_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_CAPABILITIES_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_CAPABILITIES_NV,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_FEEDBACK_2_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_QUANTIZATION_MAP_CAPABILITIES_KHR,
@@ -17675,6 +17819,7 @@ bool Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhysicalDe
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_QUANTIZATION_MAP_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_INTRA_REFRESH_CAPABILITIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUANTIZATION_MAP_CAPABILITIES_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_CAPABILITIES_NV,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_RGB_CONVERSION_CAPABILITIES_VALVE};
 
         skip |= context.ValidateStructPnext(pCapabilities_loc, pCapabilities->pNext, allowed_structs_VkVideoCapabilitiesKHR.size(),
@@ -17758,8 +17903,9 @@ bool Device::PreCallValidateCreateVideoSessionKHR(VkDevice device, const VkVideo
                                        "VUID-VkVideoSessionCreateInfoKHR-sType-sType");
     if (pCreateInfo != nullptr) {
         [[maybe_unused]] const Location pCreateInfo_loc = loc.dot(Field::pCreateInfo);
-        constexpr std::array<VkStructureType, 7> allowed_structs_VkVideoSessionCreateInfoKHR = {
+        constexpr std::array<VkStructureType, 8> allowed_structs_VkVideoSessionCreateInfoKHR = {
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_SESSION_CREATE_INFO_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_SESSION_CREATE_INFO_NV,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_SESSION_CREATE_INFO_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_SESSION_CREATE_INFO_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_SESSION_INTRA_REFRESH_CREATE_INFO_KHR,
@@ -19744,10 +19890,11 @@ bool Instance::PreCallValidateGetPhysicalDeviceVideoEncodeQualityLevelProperties
                                    "VUID-VkVideoEncodeQualityLevelPropertiesKHR-sType-sType");
     if (pQualityLevelProperties != nullptr) {
         [[maybe_unused]] const Location pQualityLevelProperties_loc = loc.dot(Field::pQualityLevelProperties);
-        constexpr std::array<VkStructureType, 3> allowed_structs_VkVideoEncodeQualityLevelPropertiesKHR = {
+        constexpr std::array<VkStructureType, 4> allowed_structs_VkVideoEncodeQualityLevelPropertiesKHR = {
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_QUALITY_LEVEL_PROPERTIES_KHR,
             VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_QUALITY_LEVEL_PROPERTIES_KHR,
-            VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_QUALITY_LEVEL_PROPERTIES_KHR};
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_QUALITY_LEVEL_PROPERTIES_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUALITY_LEVEL_DOWNSAMPLED_PICTURES_PROPERTIES_NV};
 
         skip |= context.ValidateStructPnext(pQualityLevelProperties_loc, pQualityLevelProperties->pNext,
                                             allowed_structs_VkVideoEncodeQualityLevelPropertiesKHR.size(),
@@ -19820,10 +19967,15 @@ bool Device::PreCallValidateCmdEncodeVideoKHR(VkCommandBuffer commandBuffer, con
                                        "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-parameter", "VUID-VkVideoEncodeInfoKHR-sType-sType");
     if (pEncodeInfo != nullptr) {
         [[maybe_unused]] const Location pEncodeInfo_loc = loc.dot(Field::pEncodeInfo);
-        constexpr std::array<VkStructureType, 6> allowed_structs_VkVideoEncodeInfoKHR = {
-            VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_PICTURE_INFO_KHR,      VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_PICTURE_INFO_KHR,
-            VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_PICTURE_INFO_KHR,     VK_STRUCTURE_TYPE_VIDEO_ENCODE_INTRA_REFRESH_INFO_KHR,
-            VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUANTIZATION_MAP_INFO_KHR, VK_STRUCTURE_TYPE_VIDEO_INLINE_QUERY_INFO_KHR};
+        constexpr std::array<VkStructureType, 8> allowed_structs_VkVideoEncodeInfoKHR = {
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_AV1_PICTURE_INFO_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_INFO_NV,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_H264_PICTURE_INFO_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_H265_PICTURE_INFO_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_INTRA_REFRESH_INFO_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUANTIZATION_MAP_INFO_KHR,
+            VK_STRUCTURE_TYPE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_INFO_NV,
+            VK_STRUCTURE_TYPE_VIDEO_INLINE_QUERY_INFO_KHR};
 
         skip |=
             context.ValidateStructPnext(pEncodeInfo_loc, pEncodeInfo->pNext, allowed_structs_VkVideoEncodeInfoKHR.size(),
@@ -26427,7 +26579,7 @@ bool Device::PreCallValidateSetBufferCollectionImageConstraintsFUCHSIA(VkDevice 
                     VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, false, kVUIDUndefined, "VUID-VkImageCreateInfo-sType-sType");
 
                 [[maybe_unused]] const Location imageCreateInfo_loc = pFormatConstraints_loc.dot(Field::imageCreateInfo);
-                constexpr std::array<VkStructureType, 28> allowed_structs_VkImageCreateInfo = {
+                constexpr std::array<VkStructureType, 29> allowed_structs_VkImageCreateInfo = {
                     VK_STRUCTURE_TYPE_BUFFER_COLLECTION_IMAGE_CREATE_INFO_FUCHSIA,
                     VK_STRUCTURE_TYPE_DATA_GRAPH_OPTICAL_FLOW_IMAGE_FORMAT_INFO_ARM,
                     VK_STRUCTURE_TYPE_DEDICATED_ALLOCATION_IMAGE_CREATE_INFO_NV,
@@ -26453,6 +26605,7 @@ bool Device::PreCallValidateSetBufferCollectionImageConstraintsFUCHSIA(VkDevice 
                     VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DATA_CREATE_INFO_EXT,
                     VK_STRUCTURE_TYPE_OPAQUE_CAPTURE_DESCRIPTOR_DATA_CREATE_INFO_EXT,
                     VK_STRUCTURE_TYPE_OPTICAL_FLOW_IMAGE_FORMAT_INFO_NV,
+                    VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV,
                     VK_STRUCTURE_TYPE_VIDEO_PROFILE_LIST_INFO_KHR,
                     VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
                     VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_TAG_INFO_EXT};
@@ -27565,6 +27718,47 @@ bool Device::PreCallValidateGetPipelineIndirectDeviceAddressNV(VkDevice device, 
                                            "VUID-VkPipelineIndirectDeviceAddressInfoNV-pipelineBindPoint-parameter");
 
         skip |= context.ValidateRequiredHandle(pInfo_loc.dot(Field::pipeline), pInfo->pipeline);
+    }
+    return skip;
+}
+
+bool Instance::PreCallValidateGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData,
+                                                              const ErrorObject& error_obj) const {
+    bool skip = false;
+
+    const auto& physdev_extensions = physical_device_extensions.at(physicalDevice);
+    Context context(*this, error_obj, physdev_extensions, IsExtEnabled(physdev_extensions.vk_khr_maintenance5));
+    [[maybe_unused]] const Location loc = error_obj.location;
+    if (!IsExtEnabled(extensions.vk_nv_application_driver_state))
+        skip |= OutputExtensionError(loc, {vvl::Extension::_VK_NV_application_driver_state});
+    skip |= context.ValidatePointerArray(loc.dot(Field::pDataSize), loc.dot(Field::pData), pDataSize, &pData, true, false, false,
+                                         "VUID-vkGetApplicationDriverStateDataNV-pDataSize-parameter", kVUIDUndefined,
+                                         "VUID-vkGetApplicationDriverStateDataNV-pData-parameter");
+    return skip;
+}
+
+bool Instance::PreCallValidateRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                              const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                              const ErrorObject& error_obj) const {
+    bool skip = false;
+
+    const auto& physdev_extensions = physical_device_extensions.at(physicalDevice);
+    Context context(*this, error_obj, physdev_extensions, IsExtEnabled(physdev_extensions.vk_khr_maintenance5));
+    [[maybe_unused]] const Location loc = error_obj.location;
+    if (!IsExtEnabled(extensions.vk_nv_application_driver_state))
+        skip |= OutputExtensionError(loc, {vvl::Extension::_VK_NV_application_driver_state});
+    skip |= context.ValidateStructType(
+        loc.dot(Field::pRestoreInfo), pRestoreInfo, VK_STRUCTURE_TYPE_APPLICATION_DRIVER_STATE_RESTORE_INFO_NV, true,
+        "VUID-vkRestoreApplicationDriverStateNV-pRestoreInfo-parameter", "VUID-VkApplicationDriverStateRestoreInfoNV-sType-sType");
+    if (pRestoreInfo != nullptr) {
+        [[maybe_unused]] const Location pRestoreInfo_loc = loc.dot(Field::pRestoreInfo);
+        skip |= context.ValidateStructPnext(pRestoreInfo_loc, pRestoreInfo->pNext, 0, nullptr, GeneratedVulkanHeaderVersion,
+                                            "VUID-VkApplicationDriverStateRestoreInfoNV-pNext-pNext", kVUIDUndefined, true);
+
+        skip |= context.ValidateArray(pRestoreInfo_loc.dot(Field::restoreDataSize), pRestoreInfo_loc.dot(Field::pRestoreData),
+                                      pRestoreInfo->restoreDataSize, &pRestoreInfo->pRestoreData, true, false,
+                                      "VUID-VkApplicationDriverStateRestoreInfoNV-restoreDataSize-arraylength",
+                                      "VUID-VkApplicationDriverStateRestoreInfoNV-pRestoreData-parameter");
     }
     return skip;
 }

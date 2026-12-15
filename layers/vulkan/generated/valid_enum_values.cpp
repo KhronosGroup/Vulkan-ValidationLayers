@@ -2609,6 +2609,17 @@ ValidValue stateless::Context::IsValidEnumValue(VkImageTilingControlEXT value) c
 }
 
 template <>
+ValidValue stateless::Context::IsValidEnumValue(VkVideoEncodeDownsamplingFilterClassNV value) const {
+    switch (value) {
+        case VK_VIDEO_ENCODE_DOWNSAMPLING_FILTER_CLASS_LOW_PASS_NV:
+        case VK_VIDEO_ENCODE_DOWNSAMPLING_FILTER_CLASS_POINT_SAMPLED_NV:
+            return ValidValue::Valid;
+        default:
+            return ValidValue::NotFound;
+    };
+}
+
+template <>
 ValidValue stateless::Context::IsValidEnumValue(VkHdrSmpteSt209450PowerPreferenceGOOGLE value) const {
     switch (value) {
         case VK_HDR_SMPTE_ST_209450_POWER_PREFERENCE_COLOR_ACCURACY_GOOGLE:
@@ -4476,6 +4487,15 @@ vvl::Extensions stateless::Context::GetEnumExtensions(VkImageTilingControlEXT va
 }
 template <>
 const char* stateless::Context::DescribeEnum(VkImageTilingControlEXT value) const {
+    return nullptr;
+}
+
+template <>
+vvl::Extensions stateless::Context::GetEnumExtensions(VkVideoEncodeDownsamplingFilterClassNV value) const {
+    return {};
+}
+template <>
+const char* stateless::Context::DescribeEnum(VkVideoEncodeDownsamplingFilterClassNV value) const {
     return nullptr;
 }
 
