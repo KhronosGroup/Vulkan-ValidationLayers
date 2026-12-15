@@ -867,7 +867,10 @@ bool CoreChecks::ValidateDrawShaderObjectLinking(const LastBound& last_bound_sta
     const vvl::ShaderObject* producer = nullptr;
     const vvl::ShaderObject* consumer = nullptr;
 
-    for (const auto stage : kVertexGraphicsStages) {
+    const auto linked_stages = last_bound_state.IsValidShaderObjectBound(ShaderObjectStage::VERTEX)
+                                   ? vvl::span<const VkShaderStageFlagBits>(kVertexGraphicsStages)
+                                   : vvl::span<const VkShaderStageFlagBits>(kMeshStages);
+    for (const auto stage : linked_stages) {
         if (skip) break;
         consumer = last_bound_state.GetShaderObjectState(VkShaderStageToShaderObjectStage(stage));
         if (!consumer) {
