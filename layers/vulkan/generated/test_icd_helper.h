@@ -97,6 +97,7 @@ static const std::unordered_map<std::string, uint32_t> instance_extension_map = 
 #ifdef VK_USE_PLATFORM_SCREEN_QNX
     {VK_QNX_SCREEN_SURFACE_EXTENSION_NAME, VK_QNX_SCREEN_SURFACE_SPEC_VERSION},
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+    {VK_NV_APPLICATION_DRIVER_STATE_EXTENSION_NAME, VK_NV_APPLICATION_DRIVER_STATE_SPEC_VERSION},
     {VK_GOOGLE_SURFACELESS_QUERY_EXTENSION_NAME, VK_GOOGLE_SURFACELESS_QUERY_SPEC_VERSION},
     {VK_LUNARG_DIRECT_DRIVER_LOADING_EXTENSION_NAME, VK_LUNARG_DIRECT_DRIVER_LOADING_SPEC_VERSION},
     {VK_EXT_LAYER_SETTINGS_EXTENSION_NAME, VK_EXT_LAYER_SETTINGS_SPEC_VERSION},
@@ -591,6 +592,9 @@ static const std::unordered_map<std::string, uint32_t> device_extension_map = {
     {VK_VALVE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_EXTENSION_NAME,
      VK_VALVE_BUFFER_DEVICE_ADDRESS_ALLOCATION_ALIGNMENT_SPEC_VERSION},
     {VK_NV_YCBCR_IMAGE_MIPMAPS_EXTENSION_NAME, VK_NV_YCBCR_IMAGE_MIPMAPS_SPEC_VERSION},
+    {VK_NV_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_EXTENSION_NAME, VK_NV_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_SPEC_VERSION},
+    {VK_NV_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_EXTENSION_NAME,
+     VK_NV_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_SPEC_VERSION},
     {VK_GOOGLE_HDR_SMPTE_ST_209450_METADATA_EXTENSION_NAME, VK_GOOGLE_HDR_SMPTE_ST_209450_METADATA_SPEC_VERSION},
     {VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_ACCELERATION_STRUCTURE_SPEC_VERSION},
     {VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME, VK_KHR_RAY_TRACING_PIPELINE_SPEC_VERSION},
@@ -2098,6 +2102,10 @@ static VKAPI_ATTR void VKAPI_CALL CmdUpdatePipelineIndirectBufferNV(VkCommandBuf
                                                                     VkPipelineBindPoint pipelineBindPoint, VkPipeline pipeline);
 static VKAPI_ATTR VkDeviceAddress VKAPI_CALL GetPipelineIndirectDeviceAddressNV(VkDevice device,
                                                                                 const VkPipelineIndirectDeviceAddressInfoNV* pInfo);
+static VKAPI_ATTR VkResult VKAPI_CALL GetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize,
+                                                                      void* pData);
+static VKAPI_ATTR VkResult VKAPI_CALL RestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                                      const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo);
 #ifdef VK_USE_PLATFORM_OHOS
 static VKAPI_ATTR VkResult VKAPI_CALL GetNativeBufferPropertiesOHOS(VkDevice device, const struct OH_NativeBuffer* buffer,
                                                                     VkNativeBufferPropertiesOHOS* pProperties);
@@ -3213,6 +3221,8 @@ static const std::unordered_map<std::string, void*> name_to_func_ptr_map = {
     {"vkGetPipelineIndirectMemoryRequirementsNV", (void*)GetPipelineIndirectMemoryRequirementsNV},
     {"vkCmdUpdatePipelineIndirectBufferNV", (void*)CmdUpdatePipelineIndirectBufferNV},
     {"vkGetPipelineIndirectDeviceAddressNV", (void*)GetPipelineIndirectDeviceAddressNV},
+    {"vkGetApplicationDriverStateDataNV", (void*)GetApplicationDriverStateDataNV},
+    {"vkRestoreApplicationDriverStateNV", (void*)RestoreApplicationDriverStateNV},
 #ifdef VK_USE_PLATFORM_OHOS
     {"vkGetNativeBufferPropertiesOHOS", (void*)GetNativeBufferPropertiesOHOS},
     {"vkGetMemoryNativeBufferOHOS", (void*)GetMemoryNativeBufferOHOS},
@@ -6051,6 +6061,16 @@ static VKAPI_ATTR void VKAPI_CALL CmdUpdatePipelineIndirectBufferNV(VkCommandBuf
 
 static VKAPI_ATTR VkDeviceAddress VKAPI_CALL
 GetPipelineIndirectDeviceAddressNV(VkDevice device, const VkPipelineIndirectDeviceAddressInfoNV* pInfo) {
+    return VK_SUCCESS;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL GetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize,
+                                                                      void* pData) {
+    return VK_SUCCESS;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL RestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                                      const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo) {
     return VK_SUCCESS;
 }
 

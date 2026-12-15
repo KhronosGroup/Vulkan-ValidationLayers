@@ -1263,6 +1263,25 @@ virtual void PostCallRecordGetPhysicalDeviceScreenPresentationSupportQNX(VkPhysi
                                                                          struct _screen_window* window,
                                                                          const RecordObject& record_obj) {}
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+virtual bool PreCallValidateGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData,
+                                                            const ErrorObject& error_obj) const {
+    return false;
+}
+virtual void PreCallRecordGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData,
+                                                          const RecordObject& record_obj) {}
+virtual void PostCallRecordGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData,
+                                                           const RecordObject& record_obj) {}
+virtual bool PreCallValidateRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                            const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                            const ErrorObject& error_obj) const {
+    return false;
+}
+virtual void PreCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                          const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                          const RecordObject& record_obj) {}
+virtual void PostCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                           const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                           const RecordObject& record_obj) {}
 virtual bool PreCallValidateGetPhysicalDeviceExternalTensorPropertiesARM(
     VkPhysicalDevice physicalDevice, const VkPhysicalDeviceExternalTensorInfoARM* pExternalTensorInfo,
     VkExternalTensorPropertiesARM* pExternalTensorProperties, const ErrorObject& error_obj) const {

@@ -64,6 +64,8 @@ enum class Feature {
     amigoProfiling,
     // VkPhysicalDeviceAntiLagFeaturesAMD
     antiLag,
+    // VkPhysicalDeviceApplicationDriverStateFeaturesNV
+    applicationDriverState,
     // VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT
     attachmentFeedbackLoopDynamicState,
     // VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT
@@ -1094,12 +1096,16 @@ enum class Feature {
     videoDecodeVP9,
     // VkPhysicalDeviceVideoEncodeAV1FeaturesKHR
     videoEncodeAV1,
+    // VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV
+    videoEncodeDownsampledPictures,
     // VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR
     videoEncodeFeedback2,
     // VkPhysicalDeviceVideoEncodeIntraRefreshFeaturesKHR
     videoEncodeIntraRefresh,
     // VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR
     videoEncodeQuantizationMap,
+    // VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV
+    videoEncodeRateLimitedQuantizationMap,
     // VkPhysicalDeviceVideoEncodeRgbConversionFeaturesVALVE
     videoEncodeRgbConversion,
     // VkPhysicalDeviceVideoMaintenance1FeaturesKHR

@@ -554,6 +554,7 @@ const char* String(Func func) {
     {"vkGetAccelerationStructureMemoryRequirementsNV", 47},
     {"vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT", 57},
     {"vkGetAndroidHardwareBufferPropertiesANDROID", 44},
+    {"vkGetApplicationDriverStateDataNV", 34},
     {"vkGetBufferCollectionPropertiesFUCHSIA", 39},
     {"vkGetBufferDeviceAddress", 25},
     {"vkGetBufferDeviceAddressEXT", 28},
@@ -837,6 +838,7 @@ const char* String(Func func) {
     {"vkResetGpaSessionAMD", 21},
     {"vkResetQueryPool", 17},
     {"vkResetQueryPoolEXT", 20},
+    {"vkRestoreApplicationDriverStateNV", 34},
     {"vkSetBufferCollectionBufferConstraintsFUCHSIA", 46},
     {"vkSetBufferCollectionImageConstraintsFUCHSIA", 45},
     {"vkSetDebugUtilsObjectNameEXT", 29},
@@ -931,6 +933,7 @@ const char* String(Struct structure) {
     {"VkAndroidSurfaceCreateInfoKHR", 30},
     {"VkAntiLagDataAMD", 17},
     {"VkAntiLagPresentationInfoAMD", 29},
+    {"VkApplicationDriverStateRestoreInfoNV", 38},
     {"VkApplicationInfo", 18},
     {"VkAttachmentDescription", 24},
     {"VkAttachmentDescription2", 25},
@@ -1501,6 +1504,8 @@ const char* String(Struct structure) {
     {"VkPhysicalDeviceAddressBindingReportFeaturesEXT", 48},
     {"VkPhysicalDeviceAmigoProfilingFeaturesSEC", 42},
     {"VkPhysicalDeviceAntiLagFeaturesAMD", 35},
+    {"VkPhysicalDeviceApplicationDriverStateFeaturesNV", 49},
+    {"VkPhysicalDeviceApplicationDriverStatePropertiesNV", 51},
     {"VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT", 62},
     {"VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT", 56},
     {"VkPhysicalDeviceBlendOperationAdvancedFeaturesEXT", 50},
@@ -1911,10 +1916,12 @@ const char* String(Struct structure) {
     {"VkPhysicalDeviceVertexInputDynamicStateFeaturesEXT", 51},
     {"VkPhysicalDeviceVideoDecodeVP9FeaturesKHR", 42},
     {"VkPhysicalDeviceVideoEncodeAV1FeaturesKHR", 42},
+    {"VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV", 57},
     {"VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR", 48},
     {"VkPhysicalDeviceVideoEncodeIntraRefreshFeaturesKHR", 51},
     {"VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR", 47},
     {"VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR", 54},
+    {"VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV", 64},
     {"VkPhysicalDeviceVideoEncodeRgbConversionFeaturesVALVE", 54},
     {"VkPhysicalDeviceVideoFormatInfoKHR", 35},
     {"VkPhysicalDeviceVideoMaintenance1FeaturesKHR", 45},
@@ -2268,6 +2275,10 @@ const char* String(Struct structure) {
     {"VkVideoEncodeAV1SessionCreateInfoKHR", 37},
     {"VkVideoEncodeAV1SessionParametersCreateInfoKHR", 47},
     {"VkVideoEncodeCapabilitiesKHR", 29},
+    {"VkVideoEncodeDownsampledPictureImageCreateInfoNV", 49},
+    {"VkVideoEncodeDownsampledPicturesCapabilitiesNV", 47},
+    {"VkVideoEncodeDownsampledPicturesInfoNV", 39},
+    {"VkVideoEncodeDownsampledPicturesSessionCreateInfoNV", 52},
     {"VkVideoEncodeFeedback2CapabilitiesKHR", 38},
     {"VkVideoEncodeH264CapabilitiesKHR", 33},
     {"VkVideoEncodeH264DpbSlotInfoKHR", 32},
@@ -2307,6 +2318,7 @@ const char* String(Struct structure) {
     {"VkVideoEncodeIntraRefreshCapabilitiesKHR", 41},
     {"VkVideoEncodeIntraRefreshInfoKHR", 33},
     {"VkVideoEncodeProfileRgbConversionInfoVALVE", 43},
+    {"VkVideoEncodeQualityLevelDownsampledPicturesPropertiesNV", 57},
     {"VkVideoEncodeQualityLevelInfoKHR", 33},
     {"VkVideoEncodeQualityLevelPropertiesKHR", 39},
     {"VkVideoEncodeQuantizationMapCapabilitiesKHR", 44},
@@ -2314,6 +2326,8 @@ const char* String(Struct structure) {
     {"VkVideoEncodeQuantizationMapSessionParametersCreateInfoKHR", 59},
     {"VkVideoEncodeRateControlInfoKHR", 32},
     {"VkVideoEncodeRateControlLayerInfoKHR", 37},
+    {"VkVideoEncodeRateLimitedQuantizationMapCapabilitiesNV", 54},
+    {"VkVideoEncodeRateLimitedQuantizationMapInfoNV", 46},
     {"VkVideoEncodeRgbConversionCapabilitiesVALVE", 44},
     {"VkVideoEncodeSessionIntraRefreshCreateInfoKHR", 46},
     {"VkVideoEncodeSessionParametersFeedbackInfoKHR", 46},
@@ -2428,6 +2442,7 @@ const char* String(Field field) {
     {"antiLag", 8},
     {"anyHitShader", 13},
     {"apiVersion", 11},
+    {"applicationDriverState", 23},
     {"applicationNameOffset", 22},
     {"applicationVersion", 19},
     {"apronSize", 10},
@@ -2870,6 +2885,9 @@ const char* String(Field field) {
     {"displayProperties", 18},
     {"divisor", 8},
     {"domainOrigin", 13},
+    {"downsampleFactors", 18},
+    {"downsampledInputPictureCount", 29},
+    {"downsampledPictureGranularity", 30},
     {"dpy", 4},
     {"drawCount", 10},
     {"drawIndirectCount", 18},
@@ -2880,6 +2898,7 @@ const char* String(Field field) {
     {"driverInfo", 11},
     {"driverName", 11},
     {"driverStartTimeUs", 18},
+    {"driverStateCompatUUID", 22},
     {"driverUUID", 11},
     {"driverVersion", 14},
     {"drmFd", 6},
@@ -3046,6 +3065,7 @@ const char* String(Field field) {
     {"filmGrainSupport", 17},
     {"filter", 7},
     {"filterCenter", 13},
+    {"filterClass", 12},
     {"filterCubic", 12},
     {"filterCubicMinmax", 18},
     {"filterMinmaxImageComponentMapping", 34},
@@ -3854,6 +3874,7 @@ const char* String(Field field) {
     {"minDepthClamp", 14},
     {"minDstExtent", 13},
     {"minDstPosition", 15},
+    {"minEncodeInputCodedExtent", 26},
     {"minFilter", 10},
     {"minFragmentDensityTexelSize", 28},
     {"minFragmentShadingRateAttachmentTexelSize", 42},
@@ -4180,6 +4201,7 @@ const char* String(Field field) {
     {"pDisplayPowerInfo", 18},
     {"pDisplayTimingProperties", 25},
     {"pDisplays", 10},
+    {"pDownsampledInputPictures", 26},
     {"pDrivers", 9},
     {"pDrmFormatModifierProperties", 29},
     {"pDrmFormatModifiers", 20},
@@ -4464,6 +4486,8 @@ const char* String(Field field) {
     {"pResourceHeapBindInfo", 22},
     {"pResourceInfos", 15},
     {"pResources", 11},
+    {"pRestoreData", 13},
+    {"pRestoreInfo", 13},
     {"pResult", 8},
     {"pResults", 9},
     {"pSampleID", 10},
@@ -4768,6 +4792,7 @@ const char* String(Field field) {
     {"preferredRateControlFlags", 26},
     {"preferredRateControlLayerCount", 31},
     {"preferredRateControlMode", 25},
+    {"preferredReferenceSource", 25},
     {"preferredSingleReferenceNameMask", 33},
     {"preferredStdEntropyCodingModeFlag", 34},
     {"preferredSubLayerCount", 23},
@@ -4776,6 +4801,7 @@ const char* String(Field field) {
     {"prefersCompactPrimitiveOutput", 30},
     {"prefersCompactVertexOutput", 27},
     {"prefersDedicatedAllocation", 27},
+    {"prefersDownsampledPictures", 27},
     {"prefersGopRemainingFrames", 26},
     {"prefersLocalInvocationPrimitiveOutput", 38},
     {"prefersLocalInvocationVertexOutput", 35},
@@ -4918,6 +4944,8 @@ const char* String(Field field) {
     {"rateControlGroup", 17},
     {"rateControlMode", 16},
     {"rateControlModes", 17},
+    {"rateLimited", 12},
+    {"rateLimitedDeltaFlags", 22},
     {"rayQuery", 9},
     {"rayTracingInvocationReorder", 28},
     {"rayTracingInvocationReorderReorderingHint", 42},
@@ -4945,6 +4973,7 @@ const char* String(Field field) {
     {"referenceNameSlotIndices", 25},
     {"referencePictureFormat", 23},
     {"referenceSlotCount", 19},
+    {"referenceSource", 16},
     {"refreshDuration", 16},
     {"refreshInterval", 16},
     {"refreshRate", 12},
@@ -4968,6 +4997,7 @@ const char* String(Field field) {
     {"representativeFragmentTest", 27},
     {"representativeFragmentTestEnable", 33},
     {"requestIndex", 13},
+    {"requiredComponents", 19},
     {"requiredFormatFeatures", 23},
     {"requiredSubgroupSize", 21},
     {"requiredSubgroupSizeStages", 27},
@@ -4995,6 +5025,7 @@ const char* String(Field field) {
     {"resourceMask", 13},
     {"resourceOffset", 15},
     {"resourceUsage", 14},
+    {"restoreDataSize", 16},
     {"resultIndex", 12},
     {"resultSubIndex", 15},
     {"resultType", 11},
@@ -5463,6 +5494,7 @@ const char* String(Field field) {
     {"supportedAlpha", 15},
     {"supportedCompositeAlpha", 24},
     {"supportedDepthResolveModes", 27},
+    {"supportedDownsampleFactors", 27},
     {"supportedEncodeFeedbackFlags", 29},
     {"supportedHintGridSizes", 23},
     {"supportedImageAlignmentMask", 28},
@@ -5477,6 +5509,7 @@ const char* String(Field field) {
     {"supportedPresentGravityY", 25},
     {"supportedPresentScaling", 24},
     {"supportedQueues", 16},
+    {"supportedReferenceSources", 26},
     {"supportedStages", 16},
     {"supportedStencilResolveModes", 29},
     {"supportedSurfaceCounters", 25},
@@ -5636,6 +5669,7 @@ const char* String(Field field) {
     {"useMaxQp", 9},
     {"useMinQIndex", 13},
     {"useMinQp", 9},
+    {"usedDownsampleFactors", 22},
     {"uuid", 5},
     {"validationCache", 16},
     {"value", 6},
@@ -5682,9 +5716,11 @@ const char* String(Field field) {
     {"videoContentHints", 18},
     {"videoDecodeVP9", 15},
     {"videoEncodeAV1", 15},
+    {"videoEncodeDownsampledPictures", 31},
     {"videoEncodeFeedback2", 21},
     {"videoEncodeIntraRefresh", 24},
     {"videoEncodeQuantizationMap", 27},
+    {"videoEncodeRateLimitedQuantizationMap", 38},
     {"videoEncodeRgbConversion", 25},
     {"videoMaintenance1", 18},
     {"videoMaintenance2", 18},
@@ -5923,6 +5959,7 @@ const char* String(Enum value) {
     {"VkVertexInputRate", 18},
     {"VkVideoEncodeAV1PredictionModeKHR", 34},
     {"VkVideoEncodeAV1RateControlGroupKHR", 36},
+    {"VkVideoEncodeDownsamplingFilterClassNV", 39},
     {"VkVideoEncodeTuningModeKHR", 27},
     {"VkViewportCoordinateSwizzleNV", 30},
     };
@@ -6092,6 +6129,10 @@ const char* String(FlagBitmask value) {
     {"VkVideoEncodeAV1SuperblockSizeFlagBitsKHR", 42},
     {"VkVideoEncodeCapabilityFlagBitsKHR", 35},
     {"VkVideoEncodeContentFlagBitsKHR", 32},
+    {"VkVideoEncodeDownsampleFactorFlagBitsNV", 40},
+    {"VkVideoEncodeDownsampledPictureComponentFlagBitsNV", 51},
+    {"VkVideoEncodeDownsampledPicturesCapabilityFlagBitsNV", 53},
+    {"VkVideoEncodeDownsampledReferenceSourceFlagBitsNV", 50},
     {"VkVideoEncodeFeedbackFlagBitsKHR", 33},
     {"VkVideoEncodeFlagBitsKHR", 25},
     {"VkVideoEncodeH264CapabilityFlagBitsKHR", 39},
@@ -6105,6 +6146,7 @@ const char* String(FlagBitmask value) {
     {"VkVideoEncodeIntraRefreshModeFlagBitsKHR", 41},
     {"VkVideoEncodePerPartitionFeedbackFlagBitsKHR", 45},
     {"VkVideoEncodeRateControlModeFlagBitsKHR", 40},
+    {"VkVideoEncodeRateLimitedQuantizationMapFlagBitsNV", 50},
     {"VkVideoEncodeRgbChromaOffsetFlagBitsVALVE", 42},
     {"VkVideoEncodeRgbModelConversionFlagBitsVALVE", 45},
     {"VkVideoEncodeRgbRangeCompressionFlagBitsVALVE", 46},
@@ -6502,6 +6544,7 @@ const char* String(Extension extension) {
     {"VK_NVX_image_view_handle", 25},
     {"VK_NVX_multiview_per_view_attributes", 37},
     {"VK_NV_acquire_winrt_display", 28},
+    {"VK_NV_application_driver_state", 31},
     {"VK_NV_clip_space_w_scaling", 27},
     {"VK_NV_cluster_acceleration_structure", 37},
     {"VK_NV_command_buffer_inheritance", 33},
@@ -6565,6 +6608,8 @@ const char* String(Extension extension) {
     {"VK_NV_shader_sm_builtins", 25},
     {"VK_NV_shader_subgroup_partitioned", 34},
     {"VK_NV_shading_rate_image", 25},
+    {"VK_NV_video_encode_downsampled_pictures", 40},
+    {"VK_NV_video_encode_rate_limited_quantization_map", 49},
     {"VK_NV_viewport_array2", 22},
     {"VK_NV_viewport_swizzle", 23},
     {"VK_NV_win32_keyed_mutex", 24},
@@ -6791,6 +6836,7 @@ bool IsFieldPointer(Field field) {
     case Field::pDisplayPowerInfo:
     case Field::pDisplayTimingProperties:
     case Field::pDisplays:
+    case Field::pDownsampledInputPictures:
     case Field::pDrivers:
     case Field::pDrmFormatModifierProperties:
     case Field::pDrmFormatModifiers:
@@ -7075,6 +7121,8 @@ bool IsFieldPointer(Field field) {
     case Field::pResourceHeapBindInfo:
     case Field::pResourceInfos:
     case Field::pResources:
+    case Field::pRestoreData:
+    case Field::pRestoreInfo:
     case Field::pResult:
     case Field::pResults:
     case Field::pSampleID:
@@ -9203,6 +9251,12 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkAccelerationStructureGeometrySpheresDataNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINEAR_COLOR_ATTACHMENT_FEATURES_NV:
        return Struct::VkPhysicalDeviceLinearColorAttachmentFeaturesNV;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_FEATURES_NV:
+       return Struct::VkPhysicalDeviceApplicationDriverStateFeaturesNV;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_APPLICATION_DRIVER_STATE_PROPERTIES_NV:
+       return Struct::VkPhysicalDeviceApplicationDriverStatePropertiesNV;
+    case VK_STRUCTURE_TYPE_APPLICATION_DRIVER_STATE_RESTORE_INFO_NV:
+       return Struct::VkApplicationDriverStateRestoreInfoNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_COMPRESSION_CONTROL_SWAPCHAIN_FEATURES_EXT:
        return Struct::VkPhysicalDeviceImageCompressionControlSwapchainFeaturesEXT;
     case VK_STRUCTURE_TYPE_IMAGE_VIEW_SAMPLE_WEIGHT_CREATE_INFO_QCOM:
@@ -9751,6 +9805,24 @@ Struct StypeToStruct(VkStructureType stype) {
        return Struct::VkPhysicalDeviceYcbcrImageMipmapsFeaturesNV;
     case VK_STRUCTURE_TYPE_YCBCR_IMAGE_MIPMAPS_IMAGE_FORMAT_PROPERTIES_NV:
        return Struct::VkYcbcrImageMipmapsImageFormatPropertiesNV;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_FEATURES_NV:
+       return Struct::VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_CAPABILITIES_NV:
+       return Struct::VkVideoEncodeDownsampledPicturesCapabilitiesNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_QUALITY_LEVEL_DOWNSAMPLED_PICTURES_PROPERTIES_NV:
+       return Struct::VkVideoEncodeQualityLevelDownsampledPicturesPropertiesNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_INFO_NV:
+       return Struct::VkVideoEncodeDownsampledPicturesInfoNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURES_SESSION_CREATE_INFO_NV:
+       return Struct::VkVideoEncodeDownsampledPicturesSessionCreateInfoNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_DOWNSAMPLED_PICTURE_IMAGE_CREATE_INFO_NV:
+       return Struct::VkVideoEncodeDownsampledPictureImageCreateInfoNV;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_FEATURES_NV:
+       return Struct::VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_CAPABILITIES_NV:
+       return Struct::VkVideoEncodeRateLimitedQuantizationMapCapabilitiesNV;
+    case VK_STRUCTURE_TYPE_VIDEO_ENCODE_RATE_LIMITED_QUANTIZATION_MAP_INFO_NV:
+       return Struct::VkVideoEncodeRateLimitedQuantizationMapInfoNV;
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HDR_SMPTE_ST_209450_FEATURES_GOOGLE:
        return Struct::VkPhysicalDeviceHdrSmpteSt209450FeaturesGOOGLE;
     case VK_STRUCTURE_TYPE_HDR_SMPTE_ST_209450_GOOGLE:

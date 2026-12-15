@@ -7986,6 +7986,13 @@ bool Device::PreCallValidateGetPipelineIndirectDeviceAddressNV(VkDevice device, 
 
     return skip;
 }
+
+// vkGetApplicationDriverStateDataNV:
+// Checked by chassis: physicalDevice: "VUID-vkGetApplicationDriverStateDataNV-physicalDevice-parameter"
+
+// vkRestoreApplicationDriverStateNV:
+// Checked by chassis: physicalDevice: "VUID-vkRestoreApplicationDriverStateNV-physicalDevice-parameter"
+
 #ifdef VK_USE_PLATFORM_OHOS
 
 // vkGetNativeBufferPropertiesOHOS:

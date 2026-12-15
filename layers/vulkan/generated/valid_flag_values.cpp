@@ -1199,6 +1199,12 @@ vvl::Extensions stateless::Context::IsValidFlagValue(vvl::FlagBitmask flag_bitma
                     return {vvl::Extension::_VK_KHR_video_maintenance2};
                 }
             }
+            if (value & (VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_DOWNSAMPLED_PICTURES_BIT_NV)) {
+                if ((instance_function && !IsExtSupported(extensions.vk_nv_video_encode_downsampled_pictures)) ||
+                    (!instance_function && !IsExtEnabled(extensions.vk_nv_video_encode_downsampled_pictures))) {
+                    return {vvl::Extension::_VK_NV_video_encode_downsampled_pictures};
+                }
+            }
             return {};
         case vvl::FlagBitmask::VkVideoSessionParametersCreateFlagBitsKHR:
             if (value & (VK_VIDEO_SESSION_PARAMETERS_CREATE_QUANTIZATION_MAP_COMPATIBLE_BIT_KHR)) {
@@ -1902,6 +1908,12 @@ std::string stateless::Context::DescribeFlagBitmaskValue(vvl::FlagBitmask flag_b
             return string_VkDataGraphOpticalFlowExecuteFlagsARM(value);
         case vvl::FlagBitmask::VkCooperativeMatrixFlagBitsEXT:
             return string_VkCooperativeMatrixFlagsEXT(value);
+        case vvl::FlagBitmask::VkVideoEncodeDownsampledReferenceSourceFlagBitsNV:
+            return string_VkVideoEncodeDownsampledReferenceSourceFlagsNV(value);
+        case vvl::FlagBitmask::VkVideoEncodeDownsampleFactorFlagBitsNV:
+            return string_VkVideoEncodeDownsampleFactorFlagsNV(value);
+        case vvl::FlagBitmask::VkVideoEncodeDownsampledPictureComponentFlagBitsNV:
+            return string_VkVideoEncodeDownsampledPictureComponentFlagsNV(value);
 
         default:
             std::ostringstream ss;

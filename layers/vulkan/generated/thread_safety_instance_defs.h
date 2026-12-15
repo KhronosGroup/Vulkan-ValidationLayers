@@ -407,6 +407,14 @@ void PostCallRecordCreateScreenSurfaceQNX(VkInstance instance, const VkScreenSur
                                           const RecordObject& record_obj) override;
 
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+void PreCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                  const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                  const RecordObject& record_obj) override;
+
+void PostCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                   const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                   const RecordObject& record_obj) override;
+
 #ifdef VK_USE_PLATFORM_OHOS
 void PreCallRecordCreateSurfaceOHOS(VkInstance instance, const VkSurfaceCreateInfoOHOS* pCreateInfo,
                                     const VkAllocationCallbacks* pAllocator, VkSurfaceKHR* pSurface,

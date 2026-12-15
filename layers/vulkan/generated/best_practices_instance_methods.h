@@ -322,6 +322,13 @@ void PostCallRecordCreateScreenSurfaceQNX(VkInstance instance, const VkScreenSur
                                           const RecordObject& record_obj) override;
 
 #endif  // VK_USE_PLATFORM_SCREEN_QNX
+void PostCallRecordGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData,
+                                                   const RecordObject& record_obj) override;
+
+void PostCallRecordRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                   const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo,
+                                                   const RecordObject& record_obj) override;
+
 void PostCallRecordGetPhysicalDeviceOpticalFlowImageFormatsNV(VkPhysicalDevice physicalDevice,
                                                               const VkOpticalFlowImageFormatInfoNV* pOpticalFlowImageFormatInfo,
                                                               uint32_t* pFormatCount,

@@ -64,6 +64,8 @@ struct DeviceFeatures {
     bool amigoProfiling;
     // VkPhysicalDeviceAntiLagFeaturesAMD
     bool antiLag;
+    // VkPhysicalDeviceApplicationDriverStateFeaturesNV
+    bool applicationDriverState;
     // VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT
     bool attachmentFeedbackLoopDynamicState;
     // VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT
@@ -1100,12 +1102,16 @@ struct DeviceFeatures {
     bool videoDecodeVP9;
     // VkPhysicalDeviceVideoEncodeAV1FeaturesKHR
     bool videoEncodeAV1;
+    // VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV
+    bool videoEncodeDownsampledPictures;
     // VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR
     bool videoEncodeFeedback2;
     // VkPhysicalDeviceVideoEncodeIntraRefreshFeaturesKHR
     bool videoEncodeIntraRefresh;
     // VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR
     bool videoEncodeQuantizationMap;
+    // VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV
+    bool videoEncodeRateLimitedQuantizationMap;
     // VkPhysicalDeviceVideoEncodeRgbConversionFeaturesVALVE
     bool videoEncodeRgbConversion;
     // VkPhysicalDeviceVideoMaintenance1FeaturesKHR

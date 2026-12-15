@@ -400,6 +400,21 @@ FeatureAndName AddFeature(APIVersion api_version, vkt::Feature feature, void** i
             return {&vk_struct->antiLag, "VkPhysicalDeviceAntiLagFeaturesAMD::antiLag"};
         }
 
+        case Feature::applicationDriverState: {
+            auto vk_struct = const_cast<VkPhysicalDeviceApplicationDriverStateFeaturesNV*>(
+                vku::FindStructInPNextChain<VkPhysicalDeviceApplicationDriverStateFeaturesNV>(*inout_pnext_chain));
+            if (!vk_struct) {
+                vk_struct = new VkPhysicalDeviceApplicationDriverStateFeaturesNV;
+                *vk_struct = vku::InitStructHelper();
+                if (*inout_pnext_chain) {
+                    vvl::PnextChainAdd(*inout_pnext_chain, vk_struct);
+                } else {
+                    *inout_pnext_chain = vk_struct;
+                }
+            }
+            return {&vk_struct->applicationDriverState, "VkPhysicalDeviceApplicationDriverStateFeaturesNV::applicationDriverState"};
+        }
+
         case Feature::attachmentFeedbackLoopDynamicState: {
             auto vk_struct = const_cast<VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT*>(
                 vku::FindStructInPNextChain<VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT>(*inout_pnext_chain));
@@ -8581,6 +8596,22 @@ FeatureAndName AddFeature(APIVersion api_version, vkt::Feature feature, void** i
             return {&vk_struct->videoEncodeAV1, "VkPhysicalDeviceVideoEncodeAV1FeaturesKHR::videoEncodeAV1"};
         }
 
+        case Feature::videoEncodeDownsampledPictures: {
+            auto vk_struct = const_cast<VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV*>(
+                vku::FindStructInPNextChain<VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV>(*inout_pnext_chain));
+            if (!vk_struct) {
+                vk_struct = new VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV;
+                *vk_struct = vku::InitStructHelper();
+                if (*inout_pnext_chain) {
+                    vvl::PnextChainAdd(*inout_pnext_chain, vk_struct);
+                } else {
+                    *inout_pnext_chain = vk_struct;
+                }
+            }
+            return {&vk_struct->videoEncodeDownsampledPictures,
+                    "VkPhysicalDeviceVideoEncodeDownsampledPicturesFeaturesNV::videoEncodeDownsampledPictures"};
+        }
+
         case Feature::videoEncodeFeedback2: {
             auto vk_struct = const_cast<VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR*>(
                 vku::FindStructInPNextChain<VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR>(*inout_pnext_chain));
@@ -8626,6 +8657,22 @@ FeatureAndName AddFeature(APIVersion api_version, vkt::Feature feature, void** i
             }
             return {&vk_struct->videoEncodeQuantizationMap,
                     "VkPhysicalDeviceVideoEncodeQuantizationMapFeaturesKHR::videoEncodeQuantizationMap"};
+        }
+
+        case Feature::videoEncodeRateLimitedQuantizationMap: {
+            auto vk_struct = const_cast<VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV*>(
+                vku::FindStructInPNextChain<VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV>(*inout_pnext_chain));
+            if (!vk_struct) {
+                vk_struct = new VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV;
+                *vk_struct = vku::InitStructHelper();
+                if (*inout_pnext_chain) {
+                    vvl::PnextChainAdd(*inout_pnext_chain, vk_struct);
+                } else {
+                    *inout_pnext_chain = vk_struct;
+                }
+            }
+            return {&vk_struct->videoEncodeRateLimitedQuantizationMap,
+                    "VkPhysicalDeviceVideoEncodeRateLimitedQuantizationMapFeaturesNV::videoEncodeRateLimitedQuantizationMap"};
         }
 
         case Feature::videoEncodeRgbConversion: {

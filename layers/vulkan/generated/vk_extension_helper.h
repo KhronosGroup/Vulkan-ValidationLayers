@@ -125,6 +125,7 @@ struct InstanceExtensions {
     ExtEnabled vk_ext_acquire_drm_display{kNotSupported};
     ExtEnabled vk_ext_directfb_surface{kNotSupported};
     ExtEnabled vk_qnx_screen_surface{kNotSupported};
+    ExtEnabled vk_nv_application_driver_state{kNotSupported};
     ExtEnabled vk_google_surfaceless_query{kNotSupported};
     ExtEnabled vk_lunarg_direct_driver_loading{kNotSupported};
     ExtEnabled vk_ext_layer_settings{kNotSupported};
@@ -595,6 +596,8 @@ struct DeviceExtensions : public InstanceExtensions {
     ExtEnabled vk_intel_device_info{kNotSupported};
     ExtEnabled vk_valve_buffer_device_address_allocation_alignment{kNotSupported};
     ExtEnabled vk_nv_ycbcr_image_mipmaps{kNotSupported};
+    ExtEnabled vk_nv_video_encode_downsampled_pictures{kNotSupported};
+    ExtEnabled vk_nv_video_encode_rate_limited_quantization_map{kNotSupported};
     ExtEnabled vk_google_hdr_smpte_st_209450_metadata{kNotSupported};
     ExtEnabled vk_khr_acceleration_structure{kNotSupported};
     ExtEnabled vk_khr_ray_tracing_pipeline{kNotSupported};
@@ -668,6 +671,7 @@ constexpr bool IsInstanceExtension(vvl::Extension extension) {
         case vvl::Extension::_VK_EXT_acquire_drm_display:
         case vvl::Extension::_VK_EXT_directfb_surface:
         case vvl::Extension::_VK_QNX_screen_surface:
+        case vvl::Extension::_VK_NV_application_driver_state:
         case vvl::Extension::_VK_GOOGLE_surfaceless_query:
         case vvl::Extension::_VK_LUNARG_direct_driver_loading:
         case vvl::Extension::_VK_EXT_layer_settings:
@@ -1120,6 +1124,8 @@ constexpr bool IsDeviceExtension(vvl::Extension extension) {
         case vvl::Extension::_VK_INTEL_device_info:
         case vvl::Extension::_VK_VALVE_buffer_device_address_allocation_alignment:
         case vvl::Extension::_VK_NV_ycbcr_image_mipmaps:
+        case vvl::Extension::_VK_NV_video_encode_downsampled_pictures:
+        case vvl::Extension::_VK_NV_video_encode_rate_limited_quantization_map:
         case vvl::Extension::_VK_GOOGLE_hdr_smpte_st_209450_metadata:
         case vvl::Extension::_VK_KHR_acceleration_structure:
         case vvl::Extension::_VK_KHR_ray_tracing_pipeline:

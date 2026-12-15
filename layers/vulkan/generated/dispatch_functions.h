@@ -4224,6 +4224,17 @@ static inline VkDeviceAddress DispatchGetPipelineIndirectDeviceAddressNV(VkDevic
     auto dispatch = vvl::GetDispatchDevice(device);
     return dispatch->GetPipelineIndirectDeviceAddressNV(device, pInfo);
 }
+
+static inline VkResult DispatchGetApplicationDriverStateDataNV(VkPhysicalDevice physicalDevice, size_t* pDataSize, void* pData) {
+    auto dispatch = vvl::GetDispatchInstance(physicalDevice);
+    return dispatch->GetApplicationDriverStateDataNV(physicalDevice, pDataSize, pData);
+}
+
+static inline VkResult DispatchRestoreApplicationDriverStateNV(VkPhysicalDevice physicalDevice,
+                                                               const VkApplicationDriverStateRestoreInfoNV* pRestoreInfo) {
+    auto dispatch = vvl::GetDispatchInstance(physicalDevice);
+    return dispatch->RestoreApplicationDriverStateNV(physicalDevice, pRestoreInfo);
+}
 #ifdef VK_USE_PLATFORM_OHOS
 
 static inline VkResult DispatchGetNativeBufferPropertiesOHOS(VkDevice device, const struct OH_NativeBuffer* buffer,
