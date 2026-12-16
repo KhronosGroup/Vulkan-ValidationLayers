@@ -108,9 +108,7 @@ static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::ImageDescript
 }
 
 static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::TensorDescriptor& desc) {
-    auto tensor_view_state = static_cast<const vvl::TensorView*>(desc.GetTensorViewState());
-    return shader::DescriptorEncoding(DescriptorClass::Tensor,
-                                      tensor_view_state ? tensor_view_state->GetId() : shader::kNullDescriptor);
+    return shader::DescriptorEncoding(DescriptorClass::Tensor, GetId(desc.GetTensorViewState()));
 }
 
 static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::SamplerDescriptor& desc) {
@@ -161,8 +159,7 @@ static shader::DescriptorEncoding GetDescriptorEncoding(const vvl::MutableDescri
             return shader::DescriptorEncoding(DescriptorClass::Image, GetId(desc.GetSharedImageViewState().get()));
         }
         case DescriptorClass::Tensor: {
-            auto tensor_state = std::static_pointer_cast<const vvl::Tensor>(desc.GetSharedTensor());
-            return shader::DescriptorEncoding(desc_class, tensor_state ? tensor_state->GetId() : shader::kNullDescriptor);
+            return shader::DescriptorEncoding(desc_class, GetId(desc.GetSharedTensorView().get()));
         }
         case DescriptorClass::AccelerationStructure: {
             const uint32_t id = GetId(desc.GetAccelerationStructureStateKHR());
