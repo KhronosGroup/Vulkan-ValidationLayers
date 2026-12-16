@@ -38,7 +38,6 @@ class SpirvGrammarHelperOutputGenerator(BaseGenerator):
         self.typeOps = [] # OpType*
         self.cooperativeMatrixList = []
         self.rayFlagsList = []
-        self.fpEncodingList = []
         self.provisionalList = []
         # Need range to be large as largest possible operand index
         # This is done to make it easier to group switch case of same value
@@ -97,7 +96,6 @@ class SpirvGrammarHelperOutputGenerator(BaseGenerator):
 
                 self.addToStringList(operandKind, 'CooperativeMatrixOperands', self.cooperativeMatrixList, ['NoneKHR'])
                 self.addToStringList(operandKind, 'RayFlags', self.rayFlagsList, ['NoneKHR'])
-                self.addToStringList(operandKind, 'FPEncoding', self.fpEncodingList)
 
                 if 'enumerants' in operandKind:
                     for enum in operandKind['enumerants']:
@@ -270,7 +268,6 @@ class SpirvGrammarHelperOutputGenerator(BaseGenerator):
 
             std::string string_SpvCooperativeMatrixOperands(uint32_t mask);
             std::string string_SpvRayFlagsMask(uint32_t mask);
-            const char* string_SpvFPEncoding(spv::FPEncoding value);
             ''')
 
         # \n is not allowed in f-string until 3.12
@@ -551,16 +548,6 @@ class SpirvGrammarHelperOutputGenerator(BaseGenerator):
                     }}
                 }}
                 return ret;
-            }}
-
-            const char* string_SpvFPEncoding(spv::FPEncoding value) {{
-                switch(value) {{
-            {"".join([f"""        case spv::FPEncoding{x}:
-                        return "{x}";
-            """ for x in self.fpEncodingList if x not in self.provisionalList])}
-                    default:
-                        return "IEEE-754";  // default for 16-bit
-                }}
             }}
             ''')
 

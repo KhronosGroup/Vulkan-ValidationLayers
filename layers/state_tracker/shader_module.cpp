@@ -1744,7 +1744,7 @@ std::string Module::DescribeTypeInstruction(const Instruction& type_instr) const
     ss << "[" << string_NumericType(numeric_type) << ", " << bit_width;
     // Currently (in SPIR-V) 8-bit floats must have an encoding, 16-bit can have it
     if (numeric_type == NumericTypeFloat && (bit_width == 8 || bit_width == 16)) {
-        ss << ", " << string_SpvFPEncoding(encoding);
+        ss << ", " << spv::FPEncodingToString(encoding);
     }
     ss << "]";
     return ss.str();

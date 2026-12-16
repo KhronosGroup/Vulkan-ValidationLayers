@@ -32,7 +32,6 @@
 
 std::string string_SpvCooperativeMatrixOperands(uint32_t mask);
 std::string string_SpvRayFlagsMask(uint32_t mask);
-const char* string_SpvFPEncoding(spv::FPEncoding value);
 
 // Any non supported operation will be covered with other VUs
 static constexpr bool AtomicOperation(uint32_t opcode) {
