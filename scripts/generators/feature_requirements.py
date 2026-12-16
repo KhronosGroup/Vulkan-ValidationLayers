@@ -49,6 +49,7 @@ class FeatureRequirementsGenerator(BaseGenerator):
             ('VkPhysicalDeviceBufferDeviceAddressFeaturesEXT', 'bufferDeviceAddressMultiDevice'): 'bufferDeviceAddressMultiDeviceEXT',
             ('VkPhysicalDeviceDeviceGeneratedCommandsFeaturesNV', 'deviceGeneratedCommands'): 'deviceGeneratedCommandsNV',
             ('VkPhysicalDeviceOpacityMicromapFeaturesEXT', 'micromap'): 'micromapEXT',
+            ('VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD', 'shaderEarlyAndLateFragmentTests'): 'shaderEarlyAndLateFragmentTestsAMD',
         }
 
     def generate(self):

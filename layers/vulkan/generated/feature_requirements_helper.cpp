@@ -6856,7 +6856,7 @@ FeatureAndName AddFeature(APIVersion api_version, vkt::Feature feature, void** i
                 }
                 return {&vk_struct->shaderDrawParameters, "VkPhysicalDeviceShaderDrawParametersFeatures::shaderDrawParameters"};
             }
-        case Feature::shaderEarlyAndLateFragmentTests: {
+        case Feature::shaderEarlyAndLateFragmentTestsAMD: {
             auto vk_struct = const_cast<VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD*>(
                 vku::FindStructInPNextChain<VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD>(*inout_pnext_chain));
             if (!vk_struct) {
@@ -6870,6 +6870,22 @@ FeatureAndName AddFeature(APIVersion api_version, vkt::Feature feature, void** i
             }
             return {&vk_struct->shaderEarlyAndLateFragmentTests,
                     "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD::shaderEarlyAndLateFragmentTests"};
+        }
+
+        case Feature::shaderEarlyAndLateFragmentTests: {
+            auto vk_struct = const_cast<VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT*>(
+                vku::FindStructInPNextChain<VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT>(*inout_pnext_chain));
+            if (!vk_struct) {
+                vk_struct = new VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT;
+                *vk_struct = vku::InitStructHelper();
+                if (*inout_pnext_chain) {
+                    vvl::PnextChainAdd(*inout_pnext_chain, vk_struct);
+                } else {
+                    *inout_pnext_chain = vk_struct;
+                }
+            }
+            return {&vk_struct->shaderEarlyAndLateFragmentTests,
+                    "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT::shaderEarlyAndLateFragmentTests"};
         }
 #ifdef VK_ENABLE_BETA_EXTENSIONS
 

@@ -904,7 +904,9 @@ enum class Feature {
     shaderDemoteToHelperInvocation,
     // VkPhysicalDeviceShaderDrawParametersFeatures, VkPhysicalDeviceVulkan11Features
     shaderDrawParameters,
-    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD, VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT
+    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesAMD
+    shaderEarlyAndLateFragmentTestsAMD,
+    // VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT
     shaderEarlyAndLateFragmentTests,
     // VkPhysicalDeviceShaderEnqueueFeaturesAMDX
     shaderEnqueue,

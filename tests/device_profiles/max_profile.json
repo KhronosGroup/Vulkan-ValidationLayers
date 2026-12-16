@@ -1225,6 +1225,9 @@
                 },
                 "VkPhysicalDeviceExternalSemaphoreDrmSyncobjFeaturesEXT": {
                     "externalSemaphoreDrmSyncobj": true
+                },
+                "VkPhysicalDeviceShaderEarlyAndLateFragmentTestsFeaturesEXT": {
+                    "shaderEarlyAndLateFragmentTests": true
                 }
             },
             "properties": {
@@ -2920,7 +2923,8 @@
                 "VK_VALVE_buffer_device_address_allocation_alignment": 1,
                 "VK_EXT_image_sliced_view_of_3d": 1,
                 "VK_EXT_dynamic_rendering_unused_attachments": 1,
-                "VK_EXT_external_semaphore_drm_syncobj": 1
+                "VK_EXT_external_semaphore_drm_syncobj": 1,
+                "VK_EXT_shader_early_and_late_fragment_tests": 1
             },
             "formats": {
                 "VK_FORMAT_UNDEFINED": {

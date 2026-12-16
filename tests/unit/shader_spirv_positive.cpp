@@ -2851,3 +2851,39 @@ TEST_F(PositiveShaderSpirv, StorageBuffer16BitAccessBufferBlockUntypedPointers) 
     pipe.dsl_bindings_[0] = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_COMPUTE_BIT, nullptr};
     pipe.CreateComputePipeline();
 }
+
+TEST_F(PositiveShaderSpirv, EarlyAndLateFragmentTestsEXT) {
+    AddRequiredExtensions(VK_EXT_SHADER_EARLY_AND_LATE_FRAGMENT_TESTS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::shaderEarlyAndLateFragmentTests);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    const char* fs_source = R"(
+               OpCapability Shader
+               OpCapability ShaderEarlyAndLateFragmentTestsEXT
+               OpExtension "SPV_EXT_shader_early_and_late_fragment_tests"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint Fragment %main "main" %FragDepth
+               OpExecutionMode %main OriginUpperLeft
+               OpExecutionMode %main EarlyAndLateFragmentTestsEXT
+               OpExecutionMode %main DepthReplacing
+               OpExecutionMode %main DepthGreater
+               OpDecorate %FragDepth BuiltIn FragDepth
+       %void = OpTypeVoid
+          %3 = OpTypeFunction %void
+      %float = OpTypeFloat 32
+%_ptr_Output_float = OpTypePointer Output %float
+  %FragDepth = OpVariable %_ptr_Output_float Output
+    %float_1 = OpConstant %float 1
+       %main = OpFunction %void None %3
+          %5 = OpLabel
+               OpStore %FragDepth %float_1
+               OpReturn
+               OpFunctionEnd
+    )";
+    VkShaderObj fs(*m_device, fs_source, VK_SHADER_STAGE_FRAGMENT_BIT, SPV_ENV_VULKAN_1_0, SPV_SOURCE_ASM);
+
+    CreatePipelineHelper pipe(*this);
+    pipe.shader_stages_ = {pipe.vs_->GetStageCreateInfo(), fs.GetStageCreateInfo()};
+    pipe.CreateGraphicsPipeline();
+}
