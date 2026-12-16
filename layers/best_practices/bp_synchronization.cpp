@@ -20,6 +20,9 @@
 #include "best_practices/best_practices_validation.h"
 #include "best_practices/bp_state.h"
 #include "generated/dispatch_functions.h"
+#include "generated/enum_flag_bits.h"
+#include "state_tracker/buffer_state.h"
+#include "utils/sync_utils.h"
 
 bool BestPractices::CheckDependencyInfo(const LogObjectList& objlist, const Location& dep_loc, const VkDependencyInfo& dep_info,
                                         VkCommandBuffer commandBuffer) const {
@@ -33,9 +36,8 @@ bool BestPractices::CheckDependencyInfo(const LogObjectList& objlist, const Loca
             dep_info.pImageMemoryBarriers[i].dstQueueFamilyIndex);
     }
     for (uint32_t i = 0; i < dep_info.bufferMemoryBarrierCount; ++i) {
-        skip |= ValidateBufferMemoryBarrier(
-            dep_loc.dot(Field::pBufferMemoryBarriers, i), commandBuffer, dep_info.pBufferMemoryBarriers[i].buffer,
-            dep_info.pBufferMemoryBarriers[i].srcQueueFamilyIndex, dep_info.pBufferMemoryBarriers[i].dstQueueFamilyIndex);
+        const BufferBarrier barrier(dep_info.pBufferMemoryBarriers[i]);
+        skip |= ValidateBufferMemoryBarrier(dep_loc.dot(Field::pBufferMemoryBarriers, i), commandBuffer, barrier);
     }
 
     return skip;
@@ -300,13 +302,16 @@ bool BestPractices::ValidateImageMemoryBarrier(const Location& loc, VkCommandBuf
     return skip;
 }
 
-bool BestPractices::ValidateBufferMemoryBarrier(const Location& loc, VkCommandBuffer commandBuffer, VkBuffer buffer,
-                                                uint32_t srcQueueFamilyIndex, uint32_t dstQueueFamilyIndex) const {
+bool BestPractices::ValidateBufferMemoryBarrier(const Location& loc, VkCommandBuffer commandBuffer,
+                                                const BufferBarrier& barrier) const {
     bool skip = false;
+    const VkBuffer buffer = barrier.buffer;
+    const uint32_t src_queue_family_index = barrier.srcQueueFamilyIndex;
+    const uint32_t dst_queue_family_index = barrier.dstQueueFamilyIndex;
 
-    if (device_state->special_supported.has_maintenance9 && srcQueueFamilyIndex != dstQueueFamilyIndex &&
-        !IsValueIn(srcQueueFamilyIndex, {VK_QUEUE_FAMILY_FOREIGN_EXT, VK_QUEUE_FAMILY_EXTERNAL, VK_QUEUE_FAMILY_IGNORED}) &&
-        !IsValueIn(dstQueueFamilyIndex, {VK_QUEUE_FAMILY_FOREIGN_EXT, VK_QUEUE_FAMILY_EXTERNAL, VK_QUEUE_FAMILY_IGNORED})) {
+    if (device_state->special_supported.has_maintenance9 && src_queue_family_index != dst_queue_family_index &&
+        !IsValueIn(src_queue_family_index, {VK_QUEUE_FAMILY_FOREIGN_EXT, VK_QUEUE_FAMILY_EXTERNAL, VK_QUEUE_FAMILY_IGNORED}) &&
+        !IsValueIn(dst_queue_family_index, {VK_QUEUE_FAMILY_FOREIGN_EXT, VK_QUEUE_FAMILY_EXTERNAL, VK_QUEUE_FAMILY_IGNORED})) {
         const char* warning = enabled_features.maintenance9
                                   ? "is not required, because maintenance9 is enabled"
                                   : "could be omitted, if maintenance9 (which is supported by the physical device) were enabled";
@@ -315,6 +320,77 @@ bool BestPractices::ValidateBufferMemoryBarrier(const Location& loc, VkCommandBu
                                       FormatHandle(buffer).c_str(), warning);
     }
 
+    skip |= ValidateBufferBarrierAccessUsage(loc, commandBuffer, barrier);
+    return skip;
+}
+
+bool BestPractices::ValidateBufferBarrierAccessUsage(const Location& loc, VkCommandBuffer commandBuffer,
+                                                     const BufferBarrier& barrier) const {
+    bool skip = false;
+    const VkBuffer buffer = barrier.buffer;
+    const auto buffer_state = Get<vvl::Buffer>(buffer);
+    ASSERT_AND_RETURN_SKIP(buffer_state);
+
+    struct UsageAccess {
+        VkBufferUsageFlags2 usage;
+        VkAccessFlags2 accesses;
+    };
+    static constexpr UsageAccess usage_accesses[] = {
+        {VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT, VK_ACCESS_2_TRANSFER_READ_BIT},
+        {VK_BUFFER_USAGE_2_TRANSFER_DST_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT},
+        {VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT},
+        {VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT, VK_ACCESS_2_INDEX_READ_BIT},
+        {VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT, VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT},
+        {VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT, VK_ACCESS_2_UNIFORM_READ_BIT},
+        {VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT},
+        {VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT,
+         VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_READ_BIT |
+             VK_ACCESS_2_SHADER_WRITE_BIT},
+    };
+
+    VkBufferUsageFlags2 checked_usages = 0;
+    VkAccessFlags2 checked_accesses = 0;
+    VkAccessFlags2 expected_accesses = 0;
+    for (const UsageAccess& entry : usage_accesses) {
+        checked_usages |= entry.usage;
+        checked_accesses |= entry.accesses;
+        if (buffer_state->usage & entry.usage) {
+            expected_accesses |= entry.accesses;
+        }
+    }
+
+    // Usages outside this table may allow other accesses. For example, VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT
+    // allows shader storage reads and writes even without VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT
+    if (buffer_state->usage & ~checked_usages) {
+        return skip;
+    }
+
+    const VkAccessFlags2 incompatible_accesses = checked_accesses & ~expected_accesses;
+    const auto validate_access = [&](VkAccessFlags2 access, Field field) {
+        if (access != 0 && (access & incompatible_accesses) == access) {
+            const bool sync1 = loc.function == Func::vkCmdPipelineBarrier;
+            const VkAccessFlags2 matching_accesses = sync1 ? expected_accesses & AllVkAccessFlagBits : expected_accesses;
+            return LogWarning("BestPractices-BufferBarrierAccessUsage", LogObjectList(commandBuffer, buffer), loc.dot(field),
+                              "(%s) does not match the usage flags of %s (%s). Matching access flags include %s.",
+                              sync_utils::StringAccessFlags(access, sync1).c_str(), FormatHandle(buffer).c_str(),
+                              string_VkBufferUsageFlags2(buffer_state->usage).c_str(),
+                              sync_utils::StringAccessFlags(matching_accesses, sync1).c_str());
+        }
+        return false;
+    };
+
+    OwnershipTransferOp transfer_op = OwnershipTransferOp::none;
+    if (IsOwnershipTransfer(barrier)) {
+        const auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
+        transfer_op = barrier.TransferOp(cb_state->command_pool.queueFamilyIndex);
+    }
+
+    if (transfer_op != OwnershipTransferOp::acquire) {
+        skip |= validate_access(barrier.srcAccessMask, Field::srcAccessMask);
+    }
+    if (transfer_op != OwnershipTransferOp::release) {
+        skip |= validate_access(barrier.dstAccessMask, Field::dstAccessMask);
+    }
     return skip;
 }
 
@@ -333,9 +409,8 @@ bool BestPractices::PreCallValidateCmdPipelineBarrier(
             pImageMemoryBarriers[i].srcQueueFamilyIndex, pImageMemoryBarriers[i].dstQueueFamilyIndex);
     }
     for (uint32_t i = 0; i < bufferMemoryBarrierCount; ++i) {
-        skip |= ValidateBufferMemoryBarrier(error_obj.location.dot(Field::pBufferMemoryBarriers, i), commandBuffer,
-                                            pBufferMemoryBarriers[i].buffer, pBufferMemoryBarriers[i].srcQueueFamilyIndex,
-                                            pBufferMemoryBarriers[i].dstQueueFamilyIndex);
+        const BufferBarrier barrier(pBufferMemoryBarriers[i], srcStageMask, dstStageMask);
+        skip |= ValidateBufferMemoryBarrier(error_obj.location.dot(Field::pBufferMemoryBarriers, i), commandBuffer, barrier);
     }
 
     if (VendorCheckEnabled(kBPVendorAMD)) {
