@@ -40,5 +40,13 @@ void inst_post_process_descriptor_index(const uint desc_set, const uint binding,
 
     // The index has been accessed, write out for post processing
     const uint binding_layout_index = binding_layout_offset + desc_index;
-    descriptor_index_post_process.slot[binding_layout_index] = uvec3(kPostProcessMetaMaskAccessed | cmd_id | SpecConstantLinkShaderId, variable_id, inst_offset);
+
+    // Different shaders can write the same slot at the same time (2 draws using the same descriptor set).
+    // The first one to claim the slot writes the rest of it, so the variable/instruction always match the shader id.
+    // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13788
+    const uint meta_data = kPostProcessMetaMaskAccessed | cmd_id | SpecConstantLinkShaderId;
+    if (descriptor_index_post_process.slot[binding_layout_index].x == 0 &&
+        atomicCompSwap(descriptor_index_post_process.slot[binding_layout_index].x, 0, meta_data) == 0) {
+        descriptor_index_post_process.slot[binding_layout_index].yz = uvec2(variable_id, inst_offset);
+    }
 }
