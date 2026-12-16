@@ -26,13 +26,13 @@ namespace syncval {
 
 constexpr SyncAccessIndex kResolveRead = SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_READ;
 constexpr SyncAccessIndex kResolveWrite = SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE;
-constexpr SyncOrdering kColorResolveOrder = SyncOrdering::kColorAttachment;
+constexpr AttachmentOrdering kColorResolveOrder = AttachmentOrdering::kColorAttachment;
 
-// Although depth resolve runs on the color attachment output stage and uses color accesses, depth accesses
-// still participate in the ordering. That's why using raster and not only color attachment ordering
-constexpr SyncOrdering kDepthStencilResolveOrder = SyncOrdering::kRaster;
+// Depth/stencil resolves use color attachment accesses at COLOR_ATTACHMENT_OUTPUT,
+// but also require ordering against depth/stencil accesses
+constexpr AttachmentOrdering kDepthStencilResolveOrder = AttachmentOrdering::kColorAndDepthStencil;
 
-constexpr SyncOrdering kStoreOrder = SyncOrdering::kRaster;
+constexpr AttachmentOrdering kStoreOrder = AttachmentOrdering::kColorAndDepthStencil;
 
 RenderingAttachment::RenderingAttachment(const SyncValidator& validator, const VkRenderingAttachmentInfo& info,
                                          const AttachmentType type)
@@ -121,8 +121,8 @@ SyncAccessIndex RenderingAttachment::GetStoreUsage() const {
     }
 }
 
-SyncOrdering RenderingAttachment::GetOrdering() const {
-    return type == AttachmentType::kColor ? SyncOrdering::kColorAttachment : SyncOrdering::kDepthStencilAttachment;
+AttachmentOrdering RenderingAttachment::GetOrdering() const {
+    return type == AttachmentType::kColor ? AttachmentOrdering::kColorAttachment : AttachmentOrdering::kDepthStencilAttachment;
 }
 
 Location RenderingAttachment::GetLocation(uint32_t attachment_index, vvl::Func function) const {
@@ -332,7 +332,7 @@ bool RenderingInstance::ValidateEndRendering(const SyncEnvironment& env, const A
         // Validate resolve. Resolve view is available only when resolve operation is enabled
         if (attachment.resolve_view) {
             const bool is_color = attachment.type == AttachmentType::kColor;
-            const SyncOrdering kResolveOrder = is_color ? kColorResolveOrder : kDepthStencilResolveOrder;
+            const AttachmentOrdering kResolveOrder = is_color ? kColorResolveOrder : kDepthStencilResolveOrder;
 
             const AttachmentAccess resolve_read_access = {AttachmentAccessType::ResolveRead, kResolveOrder,
                                                           render_pass_instance_id};
@@ -412,7 +412,7 @@ void RenderingInstance::RecordEndRendering(AccessContext& access_context, uint32
         const RenderingAttachment& attachment = attachments[i];
         if (attachment.resolve_view) {
             const bool is_color = attachment.type == AttachmentType::kColor;
-            const SyncOrdering kResolveOrder = is_color ? kColorResolveOrder : kDepthStencilResolveOrder;
+            const AttachmentOrdering kResolveOrder = is_color ? kColorResolveOrder : kDepthStencilResolveOrder;
 
             const AttachmentAccess resolve_read_access = {AttachmentAccessType::ResolveRead, kResolveOrder,
                                                           render_pass_instance_id};
@@ -457,7 +457,7 @@ bool RenderingInstance::ValidateDrawAttachments(const SyncEnvironment& env, cons
         if (!attachment.IsWriteable(depth_write, stencil_write)) {
             continue;
         }
-        const AttachmentAccess attachment_access{AttachmentAccessType::Access, SyncOrdering::kColorAttachment,
+        const AttachmentAccess attachment_access{AttachmentAccessType::Access, AttachmentOrdering::kColorAttachment,
                                                  render_pass_instance_id, vvl::kNoIndex32};
         HazardResult hazard = DetectDrawHazard(access_context, output_location, SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE,
                                                attachment_access, env.queue_id);
@@ -484,7 +484,8 @@ bool RenderingInstance::ValidateDrawAttachments(const SyncEnvironment& env, cons
         if (writeable) {
             const VkImageAspectFlags aspect =
                 attachment.type == AttachmentType::kDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT;
-            const SyncOrdering ordering = GetPipelineAttachmentOrdering(*pipeline, aspect, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, aspect, AttachmentOrdering::kDepthStencilAttachment);
             const AttachmentAccess attachment_access{AttachmentAccessType::Access, ordering, render_pass_instance_id};
             HazardResult hazard =
                 DetectDrawHazard(access_context, uint32_t(i), SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,
@@ -519,7 +520,7 @@ void RenderingInstance::RecordDrawAttachments(AccessContext& access_context, uin
         if (!attachment.IsWriteable(depth_write, stencil_write)) {
             continue;
         }
-        const AttachmentAccess attachment_access{AttachmentAccessType::Access, SyncOrdering::kColorAttachment,
+        const AttachmentAccess attachment_access{AttachmentAccessType::Access, AttachmentOrdering::kColorAttachment,
                                                  render_pass_instance_id, vvl::kNoIndex32};
         ImageRangeGen view_gen = GetOptimizedDrawRangeGen(
             access_context, output_location, SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE, attachment_access, queue_id);
@@ -540,7 +541,8 @@ void RenderingInstance::RecordDrawAttachments(AccessContext& access_context, uin
         if (writeable) {
             const VkImageAspectFlags aspect =
                 attachment.type == AttachmentType::kDepth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_STENCIL_BIT;
-            const SyncOrdering ordering = GetPipelineAttachmentOrdering(*pipeline, aspect, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, aspect, AttachmentOrdering::kDepthStencilAttachment);
             const AttachmentAccess attachment_access{AttachmentAccessType::Access, ordering, render_pass_instance_id};
             ImageRangeGen view_gen = GetOptimizedDrawRangeGen(
                 access_context, i, SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE, attachment_access, queue_id);

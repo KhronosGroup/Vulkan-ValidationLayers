@@ -22,15 +22,17 @@ static bool IsRead(SyncAccessIndex access) { return syncAccessReadMask[access]; 
 
 namespace syncval {
 
-static const std::array<OrderingBarrier, static_cast<size_t>(SyncOrdering::kNumOrderings)> kOrderingRules = {
+static const std::array<OrderingBarrier, static_cast<size_t>(AttachmentOrdering::kNumOrderings)> kOrderingRules = {
     {{VK_PIPELINE_STAGE_2_NONE, SyncAccessFlags()},
      {kColorAttachmentExecScope, kColorAttachmentAccessScope},
      {kDepthStencilAttachmentExecScope, kDepthStencilAttachmentAccessScope},
-     {kRasterAttachmentExecScope, kRasterAttachmentAccessScope},
+     {kColorAndDepthStencilExecScope, kColorAndDepthStencilAccessScope},
      {kColorAttachmentExecScope, kColorAttachmentAccessScope},
      {kDepthStencilAttachmentExecScope, kDepthStencilAttachmentAccessScope}}};
 
-const OrderingBarrier& GetOrderingRules(SyncOrdering ordering_enum) { return kOrderingRules[static_cast<size_t>(ordering_enum)]; }
+const OrderingBarrier& GetOrderingRules(AttachmentOrdering ordering_enum) {
+    return kOrderingRules[static_cast<size_t>(ordering_enum)];
+}
 
 HazardResult AccessState::DetectHazard(const SyncAccessInfo& usage_info) const {
     const auto& usage_stage = usage_info.stage_mask;
@@ -155,7 +157,7 @@ HazardResult AccessState::DetectHazard(const SyncAccessInfo& usage_info, const O
                     continue;
                 }
                 // Only depth/stencil rasterization ordering includes prior fragment shaders in its first synchronization scope
-                if (attachment_access.ordering == SyncOrdering::kRasterizationOrderDepthStencilAttachment &&
+                if (attachment_access.ordering == AttachmentOrdering::kRasterizationOrderDepthStencilAttachment &&
                     read_access.IsInputReadInSameSubpass(attachment_access, queue_id)) {
                     continue;
                 }

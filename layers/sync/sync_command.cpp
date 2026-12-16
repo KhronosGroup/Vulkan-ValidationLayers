@@ -1303,8 +1303,8 @@ bool ShaderAccessCommand::ValidateBufferShaderAccess(const SyncEnvironment& env,
 }
 
 AttachmentAccess ShaderAccessCommand::GetInputAttachmentAccess(const vvl::ImageView& view) const {
-    const SyncOrdering ordering =
-        GetPipelineAttachmentOrdering(*pipeline, view.normalized_subresource_range.aspectMask, SyncOrdering::kRaster);
+    const AttachmentOrdering ordering = GetPipelineAttachmentOrdering(*pipeline, view.normalized_subresource_range.aspectMask,
+                                                                      AttachmentOrdering::kColorAndDepthStencil);
     return {AttachmentAccessType::Access, ordering, render_pass_instance_id, subpass};
 }
 
@@ -2222,7 +2222,8 @@ bool ClearAttachmentsCommand::Validate(const SyncEnvironment& env, const AccessC
     for (const Attachment& attachment : attachments) {
         const vvl::Image& image = *GetImage(*attachment.view);
         const bool color = (attachment.effective_aspects & kColorAspects) != 0;
-        const SyncOrdering ordering = color ? SyncOrdering::kColorAttachment : SyncOrdering::kDepthStencilAttachment;
+        const AttachmentOrdering ordering =
+            color ? AttachmentOrdering::kColorAttachment : AttachmentOrdering::kDepthStencilAttachment;
         const AttachmentAccess attachment_access{AttachmentAccessType::Access, ordering, render_pass_instance_id, subpass};
 
         // Depth/stencil clears execute in both early and late stages. Track the most recent access (late)
@@ -2272,7 +2273,8 @@ void ClearAttachmentsCommand::Apply(SyncEnvironment& env, ResourceUsageTag tag, 
     for (const Attachment& attachment : attachments) {
         const ImageSubState& sub_state = SubState(*GetImage(*attachment.view));
         const bool color = (attachment.effective_aspects & kColorAspects) != 0;
-        const SyncOrdering ordering = color ? SyncOrdering::kColorAttachment : SyncOrdering::kDepthStencilAttachment;
+        const AttachmentOrdering ordering =
+            color ? AttachmentOrdering::kColorAttachment : AttachmentOrdering::kDepthStencilAttachment;
         const AttachmentAccess attachment_access{AttachmentAccessType::Access, ordering, render_pass_instance_id, subpass};
 
         const SyncAccessIndex access_index =

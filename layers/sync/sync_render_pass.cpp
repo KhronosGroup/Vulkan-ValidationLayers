@@ -284,20 +284,20 @@ bool RenderPassAccessContext::ValidateLoadOperation(const SyncEnvironment& env, 
 
             bool checked_stencil = false;
             if (is_color && (load_index != SYNC_ACCESS_INDEX_NONE)) {
-                attachment_access.ordering = SyncOrdering::kColorAttachment;
+                attachment_access.ordering = AttachmentOrdering::kColorAttachment;
                 hazard = access_context.DetectAttachmentHazard(view_gen, view_gen.GetLoadGen(VK_IMAGE_ASPECT_COLOR_BIT, ci.loadOp),
                                                                load_index, attachment_access, *filtered_view_mask, env.queue_id);
                 aspect = "color";
             } else {
                 if (has_depth && (load_index != SYNC_ACCESS_INDEX_NONE)) {
-                    attachment_access.ordering = SyncOrdering::kDepthStencilAttachment;
+                    attachment_access.ordering = AttachmentOrdering::kDepthStencilAttachment;
                     hazard =
                         access_context.DetectAttachmentHazard(view_gen, view_gen.GetLoadGen(VK_IMAGE_ASPECT_DEPTH_BIT, ci.loadOp),
                                                               load_index, attachment_access, *filtered_view_mask, env.queue_id);
                     aspect = "depth";
                 }
                 if (!hazard.IsHazard() && has_stencil && (stencil_load_index != SYNC_ACCESS_INDEX_NONE)) {
-                    attachment_access.ordering = SyncOrdering::kDepthStencilAttachment;
+                    attachment_access.ordering = AttachmentOrdering::kDepthStencilAttachment;
                     hazard = access_context.DetectAttachmentHazard(
                         view_gen, view_gen.GetLoadGen(VK_IMAGE_ASPECT_STENCIL_BIT, ci.stencilLoadOp), stencil_load_index,
                         attachment_access, *filtered_view_mask, env.queue_id);
@@ -341,7 +341,8 @@ bool RenderPassAccessContext::ValidateLoadOperation(const SyncEnvironment& env, 
 bool RenderPassAccessContext::ValidateStoreOperation(const SyncEnvironment& env, const ErrorReporter& reporter) const {
     bool skip = false;
 
-    const AttachmentAccess attachment_access = GetAttachmentAccess(SyncOrdering::kRaster, AttachmentAccessType::StoreOp);
+    const AttachmentAccess attachment_access =
+        GetAttachmentAccess(AttachmentOrdering::kColorAndDepthStencil, AttachmentAccessType::StoreOp);
     const uint32_t view_mask = rp_state_->create_info.pSubpasses[current_subpass_].viewMask;
 
     for (uint32_t i = 0; i < rp_state_->create_info.attachmentCount; i++) {
@@ -425,7 +426,7 @@ void ResolveOperation(Action& action, const vvl::RenderPass& rp_state, const Att
 
     // Color resolve requires an inuse color attachment and a matching inuse resolve attachment
     if (subpass_ci.pResolveAttachments && subpass_ci.pColorAttachments) {
-        attachment_access.ordering = SyncOrdering::kColorAttachment;
+        attachment_access.ordering = AttachmentOrdering::kColorAttachment;
         for (uint32_t i = 0; i < subpass_ci.colorAttachmentCount; i++) {
             const uint32_t color_attach = subpass_ci.pColorAttachments[i].attachment;
             const uint32_t resolve_attach = subpass_ci.pResolveAttachments[i].attachment;
@@ -471,7 +472,7 @@ void ResolveOperation(Action& action, const vvl::RenderPass& rp_state, const Att
 
         if (aspect_string) {
             const auto gen_type = AttachmentViewGen::GetRenderAreaGen(aspect_mask);
-            attachment_access.ordering = SyncOrdering::kRaster;
+            attachment_access.ordering = AttachmentOrdering::kColorAndDepthStencil;
 
             attachment_access.type = AttachmentAccessType::ResolveRead;
             action(aspect_string, "resolve read", src_at, dst_at, attachment_views[src_at], gen_type,
@@ -507,7 +508,7 @@ void RenderPassAccessContext::UpdateAttachmentStoreAccess(const vvl::RenderPass&
                                                           QueueId queue_id) {
     AttachmentAccess attachment_access;
     attachment_access.type = AttachmentAccessType::StoreOp;
-    attachment_access.ordering = SyncOrdering::kRaster;
+    attachment_access.ordering = AttachmentOrdering::kColorAndDepthStencil;
     attachment_access.render_pass_instance_id = render_pass_instance_id;
     attachment_access.subpass = subpass;
 
@@ -600,7 +601,7 @@ bool RenderPassAccessContext::ValidateDrawSubpassAttachment(const SyncEnvironmen
                 subpass.pColorAttachments[location].attachment == VK_ATTACHMENT_UNUSED) {
                 continue;
             }
-            const AttachmentAccess attachment_access = GetAttachmentAccess(SyncOrdering::kColorAttachment);
+            const AttachmentAccess attachment_access = GetAttachmentAccess(AttachmentOrdering::kColorAttachment);
             const AttachmentViewGen& view_gen = attachment_views_[subpass.pColorAttachments[location].attachment];
             HazardResult hazard = current_context.DetectAttachmentHazard(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_COLOR_BIT),
                                                                          SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE,
@@ -626,8 +627,8 @@ bool RenderPassAccessContext::ValidateDrawSubpassAttachment(const SyncEnvironmen
         const bool stencil_write = stencil_write_enabled && vkuFormatHasStencil(ds_format);
 
         if (depth_write) {
-            const SyncOrdering ordering =
-                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_DEPTH_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_DEPTH_BIT, AttachmentOrdering::kDepthStencilAttachment);
             const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             HazardResult hazard = current_context.DetectAttachmentHazard(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_DEPTH_BIT),
                                                                          SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,
@@ -640,8 +641,8 @@ bool RenderPassAccessContext::ValidateDrawSubpassAttachment(const SyncEnvironmen
             }
         }
         if (stencil_write) {
-            const SyncOrdering ordering =
-                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_STENCIL_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_STENCIL_BIT, AttachmentOrdering::kDepthStencilAttachment);
             const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             HazardResult hazard = current_context.DetectAttachmentHazard(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_STENCIL_BIT),
                                                                          SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE,
@@ -674,7 +675,7 @@ void RenderPassAccessContext::RecordDrawSubpassAttachment(const vvl::Pipeline* p
                 subpass.pColorAttachments[location].attachment == VK_ATTACHMENT_UNUSED) {
                 continue;
             }
-            const AttachmentAccess attachment_access = GetAttachmentAccess(SyncOrdering::kColorAttachment);
+            const AttachmentAccess attachment_access = GetAttachmentAccess(AttachmentOrdering::kColorAttachment);
             const AttachmentViewGen& view_gen = attachment_views_[subpass.pColorAttachments[location].attachment];
             current_context.UpdateAttachmentAccessState(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_COLOR_BIT),
                                                         SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE, attachment_access,
@@ -693,16 +694,16 @@ void RenderPassAccessContext::RecordDrawSubpassAttachment(const vvl::Pipeline* p
         const bool stencil_write = stencil_write_enabled && vkuFormatHasStencil(ds_format);
 
         if (depth_write) {
-            const SyncOrdering ordering =
-                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_DEPTH_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_DEPTH_BIT, AttachmentOrdering::kDepthStencilAttachment);
             const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             current_context.UpdateAttachmentAccessState(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_DEPTH_BIT),
                                                         SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE, attachment_access,
                                                         ResourceUsageTagEx{tag}, subpass.viewMask, queue_id);
         }
         if (stencil_write) {
-            const SyncOrdering ordering =
-                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_STENCIL_BIT, SyncOrdering::kDepthStencilAttachment);
+            const AttachmentOrdering ordering =
+                GetPipelineAttachmentOrdering(*pipeline, VK_IMAGE_ASPECT_STENCIL_BIT, AttachmentOrdering::kDepthStencilAttachment);
             const AttachmentAccess attachment_access = GetAttachmentAccess(ordering);
             current_context.UpdateAttachmentAccessState(view_gen, view_gen.GetDrawGen(VK_IMAGE_ASPECT_STENCIL_BIT),
                                                         SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE, attachment_access,
@@ -859,7 +860,7 @@ void RenderPassAccessContext::RecordLoadOperations(const ResourceUsageTag tag, Q
                 const SyncAccessIndex load_op_access = ColorLoadUsage(ci.loadOp);
                 if (load_op_access != SYNC_ACCESS_INDEX_NONE) {
                     const AttachmentAccess attachment_access =
-                        GetAttachmentAccess(SyncOrdering::kColorAttachment, AttachmentAccessType::LoadOp);
+                        GetAttachmentAccess(AttachmentOrdering::kColorAttachment, AttachmentAccessType::LoadOp);
                     subpass_context.UpdateAttachmentAccessState(view_gen, view_gen.GetLoadGen(VK_IMAGE_ASPECT_COLOR_BIT, ci.loadOp),
                                                                 load_op_access, attachment_access, ResourceUsageTagEx{tag},
                                                                 *filtered_view_mask, queue_id);
@@ -868,7 +869,7 @@ void RenderPassAccessContext::RecordLoadOperations(const ResourceUsageTag tag, Q
                 // TODO: Update depth/stencil aspects separately only if separateDepthStencilAttachmentAccess is defined,
                 // otherwise both should be updated.
                 const AttachmentAccess attachment_access =
-                    GetAttachmentAccess(SyncOrdering::kDepthStencilAttachment, AttachmentAccessType::LoadOp);
+                    GetAttachmentAccess(AttachmentOrdering::kDepthStencilAttachment, AttachmentAccessType::LoadOp);
                 if (has_depth) {
                     const SyncAccessIndex load_op = DepthStencilLoadUsage(ci.loadOp);
                     if (load_op != SYNC_ACCESS_INDEX_NONE) {
@@ -1111,7 +1112,7 @@ vvl::span<AccessContext> RenderPassAccessContext::GetSubpassContexts() {
     return vvl::make_span<AccessContext>(subpass_contexts_.get(), rp_state_->create_info.subpassCount);
 }
 
-AttachmentAccess RenderPassAccessContext::GetAttachmentAccess(SyncOrdering ordering, AttachmentAccessType type) const {
+AttachmentAccess RenderPassAccessContext::GetAttachmentAccess(AttachmentOrdering ordering, AttachmentAccessType type) const {
     AttachmentAccess attachment_access;
     attachment_access.type = type;
     attachment_access.ordering = ordering;

@@ -99,7 +99,8 @@ class RenderPassAccessContext {
     AccessContext* CreateStoreResolveProxy(QueueId queue_id) const;
 
   private:
-    AttachmentAccess GetAttachmentAccess(SyncOrdering ordering, AttachmentAccessType type = AttachmentAccessType::Access) const;
+    AttachmentAccess GetAttachmentAccess(AttachmentOrdering ordering,
+                                         AttachmentAccessType type = AttachmentAccessType::Access) const;
 
   private:
     const vvl::RenderPass* rp_state_;

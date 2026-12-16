@@ -57,7 +57,7 @@ struct RenderingAttachment {
     ImageRangeGen GetResolveRangeGen(const VkRect2D& render_area) const;
     SyncAccessIndex GetLoadUsage() const;
     SyncAccessIndex GetStoreUsage() const;
-    SyncOrdering GetOrdering() const;
+    AttachmentOrdering GetOrdering() const;
     Location GetLocation(uint32_t attachment_index, vvl::Func function = vvl::Func::Empty) const;
     bool IsWriteable(bool depth_write, bool stencil_write) const;
 };

@@ -76,17 +76,18 @@ inline bool IsColorAttachmentWriteEnabled(uint32_t location, uint32_t color_atta
     return location < color_attachment_count && location < 32 && (color_write_enabled_mask & (1u << location)) != 0;
 }
 
-enum class SyncOrdering : uint8_t {
-    kOrderingNone,
+enum class AttachmentOrdering : uint8_t {
+    kNone,
     kColorAttachment,
     kDepthStencilAttachment,
-    kRaster,
+    kColorAndDepthStencil,
     kRasterizationOrderColorAttachment,
     kRasterizationOrderDepthStencilAttachment,
     kNumOrderings,
 };
 
-SyncOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect, SyncOrdering default_ordering);
+AttachmentOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect,
+                                                 AttachmentOrdering default_ordering);
 
 extern const AccessRange kFullRange;
 
