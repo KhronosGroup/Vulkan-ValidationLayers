@@ -344,6 +344,7 @@ static constexpr uint32_t OpcodeImageAccessPosition(uint32_t opcode) {
     uint32_t position = 0;
     switch (opcode) {
         case spv::OpImageWrite:
+        case spv::OpImageVectorWriteQCOM:
             return 1;
         case spv::OpImageTexelPointer:
         case spv::OpImageSampleImplicitLod:
@@ -450,6 +451,7 @@ enum class SpvType {
     kCooperativeMatrixNV,
     kTensorLayoutNV,
     kTensorViewNV,
+    kCooperativeVectorMatrixEXT,
 };
 
 static constexpr SpvType GetSpvType(uint32_t opcode) {
@@ -510,6 +512,8 @@ static constexpr SpvType GetSpvType(uint32_t opcode) {
             return SpvType::kTensorLayoutNV;
         case spv::OpTypeTensorViewNV:
             return SpvType::kTensorViewNV;
+        case spv::OpTypeCooperativeVectorMatrixEXT:
+            return SpvType::kCooperativeVectorMatrixEXT;
         default:
             return SpvType::Empty;
     }
