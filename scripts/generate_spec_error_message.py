@@ -193,6 +193,9 @@ oversized_vus = {
     'VUID-vkCmdDispatchDataGraphARM-nodeType-09981' : 'Optical flow data graph pipelines require all accessed image subresources to be in their connection-specified layout, unless unifiedImageLayouts is enabled (allowing GENERAL layout)',
     'VUID-vkCmdDispatchDataGraphARM-pNext-09952' : 'For foreign data graph processing pipelines, all session-bound memory must use export handle types supported by the foreign engines for the command pool queue family',
     'VUID-vkCmdDispatchDataGraphARM-pipeline-09940' : 'For foreign data graph processing pipelines, all accessed tensor descriptors must be bound to memory allocated with export handle types supported by the foreign engines for the command pool queue family',
+    'VUID-RuntimeSpirv-OpCooperativeVectorMatrixMulEXT-12576' : 'For OpCooperativeVectorMatrixMulEXT and OpCooperativeVectorMatrixMulAddEXT, the Input, Matrix, Bias, and Result component types and interpretations, and the signedness Cooperative Matrix Operands, must all match the same VkCooperativeVectorPropertiesEXT entry returned by vkGetPhysicalDeviceCooperativeVectorPropertiesEXT',
+    'VUID-VkImageViewCreateInfo-subresourceRange-12570' : 'If the view has more than one mip level or array layer, and image has a format that requires a sampler Y\'CBCR conversion with mipLevels greater than 1 but multiLevelViews is VK_FALSE, then usage must only include video decode/encode, host transfer, or transfer src/dst bits',
+    'VUID-VkVideoCapabilitiesKHR-pNext-pNext' : 'Each pNext member of any structure (including this one) in the pNext chain must be either NULL or a pointer to a valid struct for extending VkVideoCapabilitiesKHR',
 }
 
 def GenerateSpecErrorMessage(api : str, valid_usage_json : str, out_dir : str):
