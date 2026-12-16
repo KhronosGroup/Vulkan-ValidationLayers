@@ -252,8 +252,8 @@ class BestPractices : public vvl::DeviceProxy {
                                     VkImageLayout newLayout, VkAccessFlags2 srcAccessMask, VkAccessFlags2 dstAccessMask,
                                     VkImageAspectFlags aspectMask, uint32_t srcQueueFamilyIndex,
                                     uint32_t dstQueueFamilyIndex) const;
-    bool ValidateBufferMemoryBarrier(const Location& loc, VkCommandBuffer commandBuffer, VkBuffer buffer,
-                                     uint32_t srcQueueFamilyIndex, uint32_t dstQueueFamilyIndex) const;
+    bool ValidateBufferMemoryBarrier(const Location& loc, VkCommandBuffer commandBuffer, const BufferBarrier& barrier) const;
+    bool ValidateBufferBarrierAccessUsage(const Location& loc, VkCommandBuffer commandBuffer, const BufferBarrier& barrier) const;
     bool PreCallValidateCmdPipelineBarrier(VkCommandBuffer commandBuffer, VkPipelineStageFlags srcStageMask,
                                            VkPipelineStageFlags dstStageMask, VkDependencyFlags dependencyFlags,
                                            uint32_t memoryBarrierCount, const VkMemoryBarrier* pMemoryBarriers,

@@ -1358,6 +1358,41 @@ TEST_F(NegativeBestPractices, ExclusiveImageMultiQueueUsage) {
     m_errorMonitor->Finish();
 }
 
+TEST_F(NegativeBestPractices, BufferBarrierAccessUsage) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/10095");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredFeature(vkt::Feature::synchronization2);
+    RETURN_IF_SKIP(InitBestPractices());
+
+    vkt::Buffer uniform_buffer(*m_device, 256, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+    vkt::Buffer storage_buffer(*m_device, 256, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+    vkt::Buffer vertex_buffer(*m_device, 256, VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+
+    const VkBufferMemoryBarrier2 uniform_barrier =
+        uniform_buffer.BufferMemoryBarrier(VK_PIPELINE_STAGE_2_HOST_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                                           VK_ACCESS_2_HOST_WRITE_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT, 0, VK_WHOLE_SIZE);
+
+    const VkBufferMemoryBarrier storage_barrier =
+        storage_buffer.BufferMemoryBarrier(VK_ACCESS_UNIFORM_READ_BIT, VK_ACCESS_SHADER_WRITE_BIT, 0, VK_WHOLE_SIZE);
+
+    const VkBufferMemoryBarrier vertex_barrier =
+        vertex_buffer.BufferMemoryBarrier(VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_INDEX_READ_BIT, 0, VK_WHOLE_SIZE);
+
+    m_command_buffer.Begin();
+    m_errorMonitor->SetDesiredWarning("BestPractices-BufferBarrierAccessUsage");
+    m_command_buffer.Barrier(uniform_barrier);
+    m_errorMonitor->VerifyFound();
+
+    m_errorMonitor->SetDesiredWarning("BestPractices-BufferBarrierAccessUsage");
+    m_command_buffer.Barrier(VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, storage_barrier);
+    m_errorMonitor->VerifyFound();
+
+    m_errorMonitor->SetDesiredWarning("BestPractices-BufferBarrierAccessUsage");
+    m_command_buffer.Barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, vertex_barrier);
+    m_errorMonitor->VerifyFound();
+    m_command_buffer.End();
+}
+
 TEST_F(NegativeBestPractices, ImageMemoryBarrierAccessLayoutCombinations) {
     TEST_DESCRIPTION("Transition image layout from undefined to read only");
     AddRequiredExtensions(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME);
