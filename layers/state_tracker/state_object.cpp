@@ -18,6 +18,8 @@
  */
 #include "state_tracker/state_object.h"
 
+std::atomic<uint64_t> vvl::StateObject::next_id_{1};  // 0 is an invalid id
+
 vvl::StateObject::~StateObject() { Destroy(); }
 
 void vvl::StateObject::Destroy() {

@@ -337,7 +337,6 @@ class InstanceState : public vvl::BaseInstance {
     void Add(std::shared_ptr<State>&& state_object) {
         auto& map = GetStateMap<State>();
         auto handle = state_object->Handle().template Cast<HandleType>();
-        state_object->SetId(object_id_++);
         // Finish setting up the object node tree, which cannot be done from the state object contructors
         // due to use of shared_from_this()
         state_object->LinkChildNodes();
@@ -472,8 +471,6 @@ class InstanceState : public vvl::BaseInstance {
         return this->*map_member;
     }
 
-    std::atomic<uint32_t> object_id_{1};  // 0 is an invalid id
-
     VALSTATETRACK_MAP_AND_TRAITS_INSTANCE_SCOPE(VkSurfaceKHR, vvl::Surface, surface_map_)
     VALSTATETRACK_MAP_AND_TRAITS_INSTANCE_SCOPE(VkDisplayModeKHR, vvl::DisplayMode, display_mode_map_)
     VALSTATETRACK_MAP_AND_TRAITS_INSTANCE_SCOPE(VkPhysicalDevice, vvl::PhysicalDevice, physical_device_map_)
@@ -564,7 +561,6 @@ class DeviceState : public vvl::BaseDevice {
     void Add(std::shared_ptr<State>&& state_object) {
         auto& map = GetStateMap<State>();
         auto handle = state_object->Handle().template Cast<HandleType>();
-        state_object->SetId(object_id_++);
         // Finish setting up the object node tree, which cannot be done from the state object contructors
         // due to use of shared_from_this()
         state_object->LinkChildNodes();
@@ -2190,8 +2186,6 @@ class DeviceState : public vvl::BaseDevice {
     void NotifyCreated(State& state_object) {}
 
     void NotifyCreatedPipeline(vvl::Pipeline& pipeline_state);
-
-    std::atomic<uint32_t> object_id_{1};  // 0 is an invalid id
 
     // Simple base address allocator allow allow VkDeviceMemory allocations to appear to exist in a common address space.
     // At 256GB allocated/sec  ( > 8GB at 30Hz), will overflow in just over 2 years

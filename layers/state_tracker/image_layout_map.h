@@ -73,10 +73,10 @@ struct ImageLayoutState {
 class CommandBufferImageLayoutMap
     : public sparse_container::SmallRangeMap<ImageLayoutState, 16, vvl::SubresourceEncoder::IndexType> {
   public:
-    CommandBufferImageLayoutMap(vvl::SubresourceEncoder::IndexType subresource_count, uint32_t image_id)
+    CommandBufferImageLayoutMap(vvl::SubresourceEncoder::IndexType subresource_count, uint64_t image_id)
         : sparse_container::SmallRangeMap<ImageLayoutState, 16, vvl::SubresourceEncoder::IndexType>(subresource_count),
           image_id(image_id) {}
-    const uint32_t image_id;
+    const uint64_t image_id;
 };
 using ImageLayoutRegistry = vvl::unordered_map<VkImage, std::shared_ptr<CommandBufferImageLayoutMap>>;
 

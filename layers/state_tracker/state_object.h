@@ -42,7 +42,8 @@ class StateObject: public std::enable_shared_from_this<StateObject>, public Type
     using NodeList = small_vector<std::shared_ptr<StateObject>, 4, uint32_t>;
 
     template <typename Handle>
-    StateObject(Handle h, VulkanObjectType t) : TypedHandleWrapper(h, t), destroyed_(false), id_(0) {}
+    StateObject(Handle h, VulkanObjectType t)
+        : TypedHandleWrapper(h, t), destroyed_(false), id_(next_id_.fetch_add(1, std::memory_order_relaxed)) {}
 
     // because shared_from_this() does not work from the constructor, this 2nd phase
     // constructor is where a state object should call AddParent() on its child nodes.
@@ -60,10 +61,8 @@ class StateObject: public std::enable_shared_from_this<StateObject>, public Type
     bool Destroyed() const { return destroyed_; }
 
     // Some drivers may reuse vulkan handles, which can confuse some parts of validation that cache state.
-    // Add a unique id to help detect this condition. SetId() should only be called by the state tracker during
-    // object creation.
-    void SetId(uint32_t id) { id_ = id; }
-    uint32_t GetId() const { return id_; }
+    // Add a unique id to help detect this condition.
+    uint64_t GetId() const { return id_; }
 
     // returns true if this vulkan object or any it uses have been destroyed
     virtual bool Invalid() const { return Destroyed(); }
@@ -102,9 +101,10 @@ class StateObject: public std::enable_shared_from_this<StateObject>, public Type
     // Set to true when the API-level object is destroyed, but this object may
     // hang around until its shared_ptr refcount goes to zero.
     std::atomic<bool> destroyed_;
-    uint32_t id_;
+    const uint64_t id_;
 
   private:
+    static std::atomic<uint64_t> next_id_;
     ReadLockGuard ReadLockTree() const { return ReadLockGuard(tree_lock_); }
     WriteLockGuard WriteLockTree() { return WriteLockGuard(tree_lock_); }
 
