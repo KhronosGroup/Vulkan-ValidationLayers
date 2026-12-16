@@ -8,7 +8,8 @@
             "build_dir": "Vulkan-Headers/build",
             "install_dir": "Vulkan-Headers/build/install",
             "cmake_options": [
-                "-DVULKAN_HEADERS_ENABLE_TESTS=OFF"
+                "-DVULKAN_HEADERS_ENABLE_TESTS=OFF",
+                "-DVULKAN_HEADERS_ENABLE_MODULE=OFF"
             ],
             "commit": "v1.4.371"
         },
