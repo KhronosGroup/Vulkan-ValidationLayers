@@ -26,12 +26,16 @@
 namespace vvl {
 class Event;
 class Swapchain;
+struct SyncValInputData;
 enum class Func;
 }  // namespace vvl
 
 namespace syncval {
 
+struct CommandBufferRecording;
 class SyncValidator;
+
+using GpuAVDataPtr = std::shared_ptr<const vvl::SyncValInputData>;
 
 struct WaitForFenceCommand {
     VkFence fence;
@@ -124,7 +128,7 @@ struct SemaphoreSubmitInfo {
 struct QueueSubmitCommand {
     struct SubmitBatch {
         small_vector<SemaphoreSubmitInfo, 1> waits;
-        small_vector<CommandBufferRecordingPtr, 1> recordings;
+        small_vector<std::shared_ptr<const CommandBufferRecording>, 1> recordings;
         small_vector<SemaphoreSubmitInfo, 1> signals;
         // Empty unless GPU-AV collects data, then indexed by recording
         std::vector<GpuAVDataPtr> gpuav_data;

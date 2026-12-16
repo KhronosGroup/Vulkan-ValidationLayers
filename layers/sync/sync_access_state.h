@@ -157,8 +157,6 @@ struct AttachmentAccess {
     static AttachmentAccess NonAttachment() { return AttachmentAccess{}; }
 };
 
-using QueueId = uint32_t;
-
 struct OrderingBarrier {
     VkPipelineStageFlags2 exec_scope = VK_PIPELINE_STAGE_2_NONE;
     SyncAccessFlags access_scope;

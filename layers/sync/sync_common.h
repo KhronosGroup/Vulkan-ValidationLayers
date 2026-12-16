@@ -15,45 +15,43 @@
  * limitations under the License.
  */
 #pragma once
-#include <vulkan/vulkan.h>
+
 #include "sync/sync_image_encoding.h"
+#include "containers/limits.h"
 #include "containers/range.h"
 #include "generated/sync_validation_types.h"
-#include "containers/limits.h"
+#include <vulkan/vulkan.h>
 
 namespace vvl {
 class Buffer;
 class Pipeline;
-struct SyncValInputData;
 }  // namespace vvl
 
 namespace syncval {
 
-struct CommandBufferRecording;
-using CommandBufferRecordingPtr = std::shared_ptr<const CommandBufferRecording>;
-using GpuAVDataPtr = std::shared_ptr<const vvl::SyncValInputData>;
 using ImageRangeGen = ImageRangeGenerator;
 
-// The resource tag index is relative to the command buffer or queue in which it's found
 using QueueId = uint32_t;
-constexpr static QueueId kQueueIdInvalid = QueueId(vvl::kNoIndex32);
+constexpr QueueId kQueueIdInvalid = QueueId(vvl::kNoIndex32);
 
+// Tags are local to a command buffer recording and become global across queues at submission
 using ResourceUsageTag = size_t;
-
-// TODO: in the current implementation invalid tag is used not only as initial value
-// but also in some other scenarios (e.g. error reporting classifies layout transition
-// based on tag validity). Clarify when tag can be invalid and document this.
-constexpr static ResourceUsageTag kInvalidTag = std::numeric_limits<ResourceUsageTag>::max();
-
 using ResourceUsageRange = vvl::range<ResourceUsageTag>;
-using ResourceAddress = VkDeviceSize;
-using AccessRange = vvl::range<ResourceAddress>;
 
-// Usage tag extended with resource handle information
+// Indicates the absence of a tag. During hazard reporting, an invalid prior tag
+// means that both accesses belong to the same command
+constexpr ResourceUsageTag kInvalidTag = std::numeric_limits<ResourceUsageTag>::max();
+
 struct ResourceUsageTagEx {
     ResourceUsageTag tag = kInvalidTag;
+
+    // Index into the handle array of the recording that performed the access
     uint32_t handle_index = vvl::kNoIndex32;
 };
+
+using ResourceAddress = VkDeviceSize;
+using AccessRange = vvl::range<ResourceAddress>;
+extern const AccessRange kFullRange;
 
 AccessRange MakeRange(VkDeviceSize start, VkDeviceSize size);
 AccessRange MakeRange(const vvl::Buffer& buffer, VkDeviceSize offset, VkDeviceSize size);
@@ -63,8 +61,8 @@ inline bool LoadOpWrites(VkAttachmentLoadOp load_op) {
     return load_op == VK_ATTACHMENT_LOAD_OP_CLEAR || load_op == VK_ATTACHMENT_LOAD_OP_DONT_CARE;
 }
 
-// STORE_OP_NONE behaves like DONT_CARE after a writing load.
-// Writes from other attachment operations are not accounted for here.
+// STORE_OP_NONE behaves like DONT_CARE when the load operation writes to the attachment.
+// Writes from other attachment operations are not accounted for here
 inline bool StoreOpWrites(VkAttachmentStoreOp store_op, VkAttachmentLoadOp load_op) {
     return store_op != VK_ATTACHMENT_STORE_OP_NONE || LoadOpWrites(load_op);
 }
@@ -76,6 +74,7 @@ inline bool IsColorAttachmentWriteEnabled(uint32_t location, uint32_t color_atta
     return location < color_attachment_count && location < 32 && (color_write_enabled_mask & (1u << location)) != 0;
 }
 
+// Keep the enum values in sync with the order of entries in kOrderingRules
 enum class AttachmentOrdering : uint8_t {
     kNone,
     kColorAttachment,
@@ -88,8 +87,6 @@ enum class AttachmentOrdering : uint8_t {
 
 AttachmentOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect,
                                                  AttachmentOrdering default_ordering);
-
-extern const AccessRange kFullRange;
 
 constexpr VkImageAspectFlags kColorAspects =
     VK_IMAGE_ASPECT_COLOR_BIT | VK_IMAGE_ASPECT_PLANE_0_BIT | VK_IMAGE_ASPECT_PLANE_1_BIT | VK_IMAGE_ASPECT_PLANE_2_BIT;
