@@ -176,6 +176,8 @@ struct ErrorReporter {
     void Collect(ReportedHazard report) const;
 };
 
+using CommandBufferRecordingPtr = std::shared_ptr<const CommandBufferRecording>;
+
 // Commands and reporting data.
 // Can outlive a reset when still needed for replay or error reporting
 struct CommandBufferRecording {
@@ -325,7 +327,7 @@ class CommandBufferContext final : public ResourceUsageInfoProvider, public Debu
 
     // Location of the current command in the access log (it's not always the last element, there might be
     // subcommands that follow). The subcommands by default reference the same handles as the main command.
-    ResourceUsageTag current_command_tag_ = vvl::kNoIndex32;
+    ResourceUsageTag current_command_tag_ = kInvalidTag;
 
     AccessContext cb_access_context_;
     AccessContext* current_context_;

@@ -18,24 +18,21 @@
 #include "sync/sync_common.h"
 #include "state_tracker/buffer_state.h"
 #include "state_tracker/pipeline_state.h"
+#include <algorithm>
 
 namespace syncval {
 
-const AccessRange kFullRange(0, std::numeric_limits<VkDeviceSize>::max());
+const AccessRange kFullRange(0, vvl::kU64Max);
 
 AccessRange MakeRange(VkDeviceSize start, VkDeviceSize size) { return AccessRange(start, start + size); }
 
 AccessRange MakeRange(const vvl::Buffer& buffer, VkDeviceSize offset, VkDeviceSize size) {
-    if (offset >= buffer.GetSize()) {
+    const VkDeviceSize buffer_size = buffer.GetSize();
+    if (offset >= buffer_size) {
         return {};
     }
-    VkDeviceSize end;
-    if (size == VK_WHOLE_SIZE) {
-        end = buffer.GetSize();
-    } else {
-        end = std::min(offset + size, buffer.GetSize());
-    }
-    return AccessRange(offset, end);
+    // NOTE: this also works correctly when size is VK_WHOLE_SIZE
+    return MakeRange(offset, std::min(size, buffer_size - offset));
 }
 
 AttachmentOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect,

@@ -35,6 +35,7 @@ class Image;
 class ImageView;
 class Pipeline;
 class RenderPass;
+struct SyncValInputData;
 enum class Func;
 }  // namespace vvl
 

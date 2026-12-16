@@ -436,7 +436,7 @@ void CommandBufferContext::Reset() {
     recording_->cb_handle = cb_state_->Handle();
     command_number_ = 0;
     reset_count_++;
-    current_command_tag_ = vvl::kNoIndex32;
+    current_command_tag_ = kInvalidTag;
     cb_access_context_.Reset();
     current_context_ = &cb_access_context_;
     current_renderpass_context_ = nullptr;
