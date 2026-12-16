@@ -1285,7 +1285,7 @@ std::string CommandBufferContext::GetDebugRegionName(const ResourceUsageRecord& 
     return vvl::CommandBuffer::GetDebugRegionName(label_commands, record.label_command_index);
 }
 
-AttachmentAccess CommandBufferContext::GetAttachmentAccess(SyncOrdering ordering, AttachmentAccessType type) const {
+AttachmentAccess CommandBufferContext::GetAttachmentAccess(AttachmentOrdering ordering, AttachmentAccessType type) const {
     AttachmentAccess attachment_access;
     attachment_access.type = type;
     attachment_access.ordering = ordering;

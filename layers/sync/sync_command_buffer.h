@@ -305,7 +305,8 @@ class CommandBufferContext final : public ResourceUsageInfoProvider, public Debu
     CommandBufferContext(const SyncValidator& sync_validator, VkQueueFlags queue_flags, VulkanTypedHandle handle);
 
     uint32_t AddHandle(const VulkanTypedHandle& typed_handle, uint32_t index);
-    AttachmentAccess GetAttachmentAccess(SyncOrdering ordering, AttachmentAccessType type = AttachmentAccessType::Access) const;
+    AttachmentAccess GetAttachmentAccess(AttachmentOrdering ordering,
+                                         AttachmentAccessType type = AttachmentAccessType::Access) const;
 
     VkImageAspectFlags GetAttachmentAspectsToClear(VkImageAspectFlags clear_aspect_mask,
                                                    const vvl::ImageView& attachment_view) const;

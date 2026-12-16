@@ -38,13 +38,13 @@ AccessRange MakeRange(const vvl::Buffer& buffer, VkDeviceSize offset, VkDeviceSi
     return AccessRange(offset, end);
 }
 
-SyncOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect,
-                                           SyncOrdering default_ordering) {
+AttachmentOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImageAspectFlags aspect,
+                                                 AttachmentOrdering default_ordering) {
     if (aspect & kColorAspects) {
         const auto* blend_state = pipeline.ColorBlendState();
         if (blend_state &&
             (blend_state->flags & VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT)) {
-            return SyncOrdering::kRasterizationOrderColorAttachment;
+            return AttachmentOrdering::kRasterizationOrderColorAttachment;
         }
     } else if (const auto* ds_state = pipeline.DepthStencilState()) {
         // Valid callers always pass a single aspect: writes pass depth or stencil
@@ -54,7 +54,7 @@ SyncOrdering GetPipelineAttachmentOrdering(const vvl::Pipeline& pipeline, VkImag
              (ds_state->flags & VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT)) ||
             (aspect == VK_IMAGE_ASPECT_STENCIL_BIT &&
              (ds_state->flags & VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_STENCIL_ACCESS_BIT_EXT))) {
-            return SyncOrdering::kRasterizationOrderDepthStencilAttachment;
+            return AttachmentOrdering::kRasterizationOrderDepthStencilAttachment;
         }
     }
     return default_ordering;

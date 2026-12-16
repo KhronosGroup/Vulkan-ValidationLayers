@@ -45,8 +45,8 @@ const SyncAccessFlags kDepthStencilAttachmentAccessScope =
     SYNC_EARLY_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | SYNC_EARLY_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
     SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
     SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ_BIT;  // Note: this is intentionally not in the exec scope
-constexpr VkPipelineStageFlags2 kRasterAttachmentExecScope = kDepthStencilAttachmentExecScope | kColorAttachmentExecScope;
-const SyncAccessFlags kRasterAttachmentAccessScope = kDepthStencilAttachmentAccessScope | kColorAttachmentAccessScope;
+constexpr VkPipelineStageFlags2 kColorAndDepthStencilExecScope = kDepthStencilAttachmentExecScope | kColorAttachmentExecScope;
+const SyncAccessFlags kColorAndDepthStencilAccessScope = kDepthStencilAttachmentAccessScope | kColorAttachmentAccessScope;
 
 enum SyncHazard {
     NONE = 0,
@@ -134,7 +134,7 @@ enum class AttachmentAccessType : uint8_t {
 
 struct AttachmentAccess {
     AttachmentAccessType type = AttachmentAccessType::Empty;
-    SyncOrdering ordering = SyncOrdering::kOrderingNone;
+    AttachmentOrdering ordering = AttachmentOrdering::kNone;
 
     // Identifies a render pass instance (and subpass for legacy render passes).
     // Used to determine whether two accesses are in the same render pass instance.
@@ -142,8 +142,8 @@ struct AttachmentAccess {
     uint32_t subpass = vvl::kNoIndex32;
 
     bool HasRasterizationOrderAccess() const {
-        return ordering == SyncOrdering::kRasterizationOrderColorAttachment ||
-               ordering == SyncOrdering::kRasterizationOrderDepthStencilAttachment;
+        return ordering == AttachmentOrdering::kRasterizationOrderColorAttachment ||
+               ordering == AttachmentOrdering::kRasterizationOrderDepthStencilAttachment;
     }
 
     bool InSameSubpass(const AttachmentAccess& other) const {
@@ -164,7 +164,7 @@ struct OrderingBarrier {
     SyncAccessFlags access_scope;
 };
 
-const OrderingBarrier& GetOrderingRules(SyncOrdering ordering_enum);
+const OrderingBarrier& GetOrderingRules(AttachmentOrdering ordering_enum);
 
 struct TagRangeMarks {
     struct Entry {
