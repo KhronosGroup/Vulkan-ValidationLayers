@@ -111,30 +111,6 @@ std::string string_SpvRayFlagsMask(uint32_t mask) {
     return ret;
 }
 
-const char* string_SpvFPEncoding(spv::FPEncoding value) {
-    switch (value) {
-        case spv::FPEncodingBFloat16KHR:
-            return "BFloat16KHR";
-        case spv::FPEncodingFloat8E4M3EXT:
-            return "Float8E4M3EXT";
-        case spv::FPEncodingFloat8E5M2EXT:
-            return "Float8E5M2EXT";
-        case spv::FPEncodingFloat6E2M3EXT:
-            return "Float6E2M3EXT";
-        case spv::FPEncodingFloat6E3M2EXT:
-            return "Float6E3M2EXT";
-        case spv::FPEncodingFloat4E2M1EXT:
-            return "Float4E2M1EXT";
-        case spv::FPEncodingFloat8UnsignedE8M0EXT:
-            return "Float8UnsignedE8M0EXT";
-        case spv::FPEncodingMXInt8EXT:
-            return "MXInt8EXT";
-
-        default:
-            return "IEEE-754";  // default for 16-bit
-    }
-}
-
 const OperandInfo& GetOperandInfo(uint32_t opcode) {
     static const vvl::unordered_map<uint32_t, OperandInfo> kOperandTable{
         // clang-format off
