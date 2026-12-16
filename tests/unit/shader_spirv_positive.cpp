@@ -305,17 +305,8 @@ TEST_F(PositiveShaderSpirv, ShaderDrawParametersWithFeature) {
     TEST_DESCRIPTION("Use VK_KHR_shader_draw_parameters in 1.2 with feature bit enabled");
     // use 1.2 to get the feature bit in VkPhysicalDeviceVulkan11Features
     SetTargetApiVersion(VK_API_VERSION_1_2);
-    RETURN_IF_SKIP(InitFramework());
-
-    VkPhysicalDeviceVulkan11Features features11 = vku::InitStructHelper();
-    features11.shaderDrawParameters = VK_TRUE;
-    auto features2 = GetPhysicalDeviceFeatures2(features11);
-    GetPhysicalDeviceFeatures2(features2);
-    if (features11.shaderDrawParameters == VK_FALSE) {
-        GTEST_SKIP() << "shaderDrawParameters not supported";
-    }
-
-    RETURN_IF_SKIP(InitState(nullptr, &features2));
+    AddRequiredFeature(vkt::Feature::shaderDrawParameters);
+    RETURN_IF_SKIP(Init());
     InitRenderTarget();
 
     const char* vsSource = R"glsl(

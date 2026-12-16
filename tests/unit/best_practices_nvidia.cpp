@@ -125,12 +125,9 @@ TEST_F(NegativeBestPracticesNV, Depth32Format) {
 }
 
 TEST_F(NegativeBestPracticesNV, QueueBindSparse_NotAsync) {
+    AddRequiredFeature(vkt::Feature::sparseBinding);
     RETURN_IF_SKIP(InitBestPracticesFramework(kEnableNVIDIAValidation));
     RETURN_IF_SKIP(InitState());
-
-    if (!m_device->Physical().Features().sparseBinding) {
-        GTEST_SKIP() << "Test requires sparseBinding";
-    }
 
     VkDeviceQueueCreateInfo general_queue_ci = vku::InitStructHelper();
     general_queue_ci.queueCount = 1;

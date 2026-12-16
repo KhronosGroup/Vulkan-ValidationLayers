@@ -1050,10 +1050,6 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBTess) {
     RETURN_IF_SKIP(InitGpuVUDescriptorIndexing());
     InitRenderTarget();
 
-    if (!m_device->Physical().Features().tessellationShader) {
-        GTEST_SKIP() << "Tessellation not supported";
-    }
-
     // Make a uniform buffer to be passed to the shader that contains the invalid array index.
     vkt::Buffer buffer0(*m_device, 1024, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, kHostVisibleMemProps);
 
@@ -1156,10 +1152,6 @@ TEST_F(NegativeGpuAVDescriptorIndexing, ArrayOOBGeom) {
     AddRequiredFeature(vkt::Feature::geometryShader);
     RETURN_IF_SKIP(InitGpuVUDescriptorIndexing());
     InitRenderTarget();
-
-    if (!m_device->Physical().Features().geometryShader) {
-        GTEST_SKIP() << "Geometry shaders not supported";
-    }
 
     // Make a uniform buffer to be passed to the shader that contains the invalid array index.
     vkt::Buffer buffer0(*m_device, 1024, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, kHostVisibleMemProps);
