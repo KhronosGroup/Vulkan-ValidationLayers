@@ -1072,10 +1072,11 @@ bool CoreChecks::ValidateCmdTraceRaysIndirect(const Location& loc, const LastBou
 
     const char* usage_vuid = is_2khr ? "VUID-vkCmdTraceRaysIndirect2KHR-indirectDeviceAddress-03633"
                                      : "VUID-vkCmdTraceRaysIndirectKHR-indirectDeviceAddress-03633";
-    BufferAddressValidation<1> buffer_address_validator = {
-        {{{usage_vuid,
-           [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
-           []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage}}}};
+    BufferAddressValidation buffer_address_validator = {
+        {usage_vuid,
+         [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
+         []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
+    };
 
     skip |= buffer_address_validator.ValidateDeviceAddress(
         *this, loc.dot(Field::indirectDeviceAddress), LogObjectList(last_bound_state.cb_state.Handle()), indirect_device_address);
@@ -2336,11 +2337,11 @@ bool CoreChecks::ValidateIndirectBufferDeviceAddress(const vvl::CommandBuffer& c
     const char* indirect_buffer_vuid = GetDrawDispatchIndirectVUID(loc, vvl::DrawDispatchIndirectError::BUFFER_02709);
     if (!phys_dev_props_core11.protectedNoFault) {
         const char* vuid_13108 = vvl::GetDispatchIndirectProtectVUID(info_loc);
-        BufferAddressValidation<1> buffer_address_validator = {{{
+        BufferAddressValidation buffer_address_validator = {
             {vuid_13108,
              [](const vvl::Buffer& buffer_state) { return (buffer_state.GetFlags() & VK_BUFFER_CREATE_PROTECTED_BIT) != 0; },
              []() { return "The following buffers were created with VK_BUFFER_CREATE_PROTECTED_BIT"; }, ErrorMsgBuffer::Flag},
-        }}};
+        };
 
         skip |= buffer_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::addressRange).dot(Field::address),
                                                                LogObjectList(cb_state.Handle()), address);
@@ -2361,10 +2362,11 @@ bool CoreChecks::ValidateIndirectCountBufferDeviceAddress(const vvl::CommandBuff
                                                           const Location& info_loc, const Location& loc) const {
     bool skip = false;
 
-    BufferAddressValidation<1> buffer_address_validator = {
-        {{{GetDrawDispatchIndirectVUID(loc, vvl::DrawDispatchIndirectError::COUNT_BUFFER_02715),
-           [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
-           []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage}}}};
+    BufferAddressValidation buffer_address_validator = {
+        {GetDrawDispatchIndirectVUID(loc, vvl::DrawDispatchIndirectError::COUNT_BUFFER_02715),
+         [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
+         []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
+    };
 
     skip |= buffer_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::countAddressRange).dot(Field::address),
                                                            LogObjectList(cb_state.Handle()), address);

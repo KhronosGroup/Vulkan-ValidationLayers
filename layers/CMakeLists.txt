@@ -200,6 +200,7 @@ target_sources(vvl_core PRIVATE
     core_checks/cc_android.cpp
     core_checks/cc_buffer.cpp
     core_checks/cc_buffer_address.h
+    core_checks/cc_buffer_address.cpp
     core_checks/cc_cmd_buffer_dynamic.cpp
     core_checks/cc_cmd_buffer.cpp
     core_checks/cc_copy_blit_resolve.cpp

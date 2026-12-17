@@ -2860,7 +2860,7 @@ bool CoreChecks::PreCallValidateCmdBindDescriptorBuffersEXT(VkCommandBuffer comm
                              string_VkBufferUsageFlags2(buffer_usage).c_str());
         }
 
-        BufferAddressValidation<4> buffer_address_validator = {{{
+        BufferAddressValidation buffer_address_validator = {
             {"VUID-vkCmdBindDescriptorBuffersEXT-pBindingInfos-08055",
              [buffer_usage](const vvl::Buffer& buffer_state) {
                  const VkBufferUsageFlags2 required_usage = buffer_usage & descriptor_buffer_usage;
@@ -2908,7 +2908,7 @@ bool CoreChecks::PreCallValidateCmdBindDescriptorBuffersEXT(VkCommandBuffer comm
              },
              []() { return "The following buffers are missing VK_BUFFER_USAGE_2_PUSH_DESCRIPTORS_DESCRIPTOR_BUFFER_BIT_EXT"; },
              ErrorMsgBuffer::Usage},
-        }}};
+        };
 
         buffer_address_validator.update_callback = [buffer_usage, &push_descriptor_buffers, &resource_buffers,
                                                     &sampler_buffers](const vvl::Buffer& buffer_state) {
@@ -3328,10 +3328,11 @@ bool CoreChecks::ValidateDescriptorAddressInfoEXT(const VkDescriptorAddressInfoE
         }
     }
 
-    BufferAddressValidation<1> buffer_address_validator = {
-        {{{usage_vuid, [buffer_usage](const vvl::Buffer& buffer_state) { return (buffer_state.usage & buffer_usage) == 0; },
-           [buffer_usage]() { return "The following buffers are missing " + string_VkBufferUsageFlags2(buffer_usage); },
-           ErrorMsgBuffer::Usage}}}};
+    BufferAddressValidation buffer_address_validator = {
+        {usage_vuid, [buffer_usage](const vvl::Buffer& buffer_state) { return (buffer_state.usage & buffer_usage) == 0; },
+         [buffer_usage]() { return "The following buffers are missing " + string_VkBufferUsageFlags2(buffer_usage); },
+         ErrorMsgBuffer::Usage},
+    };
 
     skip |= buffer_address_validator.ValidateDeviceAddress(*this, address_loc.dot(Field::address), LogObjectList(device),
                                                            address_info.address, address_info.range,
