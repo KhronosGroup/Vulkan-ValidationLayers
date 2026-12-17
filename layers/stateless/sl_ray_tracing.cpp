@@ -23,6 +23,7 @@
 #include "containers/span.h"
 #include "error_message/error_location.h"
 #include "stateless/stateless_validation.h"
+#include "stateless/sl_vuid_maps.h"
 #include "generated/enum_flag_bits.h"
 
 #include "utils/ray_tracing_utils.h"
@@ -1383,10 +1384,10 @@ bool Device::ValidateAccelerationStructureBuildRangeInfo(const Context& context,
     return skip;
 }
 
-static void ComputeTotalPrimitiveCountWithBuildRanges(uint32_t info_count,
-                                                      const VkAccelerationStructureBuildGeometryInfoKHR* build_geometry_infos,
-                                                      const VkAccelerationStructureBuildRangeInfoKHR* const* build_ranges,
-                                                      uint64_t* out_total_triangles_count, uint64_t* out_total_aabbs_count) {
+static void ComputeTotalPrimitiveCount(uint32_t info_count, const VkAccelerationStructureBuildGeometryInfoKHR* build_geometry_infos,
+                                       const VkAccelerationStructureBuildRangeInfoKHR* const* build_ranges,
+                                       const uint32_t* const* max_primitives, uint64_t* out_total_triangles_count,
+                                       uint64_t* out_total_aabbs_count) {
     *out_total_triangles_count = 0;
     *out_total_aabbs_count = 0;
 
@@ -1399,41 +1400,17 @@ static void ComputeTotalPrimitiveCountWithBuildRanges(uint32_t info_count,
 
         for (uint32_t geom_i = 0; geom_i < info.geometryCount; ++geom_i) {
             const VkAccelerationStructureGeometryKHR& geom = rt::GetGeometry(info, geom_i);
+            uint64_t* total_count = nullptr;
             if (geom.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR) {
-                *out_total_triangles_count += build_ranges[info_i][geom_i].primitiveCount;
+                total_count = out_total_triangles_count;
             } else if (geom.geometryType == VK_GEOMETRY_TYPE_AABBS_KHR) {
-                *out_total_aabbs_count += build_ranges[info_i][geom_i].primitiveCount;
+                total_count = out_total_aabbs_count;
+            }
+            if (total_count) {
+                *total_count += build_ranges ? build_ranges[info_i][geom_i].primitiveCount : max_primitives[info_i][geom_i];
             }
         }
     }
-
-    return;
-}
-
-static void ComputeTotalPrimitiveCountWithMaxPrimitivesCount(
-    uint32_t info_count, const VkAccelerationStructureBuildGeometryInfoKHR* build_geometry_infos,
-    const uint32_t* const* max_primitives, uint64_t* out_total_triangles_count, uint64_t* out_total_aabbs_count) {
-    *out_total_triangles_count = 0;
-    *out_total_aabbs_count = 0;
-
-    for (const auto [info_i, info] : vvl::enumerate(build_geometry_infos, info_count)) {
-        if (!info.pGeometries && !info.ppGeometries) {
-            *out_total_triangles_count = 0;
-            *out_total_aabbs_count = 0;
-            return;
-        }
-
-        for (uint32_t geom_i = 0; geom_i < info.geometryCount; ++geom_i) {
-            const VkAccelerationStructureGeometryKHR& geom = rt::GetGeometry(info, geom_i);
-            if (geom.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR) {
-                *out_total_triangles_count += max_primitives[info_i][geom_i];
-            } else if (geom.geometryType == VK_GEOMETRY_TYPE_AABBS_KHR) {
-                *out_total_aabbs_count += max_primitives[info_i][geom_i];
-            }
-        }
-    }
-
-    return;
 }
 
 bool Device::manual_PreCallValidateCmdBuildAccelerationStructuresKHR(
@@ -1449,7 +1426,7 @@ bool Device::manual_PreCallValidateCmdBuildAccelerationStructuresKHR(
 
     uint64_t total_triangles_count = 0;
     uint64_t total_aabbs_count = 0;
-    ComputeTotalPrimitiveCountWithBuildRanges(infoCount, pInfos, ppBuildRangeInfos, &total_triangles_count, &total_aabbs_count);
+    ComputeTotalPrimitiveCount(infoCount, pInfos, ppBuildRangeInfos, nullptr, &total_triangles_count, &total_aabbs_count);
     skip |= ValidateTotalPrimitivesCount(total_triangles_count, total_aabbs_count, error_obj.handle, error_obj.location);
 
     for (const auto [info_i, info] : vvl::enumerate(pInfos, infoCount)) {
@@ -1573,8 +1550,7 @@ bool Device::manual_PreCallValidateCmdBuildAccelerationStructuresIndirectKHR(
 
     uint64_t total_triangles_count = 0;
     uint64_t total_aabbs_count = 0;
-    ComputeTotalPrimitiveCountWithMaxPrimitivesCount(infoCount, pInfos, ppMaxPrimitiveCounts, &total_triangles_count,
-                                                     &total_aabbs_count);
+    ComputeTotalPrimitiveCount(infoCount, pInfos, nullptr, ppMaxPrimitiveCounts, &total_triangles_count, &total_aabbs_count);
     skip |= ValidateTotalPrimitivesCount(total_triangles_count, total_aabbs_count, error_obj.handle, error_obj.location);
 
     for (const auto [info_i, info] : vvl::enumerate(pInfos, infoCount)) {
@@ -1663,7 +1639,7 @@ bool Device::manual_PreCallValidateBuildAccelerationStructuresKHR(
 
     uint64_t total_triangles_count = 0;
     uint64_t total_aabbs_count = 0;
-    ComputeTotalPrimitiveCountWithBuildRanges(infoCount, pInfos, ppBuildRangeInfos, &total_triangles_count, &total_aabbs_count);
+    ComputeTotalPrimitiveCount(infoCount, pInfos, ppBuildRangeInfos, nullptr, &total_triangles_count, &total_aabbs_count);
     skip |= ValidateTotalPrimitivesCount(total_triangles_count, total_aabbs_count, error_obj.handle, error_obj.location);
 
     for (const auto [info_i, info] : vvl::enumerate(pInfos, infoCount)) {
@@ -1772,8 +1748,7 @@ bool Device::manual_PreCallValidateGetAccelerationStructureBuildSizesKHR(
     if (pMaxPrimitiveCounts) {
         uint64_t total_triangles_count = 0;
         uint64_t total_aabbs_count = 0;
-        ComputeTotalPrimitiveCountWithMaxPrimitivesCount(1, pBuildInfo, &pMaxPrimitiveCounts, &total_triangles_count,
-                                                         &total_aabbs_count);
+        ComputeTotalPrimitiveCount(1, pBuildInfo, nullptr, &pMaxPrimitiveCounts, &total_triangles_count, &total_aabbs_count);
         skip |= ValidateTotalPrimitivesCount(total_triangles_count, total_aabbs_count, error_obj.handle, error_obj.location);
     }
 
@@ -1831,112 +1806,35 @@ bool Device::ValidateTraceRaysRaygenShaderBindingTable(VkCommandBuffer commandBu
     return skip;
 }
 
-bool Device::ValidateTraceRaysMissShaderBindingTable(VkCommandBuffer commandBuffer,
-                                                     const VkStridedDeviceAddressRegionKHR& miss_shader_binding_table,
-                                                     const Location& table_loc) const {
+bool Device::ValidateTraceRaysShaderBindingTable(VkCommandBuffer commandBuffer,
+                                                 const VkStridedDeviceAddressRegionKHR& shader_binding_table,
+                                                 const Location& table_loc) const {
     bool skip = false;
-    const bool indirect = table_loc.function == vvl::Func::vkCmdTraceRaysIndirectKHR;
     auto& props = phys_dev_ext_props.ray_tracing_props_khr;
 
-    if (!IsIntegerMultipleOf(miss_shader_binding_table.stride, props.shaderGroupHandleAlignment)) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-03686" : "VUID-vkCmdTraceRaysKHR-stride-03686";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::stride),
+    if (!IsIntegerMultipleOf(shader_binding_table.stride, props.shaderGroupHandleAlignment)) {
+        skip |= LogError(vvl::GetShaderBindingTableVUID(table_loc, vvl::ShaderBindingTableError::StrideAlignment), commandBuffer,
+                         table_loc.dot(Field::stride),
                          "(%" PRIu64
                          ") must be a multiple of "
                          "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::shaderGroupHandleAlignment (%" PRIu32 ").",
-                         miss_shader_binding_table.stride, props.shaderGroupHandleAlignment);
+                         shader_binding_table.stride, props.shaderGroupHandleAlignment);
     }
-    if (miss_shader_binding_table.stride > props.maxShaderGroupStride) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-04029" : "VUID-vkCmdTraceRaysKHR-stride-04029";
-        skip |=
-            LogError(vuid, commandBuffer, table_loc.dot(Field::stride),
-                     "(%" PRIu64
-                     ") must be "
-                     "less than or equal to VkPhysicalDeviceRayTracingPipelinePropertiesKHR::maxShaderGroupStride (%" PRIu32 ").",
-                     miss_shader_binding_table.stride, props.maxShaderGroupStride);
-    }
-    if (!IsPointerAligned(miss_shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment)) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-pMissShaderBindingTable-03685"
-                                    : "VUID-vkCmdTraceRaysKHR-pMissShaderBindingTable-03685";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::deviceAddress),
-                         "(0x%" PRIx64
-                         ") must be aligned to "
-                         "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::shaderGroupBaseAlignment (%" PRIu32 ").",
-                         miss_shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment);
-    }
-
-    return skip;
-}
-
-bool Device::ValidateTraceRaysHitShaderBindingTable(VkCommandBuffer commandBuffer,
-                                                    const VkStridedDeviceAddressRegionKHR& hit_shader_binding_table,
-                                                    const Location& table_loc) const {
-    bool skip = false;
-    const bool indirect = table_loc.function == vvl::Func::vkCmdTraceRaysIndirectKHR;
-    auto& props = phys_dev_ext_props.ray_tracing_props_khr;
-
-    if (!IsIntegerMultipleOf(hit_shader_binding_table.stride, props.shaderGroupHandleAlignment)) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-03690" : "VUID-vkCmdTraceRaysKHR-stride-03690";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::stride),
-                         "(%" PRIu64
-                         ") must be a multiple of "
-                         "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::shaderGroupHandleAlignment (%" PRIu32 ").",
-                         hit_shader_binding_table.stride, props.shaderGroupHandleAlignment);
-    }
-    if (hit_shader_binding_table.stride > props.maxShaderGroupStride) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-04035" : "VUID-vkCmdTraceRaysKHR-stride-04035";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::stride),
+    if (shader_binding_table.stride > props.maxShaderGroupStride) {
+        skip |= LogError(vvl::GetShaderBindingTableVUID(table_loc, vvl::ShaderBindingTableError::StrideMax), commandBuffer,
+                         table_loc.dot(Field::stride),
                          "(%" PRIu64
                          ") must be less than or equal to "
                          "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::maxShaderGroupStride (%" PRIu32 ").",
-                         hit_shader_binding_table.stride, props.maxShaderGroupStride);
+                         shader_binding_table.stride, props.maxShaderGroupStride);
     }
-    if (!IsPointerAligned(hit_shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment)) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-pHitShaderBindingTable-03689"
-                                    : "VUID-vkCmdTraceRaysKHR-pHitShaderBindingTable-03689";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::deviceAddress),
+    if (!IsPointerAligned(shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment)) {
+        skip |= LogError(vvl::GetShaderBindingTableVUID(table_loc, vvl::ShaderBindingTableError::AddressAlignment), commandBuffer,
+                         table_loc.dot(Field::deviceAddress),
                          "(0x%" PRIx64
                          ") must be aligned to "
                          "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::shaderGroupBaseAlignment (%" PRIu32 ").",
-                         hit_shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment);
-    }
-
-    return skip;
-}
-
-bool Device::ValidateTraceRaysCallableShaderBindingTable(VkCommandBuffer commandBuffer,
-                                                         const VkStridedDeviceAddressRegionKHR& callable_shader_binding_table,
-                                                         const Location& table_loc) const {
-    bool skip = false;
-    const bool indirect = table_loc.function == vvl::Func::vkCmdTraceRaysIndirectKHR;
-    auto& props = phys_dev_ext_props.ray_tracing_props_khr;
-
-    if (!IsIntegerMultipleOf(callable_shader_binding_table.stride, props.shaderGroupHandleAlignment)) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-03694" : "VUID-vkCmdTraceRaysKHR-stride-03694";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::stride),
-                         "(%" PRIu64
-                         ") must be a multiple of "
-                         "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::shaderGroupHandleAlignment (%" PRIu32 ").",
-                         callable_shader_binding_table.stride, props.shaderGroupHandleAlignment);
-    }
-
-    if (callable_shader_binding_table.stride > props.maxShaderGroupStride) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-04041" : "VUID-vkCmdTraceRaysKHR-stride-04041";
-        skip |= LogError(
-            vuid, commandBuffer, table_loc.dot(Field::stride),
-            "(%" PRIu64
-            ") must be less than or equal to VkPhysicalDeviceRayTracingPipelinePropertiesKHR::maxShaderGroupStride (%" PRIu32 ").",
-            callable_shader_binding_table.stride, props.maxShaderGroupStride);
-    }
-
-    if (!IsPointerAligned(callable_shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment)) {
-        const char* vuid = indirect ? "VUID-vkCmdTraceRaysIndirectKHR-pCallableShaderBindingTable-03693"
-                                    : "VUID-vkCmdTraceRaysKHR-pCallableShaderBindingTable-03693";
-        skip |= LogError(vuid, commandBuffer, table_loc.dot(Field::deviceAddress),
-                         "(0x%" PRIx64
-                         ") must be aligned to "
-                         "VkPhysicalDeviceRayTracingPipelinePropertiesKHR::shaderGroupBaseAlignment (%" PRIu32 ").",
-                         callable_shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment);
+                         shader_binding_table.deviceAddress, props.shaderGroupBaseAlignment);
     }
 
     return skip;
@@ -1955,16 +1853,16 @@ bool Device::manual_PreCallValidateCmdTraceRaysKHR(VkCommandBuffer commandBuffer
                                                           error_obj.location.dot(Field::pRaygenShaderBindingTable));
     }
     if (pMissShaderBindingTable) {
-        skip |= ValidateTraceRaysMissShaderBindingTable(commandBuffer, *pMissShaderBindingTable,
-                                                        error_obj.location.dot(Field::pMissShaderBindingTable));
+        skip |= ValidateTraceRaysShaderBindingTable(commandBuffer, *pMissShaderBindingTable,
+                                                    error_obj.location.dot(Field::pMissShaderBindingTable));
     }
     if (pHitShaderBindingTable) {
-        skip |= ValidateTraceRaysHitShaderBindingTable(commandBuffer, *pHitShaderBindingTable,
-                                                       error_obj.location.dot(Field::pHitShaderBindingTable));
+        skip |= ValidateTraceRaysShaderBindingTable(commandBuffer, *pHitShaderBindingTable,
+                                                    error_obj.location.dot(Field::pHitShaderBindingTable));
     }
     if (pCallableShaderBindingTable) {
-        skip |= ValidateTraceRaysCallableShaderBindingTable(commandBuffer, *pCallableShaderBindingTable,
-                                                            error_obj.location.dot(Field::pCallableShaderBindingTable));
+        skip |= ValidateTraceRaysShaderBindingTable(commandBuffer, *pCallableShaderBindingTable,
+                                                    error_obj.location.dot(Field::pCallableShaderBindingTable));
     }
 
     const uint64_t invocations = static_cast<uint64_t>(width) * static_cast<uint64_t>(height) * static_cast<uint64_t>(depth);
@@ -2027,16 +1925,16 @@ bool Device::manual_PreCallValidateCmdTraceRaysIndirectKHR(VkCommandBuffer comma
                                                           error_obj.location.dot(Field::pRaygenShaderBindingTable));
     }
     if (pMissShaderBindingTable) {
-        skip |= ValidateTraceRaysMissShaderBindingTable(commandBuffer, *pMissShaderBindingTable,
-                                                        error_obj.location.dot(Field::pMissShaderBindingTable));
+        skip |= ValidateTraceRaysShaderBindingTable(commandBuffer, *pMissShaderBindingTable,
+                                                    error_obj.location.dot(Field::pMissShaderBindingTable));
     }
     if (pHitShaderBindingTable) {
-        skip |= ValidateTraceRaysHitShaderBindingTable(commandBuffer, *pHitShaderBindingTable,
-                                                       error_obj.location.dot(Field::pHitShaderBindingTable));
+        skip |= ValidateTraceRaysShaderBindingTable(commandBuffer, *pHitShaderBindingTable,
+                                                    error_obj.location.dot(Field::pHitShaderBindingTable));
     }
     if (pCallableShaderBindingTable) {
-        skip |= ValidateTraceRaysCallableShaderBindingTable(commandBuffer, *pCallableShaderBindingTable,
-                                                            error_obj.location.dot(Field::pCallableShaderBindingTable));
+        skip |= ValidateTraceRaysShaderBindingTable(commandBuffer, *pCallableShaderBindingTable,
+                                                    error_obj.location.dot(Field::pCallableShaderBindingTable));
     }
 
     if (!IsPointerAligned(indirectDeviceAddress, 4)) {

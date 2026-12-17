@@ -47,4 +47,11 @@ enum class AddressFlagError {
 };
 const char* GetAddressFlagVUID(const Location& loc, AddressFlagError error);
 
+enum class ShaderBindingTableError {
+    StrideAlignment,
+    StrideMax,
+    AddressAlignment,
+};
+const char* GetShaderBindingTableVUID(const Location& table_loc, ShaderBindingTableError error);
+
 }  // namespace vvl

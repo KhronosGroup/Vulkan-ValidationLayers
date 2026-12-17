@@ -213,4 +213,50 @@ const char* GetAddressFlagVUID(const Location& loc, AddressFlagError error) {
     return "UNASSIGNED-Stateless-unhandled-addressFlags";
 }
 
+const char* GetShaderBindingTableVUID(const Location& table_loc, ShaderBindingTableError error) {
+    const bool indirect = table_loc.function == Func::vkCmdTraceRaysIndirectKHR;
+    switch (error) {
+        case ShaderBindingTableError::StrideAlignment:
+            switch (table_loc.field) {
+                case Field::pMissShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-03686" : "VUID-vkCmdTraceRaysKHR-stride-03686";
+                case Field::pHitShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-03690" : "VUID-vkCmdTraceRaysKHR-stride-03690";
+                case Field::pCallableShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-03694" : "VUID-vkCmdTraceRaysKHR-stride-03694";
+                default:
+                    break;
+            }
+            break;
+        case ShaderBindingTableError::StrideMax:
+            switch (table_loc.field) {
+                case Field::pMissShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-04029" : "VUID-vkCmdTraceRaysKHR-stride-04029";
+                case Field::pHitShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-04035" : "VUID-vkCmdTraceRaysKHR-stride-04035";
+                case Field::pCallableShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-stride-04041" : "VUID-vkCmdTraceRaysKHR-stride-04041";
+                default:
+                    break;
+            }
+            break;
+        case ShaderBindingTableError::AddressAlignment:
+            switch (table_loc.field) {
+                case Field::pMissShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-pMissShaderBindingTable-03685"
+                                    : "VUID-vkCmdTraceRaysKHR-pMissShaderBindingTable-03685";
+                case Field::pHitShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-pHitShaderBindingTable-03689"
+                                    : "VUID-vkCmdTraceRaysKHR-pHitShaderBindingTable-03689";
+                case Field::pCallableShaderBindingTable:
+                    return indirect ? "VUID-vkCmdTraceRaysIndirectKHR-pCallableShaderBindingTable-03693"
+                                    : "VUID-vkCmdTraceRaysKHR-pCallableShaderBindingTable-03693";
+                default:
+                    break;
+            }
+            break;
+    }
+    assert(false);
+    return "UNASSIGNED-Stateless-unhandled-shader-binding-table";
+}
 }  // namespace vvl
