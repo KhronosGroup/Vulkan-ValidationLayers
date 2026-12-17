@@ -693,6 +693,16 @@ bool CoreChecks::PreCallValidateCreateImage(VkDevice device, const VkImageCreate
     vvl::PnextChainVkPhysicalDeviceImageFormatInfo2 image_format_info_pnext_chain{};
     image_format_info.pNext = vvl::PnextChainExtract(pCreateInfo->pNext, image_format_info_pnext_chain);
 
+    // imageCreateImageFormatPropertiesList requires VkPhysicalDeviceExternalImageFormatInfo when the image has external
+    // handle types, an implementation may only support some parameters (e.g. DRM format modifiers) for external images
+    VkPhysicalDeviceExternalImageFormatInfo external_image_info = vku::InitStructHelper();
+    const auto *external_memory_info = vku::FindStructInPNextChain<VkExternalMemoryImageCreateInfo>(pCreateInfo->pNext);
+    if (external_memory_info && external_memory_info->handleTypes != 0) {
+        external_image_info.handleType =
+            static_cast<VkExternalMemoryHandleTypeFlagBits>(1u << MostSignificantBit(external_memory_info->handleTypes));
+        vvl::PnextChainAdd(&image_format_info, &external_image_info);
+    }
+
     // Exit early if any thing is not succesful
     VkResult result = VK_SUCCESS;
     if (pCreateInfo->tiling != VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
