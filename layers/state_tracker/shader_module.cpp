@@ -946,10 +946,6 @@ EntryPoint::EntryPoint(const Module& module_state, const Instruction& entrypoint
         } else {
             user_defined_interface_variables.push_back(&variable);
 
-            if (variable.base_type.StorageClass() == spv::StorageClassPhysicalStorageBuffer) {
-                has_physical_storage_buffer_interface = true;
-            }
-
             // After creating, make lookup table
             if (variable.interface_slots.empty()) {
                 continue;  // will skip for things like PhysicalStorageBuffer

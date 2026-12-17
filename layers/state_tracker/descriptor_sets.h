@@ -240,12 +240,6 @@ class DescriptorSetLayoutDef {
     uint32_t GetNextValidBinding(const uint32_t) const;
     bool IsPushDescriptor() const { return GetCreateFlags() & VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT; };
 
-    struct BindingTypeStats {
-        uint32_t dynamic_buffer_count;
-        uint32_t non_dynamic_buffer_count;
-    };
-    const BindingTypeStats &GetBindingTypeStats() const { return binding_type_stats_; }
-
     std::string DescribeDifference(uint32_t index, const DescriptorSetLayoutDef &other) const;
 
     std::string DescribeDescriptorBufferSizeAndOffsets(VkDevice device, VkDescriptorSetLayout layout) const;
@@ -303,7 +297,6 @@ class DescriptorSetLayoutDef {
     // When using Inline Uniform Block, each descriptor is the number of bytes, which can skew descriptor_count_
     uint32_t gpuav_tracked_descriptor_count_;
     uint32_t dynamic_descriptor_count_;
-    BindingTypeStats binding_type_stats_;
 };
 
 // Canonical dictionary of DSL definitions -- independent of device or handle
@@ -410,9 +403,6 @@ class DescriptorSetLayout : public StateObject {
     bool IsPushDescriptor() const { return layout_id_->IsPushDescriptor(); }
 
     VkDeviceSize GetLayoutSizeInBytes() const { return layout_size_in_bytes_; }
-
-    using BindingTypeStats = DescriptorSetLayoutDef::BindingTypeStats;
-    const BindingTypeStats &GetBindingTypeStats() const { return layout_id_->GetBindingTypeStats(); }
 
     std::string DescribeDescriptorBufferSizeAndOffsets(VkDevice device) const {
         return layout_id_->DescribeDescriptorBufferSizeAndOffsets(device, VkHandle());

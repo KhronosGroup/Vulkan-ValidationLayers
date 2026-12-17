@@ -48,6 +48,5 @@ void FindOpStructFromBDA(std::ostringstream& ss, const std::vector<uint32_t>& in
 // vector<Instructions> is too high to do mid-frame. Most things just need these simple helpers
 const char* GetOpString(const std::vector<uint32_t>& instructions, uint32_t string_id);
 uint32_t GetConstantValue(const std::vector<uint32_t>& instructions, uint32_t constant_id);
-void GetExecutionModelNames(const std::vector<uint32_t>& instructions, std::ostringstream& ss);
 
 }  // namespace spirv

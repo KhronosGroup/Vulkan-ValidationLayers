@@ -285,7 +285,6 @@ vvl::DescriptorSetLayoutDef::DescriptorSetLayoutDef(vvl::DeviceState& device_sta
       dynamic_descriptor_count_(0) {
     const auto* flags_create_info = vku::FindStructInPNextChain<VkDescriptorSetLayoutBindingFlagsCreateInfo>(p_create_info->pNext);
 
-    binding_type_stats_ = {0, 0};
     std::set<ExtendedBinding, BindingNumCmp> sorted_bindings;
     const uint32_t input_bindings_count = p_create_info->bindingCount;
     // Sort the input bindings in binding number order, eliminating duplicates
@@ -322,15 +321,6 @@ vvl::DescriptorSetLayoutDef::DescriptorSetLayoutDef(vvl::DeviceState& device_sta
 
         if (IsDynamicDescriptor(binding_info.descriptorType)) {
             dynamic_descriptor_count_ += binding_info.descriptorCount;
-        }
-
-        // Get stats depending on descriptor type for caching later
-        if (IsBufferDescriptor(binding_info.descriptorType)) {
-            if (IsDynamicDescriptor(binding_info.descriptorType)) {
-                binding_type_stats_.dynamic_buffer_count++;
-            } else {
-                binding_type_stats_.non_dynamic_buffer_count++;
-            }
         }
 
         if (binding_info.stageFlags & (VK_SHADER_STAGE_TASK_BIT_EXT | VK_SHADER_STAGE_MESH_BIT_EXT)) {

@@ -366,7 +366,6 @@ bool CoreChecks::ValidateCreateShadersSpirvEXT(uint32_t createInfoCount, const V
             tess.is_linked = (create_info.flags & VK_SHADER_CREATE_LINK_STAGE_BIT_EXT) != 0u;
             tess.subdivision = tessellation_subdivision;
             tess.orientation = execution_mode.GetTessellationOrientation();
-            tess.point_mode = execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit);
             tess.spacing = execution_mode.GetTessellationSpacing();
             tess.patch_size = execution_mode.output_vertices;
         }

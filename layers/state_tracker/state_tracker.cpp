@@ -2932,13 +2932,6 @@ void DeviceState::PostCallRecordCmdSetExclusiveScissorNV(VkCommandBuffer command
     cb_state->RecordStateCmd(CB_DYNAMIC_STATE_EXCLUSIVE_SCISSOR_NV);
     // TODO: We don't have VUIDs for validating that all exclusive scissors have been set.
     // cb_state->exclusiveScissorMask |= ((1u << exclusiveScissorCount) - 1u) << firstExclusiveScissor;
-
-    cb_state->dynamic_state_value.exclusive_scissor_first = firstExclusiveScissor;
-    cb_state->dynamic_state_value.exclusive_scissor_count = exclusiveScissorCount;
-    cb_state->dynamic_state_value.exclusive_scissors.resize(firstExclusiveScissor + exclusiveScissorCount);
-    for (size_t i = 0; i < exclusiveScissorCount; ++i) {
-        cb_state->dynamic_state_value.exclusive_scissors[firstExclusiveScissor + i] = pExclusiveScissors[i];
-    }
 }
 
 void DeviceState::PostCallRecordCmdSetExclusiveScissorEnableNV(VkCommandBuffer commandBuffer, uint32_t firstExclusiveScissor,
@@ -3096,12 +3089,7 @@ void DeviceState::PostCallRecordCmdSetViewportWScalingNV(VkCommandBuffer command
                                                          const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
     cb_state->RecordStateCmd(CB_DYNAMIC_STATE_VIEWPORT_W_SCALING_NV);
-    cb_state->dynamic_state_value.viewport_w_scaling_first = firstViewport;
     cb_state->dynamic_state_value.viewport_w_scaling_count = viewportCount;
-    cb_state->dynamic_state_value.viewport_w_scalings.resize(viewportCount);
-    for (size_t i = 0; i < viewportCount; ++i) {
-        cb_state->dynamic_state_value.viewport_w_scalings[i] = pViewportWScalings[i];
-    }
 }
 
 void DeviceState::PostCallRecordCmdSetLineWidth(VkCommandBuffer commandBuffer, float lineWidth, const RecordObject& record_obj) {
@@ -6489,7 +6477,6 @@ void DeviceState::PostCallRecordCmdSetAttachmentFeedbackLoopEnableEXT(VkCommandB
                                                                       const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
     cb_state->RecordStateCmd(CB_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT);
-    cb_state->dynamic_state_value.attachment_feedback_loop_enable = aspectMask;
 }
 
 void DeviceState::PostCallRecordCmdSetTessellationDomainOriginEXT(VkCommandBuffer commandBuffer,
@@ -6803,7 +6790,6 @@ void DeviceState::PostCallRecordGetBufferDeviceAddress(VkDevice device, const Vk
 
         BufferAddressInfillUpdateOps ops{{buffer_state.get()}};
         sparse_container::infill_update_range(buffer_address_map_, address_range, ops);
-        buffer_device_address_ranges_version++;
     }
 }
 

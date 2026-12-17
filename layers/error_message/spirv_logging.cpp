@@ -405,32 +405,6 @@ uint32_t GetConstantValue(const std::vector<uint32_t>& instructions, uint32_t co
     return 0;
 }
 
-void GetExecutionModelNames(const std::vector<uint32_t>& instructions, std::ostringstream& ss) {
-    bool first_stage = true;
-
-    uint32_t offset = kModuleStartingOffset;
-    while (offset < instructions.size()) {
-        const uint32_t instruction = instructions[offset];
-        const uint32_t length = Length(instruction);
-        const uint32_t opcode = Opcode(instruction);
-
-        // if here, seen all OpEntryPoint and can return early
-        if (opcode == spv::OpFunction) break;
-
-        if (opcode == spv::OpEntryPoint) {
-            if (first_stage) {
-                first_stage = false;
-            } else {
-                ss << ", ";
-            }
-            const uint32_t execution_model = instructions[offset + 1];
-            ss << spv::ExecutionModelToString(static_cast<spv::ExecutionModel>(execution_model));
-        }
-
-        offset += length;
-    }
-}
-
 // Find the OpLine/DebugLine just before the failing instruction indicated by the debug info.
 // Return the offset into the instructions array
 static uint32_t GetDebugLineOffset(const std::vector<uint32_t>& instructions, uint32_t instruction_position_offset) {

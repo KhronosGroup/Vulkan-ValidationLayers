@@ -654,8 +654,6 @@ struct EntryPoint {
     bool has_passthrough{false};
     bool has_alpha_to_coverage_variable{false};  // only for Fragment shaders
 
-    bool has_physical_storage_buffer_interface{false};
-
     bool has_input_attachment{false};
 
     bool uses_tosa_1_0{false};

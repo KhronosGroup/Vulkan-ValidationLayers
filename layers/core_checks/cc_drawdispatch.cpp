@@ -708,7 +708,6 @@ bool CoreChecks::PreCallValidateCmdDispatchIndirect2KHR(VkCommandBuffer commandB
     const auto& last_bound_state = cb_state.GetLastBoundCompute();
 
     skip |= ValidateActionState(last_bound_state, error_obj.location);
-    skip |= ValidateVTGShaderStages(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
     skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, false, info_loc,

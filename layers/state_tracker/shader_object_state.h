@@ -31,7 +31,6 @@ class ShaderObjectSubState;
 
 struct TessellationExecutionModes {
     bool is_linked = false;
-    bool point_mode = false;
     uint32_t subdivision = 0u;
     uint32_t orientation = 0u;
     uint32_t spacing = 0u;
