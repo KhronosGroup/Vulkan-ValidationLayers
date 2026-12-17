@@ -63,6 +63,8 @@ ThreadInfo GetThreadInfo(uint32_t internal_thread_id);
 // or the name cannot be retrieved
 std::string GetCurrentThreadName();
 
+const char* GetWriteCollisionVUID(const Location& loc);
+
 // Align ObjectUseData to a cache line to avoid false sharing of its atomics.
 // Some CPUs (e.g. Apple M1) have 128-byte lines. We still use 64 to save memory,
 // accepting possible false sharing there.
@@ -150,7 +152,7 @@ class Counter {
             use_data->UpdateThreadAndFunc(current_internal_tid, loc.function);
         } else if (use_data->GetStoredInternalThreadId() != current_internal_tid) {
             // Write collided with existing write or read
-            ReportError("UNASSIGNED-Threading-MultipleThreads-Write", use_data, object, loc);
+            ReportError(GetWriteCollisionVUID(loc), use_data, object, loc);
         } else {
             // We have other uses in the same call which is safe
         }
@@ -181,6 +183,7 @@ class Counter {
             use_data->UpdateThreadAndFunc(current_internal_tid, loc.function);
         } else if (prev_write && use_data->GetStoredInternalThreadId() != current_internal_tid) {
             // Read collided with existing write
+            // Don't try to use the VUID of the writing command, the stored function might not be updated yet
             ReportError("UNASSIGNED-Threading-MultipleThreads-Read", use_data, object, loc);
         } else {
             // There are other readers of the object or we have other uses in the
@@ -250,6 +253,18 @@ class Counter {
             other_func == vvl::Func::vkMapMemory || other_func == vvl::Func::vkMapMemory2) {
             ss << "\nNote: mapping memory may seem like a read-only operation, but the memory object (not the underlying memory) "
                   "might be modified during the call.";
+        }
+
+        if (object_type == kVulkanObjectTypePipelineCache) {
+            if (loc.function == vvl::Func::vkMergePipelineCaches) {
+                ss << "\nNote: dstCache needs to be externally synchronized unless it was created with "
+                      "VK_PIPELINE_CACHE_CREATE_INTERNALLY_SYNCHRONIZED_MERGE_BIT_KHR (VK_KHR_maintenance8).";
+            } else if (loc.function == vvl::Func::vkCreateGraphicsPipelines ||
+                       loc.function == vvl::Func::vkCreateComputePipelines ||
+                       loc.function == vvl::Func::vkCreateRayTracingPipelinesKHR) {
+                ss << "\nNote: multiple threads can create pipelines with the same pipelineCache unless it was created with "
+                      "VK_PIPELINE_CACHE_CREATE_EXTERNALLY_SYNCHRONIZED_BIT.";
+            }
         }
 
         logger->LogError(vuid, object, loc, "%s", ss.str().c_str());
@@ -352,6 +367,11 @@ class Device : public vvl::BaseDevice {
     vvl::concurrent_unordered_map<VkDescriptorSetLayout, bool, 4> dsl_read_only_map;
     vvl::concurrent_unordered_map<VkDescriptorSet, bool, 6> ds_read_only_map;
     bool DsReadOnly(VkDescriptorSet) const;
+
+    // The flags decide which commands need the pipeline cache to be externally synchronized
+    vvl::concurrent_unordered_map<VkPipelineCache, VkPipelineCacheCreateFlags, 4> pipeline_cache_flags_map;
+    bool PipelineCacheReadOnly(VkPipelineCache pipeline_cache, const Location& loc) const;
+
     // Map of wrapped swapchain handles to arrays of wrapped swapchain image IDs
     // Each swapchain has an immutable list of wrapped swapchain image IDs -- always return these IDs if they exist
     vvl::unordered_map<VkSwapchainKHR, std::vector<VkImage>> swapchain_wrapped_image_handle_map;

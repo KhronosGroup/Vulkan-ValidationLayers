@@ -122,6 +122,31 @@ ThreadInfo GetThreadInfo(uint32_t internal_thread_id) {
     return it != thread_id_map.end() ? it->second : ThreadInfo{};
 }
 
+const char* GetWriteCollisionVUID(const Location& loc) {
+    switch (loc.function) {
+        case vvl::Func::vkUpdateDescriptorSets:
+            return "VUID-vkUpdateDescriptorSets-pDescriptorWrites-06993";
+        case vvl::Func::vkUpdateDescriptorSetWithTemplate:
+        case vvl::Func::vkUpdateDescriptorSetWithTemplateKHR:
+            return "VUID-vkUpdateDescriptorSetWithTemplate-descriptorSet-06995";
+        case vvl::Func::vkMergePipelineCaches:
+            return "VUID-vkMergePipelineCaches-dstCache-10202";
+        case vvl::Func::vkCreateGraphicsPipelines:
+            return "VUID-vkCreateGraphicsPipelines-pipelineCache-02876";
+        case vvl::Func::vkCreateComputePipelines:
+            return "VUID-vkCreateComputePipelines-pipelineCache-02873";
+        case vvl::Func::vkCreateRayTracingPipelinesKHR:
+            return "VUID-vkCreateRayTracingPipelinesKHR-pipelineCache-02903";
+        case vvl::Func::vkCreateDataGraphPipelinesARM:
+            return "VUID-vkCreateDataGraphPipelinesARM-pipelineCache-09762";
+        case vvl::Func::vkCreateExecutionGraphPipelinesAMDX:
+            return "VUID-vkCreateExecutionGraphPipelinesAMDX-pipelineCache-09127";
+        default:
+            break;
+    }
+    return "UNASSIGNED-Threading-MultipleThreads-Write";
+}
+
 ReadLockGuard Device::ReadLock() const { return ReadLockGuard(validation_object_mutex, std::defer_lock); }
 
 WriteLockGuard Device::WriteLock() { return WriteLockGuard(validation_object_mutex, std::defer_lock); }
@@ -460,6 +485,49 @@ void Device::PostCallRecordUpdateDescriptorSetWithTemplateKHR(VkDevice device, V
         FinishWriteObject(descriptorSet, record_obj.location);
     }
     // Host access to descriptorSet must be externally synchronized
+}
+
+void Device::PreCallRecordCreatePipelineCache(VkDevice device, const VkPipelineCacheCreateInfo* pCreateInfo,
+                                              const VkAllocationCallbacks* pAllocator, VkPipelineCache* pPipelineCache,
+                                              const RecordObject& record_obj) {
+    StartReadObjectParentInstance(device, record_obj.location);
+}
+
+void Device::PostCallRecordCreatePipelineCache(VkDevice device, const VkPipelineCacheCreateInfo* pCreateInfo,
+                                               const VkAllocationCallbacks* pAllocator, VkPipelineCache* pPipelineCache,
+                                               const RecordObject& record_obj) {
+    FinishReadObjectParentInstance(device, record_obj.location);
+    if (record_obj.result == VK_SUCCESS) {
+        CreateObject(*pPipelineCache);
+        pipeline_cache_flags_map.insert_or_assign(*pPipelineCache, pCreateInfo->flags);
+    }
+}
+
+void Device::PreCallRecordDestroyPipelineCache(VkDevice device, VkPipelineCache pipelineCache,
+                                               const VkAllocationCallbacks* pAllocator, const RecordObject& record_obj) {
+    StartReadObjectParentInstance(device, record_obj.location);
+    StartWriteObject(pipelineCache, record_obj.location);
+    // Host access to pipelineCache must be externally synchronized
+}
+
+void Device::PostCallRecordDestroyPipelineCache(VkDevice device, VkPipelineCache pipelineCache,
+                                                const VkAllocationCallbacks* pAllocator, const RecordObject& record_obj) {
+    FinishReadObjectParentInstance(device, record_obj.location);
+    FinishWriteObject(pipelineCache, record_obj.location);
+    DestroyObject(pipelineCache);
+    pipeline_cache_flags_map.erase(pipelineCache);
+    // Host access to pipelineCache must be externally synchronized
+}
+
+bool Device::PipelineCacheReadOnly(VkPipelineCache pipeline_cache, const Location& loc) const {
+    auto iter = pipeline_cache_flags_map.find(pipeline_cache);
+    const VkPipelineCacheCreateFlags flags = iter != pipeline_cache_flags_map.end() ? iter->second : 0;
+    if (loc.function == vvl::Func::vkMergePipelineCaches) {
+        // From VK_KHR_maintenance8 saying the driver will lock
+        return (flags & VK_PIPELINE_CACHE_CREATE_INTERNALLY_SYNCHRONIZED_MERGE_BIT_KHR) != 0;
+    }
+    // From VK_EXT_pipeline_creation_cache_control saying the driver should NOT lock
+    return (flags & VK_PIPELINE_CACHE_CREATE_EXTERNALLY_SYNCHRONIZED_BIT) == 0;
 }
 
 void Device::PreCallRecordFreeCommandBuffers(VkDevice device, VkCommandPool commandPool, uint32_t commandBufferCount,
@@ -850,7 +918,11 @@ void Device::PreCallRecordCreateRayTracingPipelinesKHR(VkDevice device, VkDeferr
                                                        const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
     StartReadObject(deferredOperation, record_obj.location);
-    StartReadObject(pipelineCache, record_obj.location);
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        StartReadObject(pipelineCache, record_obj.location);
+    } else {
+        StartWriteObject(pipelineCache, record_obj.location);
+    }
 }
 
 void Device::PostCallRecordCreateRayTracingPipelinesKHR(VkDevice device, VkDeferredOperationKHR deferredOperation,
@@ -861,7 +933,11 @@ void Device::PostCallRecordCreateRayTracingPipelinesKHR(VkDevice device, VkDefer
     auto unlock_objects = [this, device, deferredOperation, pipelineCache, record_obj]() {
         this->FinishReadObjectParentInstance(device, record_obj.location);
         this->FinishReadObject(deferredOperation, record_obj.location);
-        this->FinishReadObject(pipelineCache, record_obj.location);
+        if (this->PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+            this->FinishReadObject(pipelineCache, record_obj.location);
+        } else {
+            this->FinishWriteObject(pipelineCache, record_obj.location);
+        }
     };
 
     auto register_objects = [this](std::pair<uint32_t, VkPipeline*> pipelines) {

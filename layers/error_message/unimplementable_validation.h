@@ -583,9 +583,6 @@ const char* unimplementable_validation[] = {
     "VUID-vkDestroyTensorViewARM-pAllocator-parameter",
     "VUID-vkCreateAccelerationStructure2KHR-pAllocator-parameter",
 
-    // about requiring external host access synchronization, can't be verified
-    "VUID-vkCreateDataGraphPipelinesARM-pipelineCache-09762",
-
     // Removed in https://github.com/KhronosGroup/Vulkan-ValidationLayers/pull/9302
     // Found these are not invalid actually
     "VUID-VkPhysicalDeviceAccelerationStructurePropertiesKHR-sType-sType",

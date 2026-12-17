@@ -58,6 +58,8 @@ class ThreadSafetyOutputGenerator(BaseGenerator):
             'vkUpdateDescriptorSets',
             'vkUpdateDescriptorSetWithTemplate',
             'vkUpdateDescriptorSetWithTemplateKHR',
+            'vkCreatePipelineCache',
+            'vkDestroyPipelineCache',
             'vkGetDisplayPlaneSupportedDisplaysKHR',
             'vkGetDisplayModePropertiesKHR',
             'vkGetDisplayModeProperties2KHR',
@@ -227,6 +229,13 @@ class ThreadSafetyOutputGenerator(BaseGenerator):
                         out.append(f'''
                             if (!vvl::Contains(internally_synchronized_queues, queue)) {{
                                 {prefix}WriteObject{parent_instance}({param.name}, record_obj.location);
+                            }}\n''')
+                    elif param.type == 'VkPipelineCache' and command.name != 'vkGetPipelineCacheData':
+                        out.append(f'''
+                            if (PipelineCacheReadOnly({param.name}, record_obj.location)) {{
+                                {prefix}ReadObject({param.name}, record_obj.location);
+                            }} else {{
+                                {prefix}WriteObject({param.name}, record_obj.location);
                             }}\n''')
                     elif not param.pointer:
                         # Pointer params are often being created.
