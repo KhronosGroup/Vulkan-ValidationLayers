@@ -96,7 +96,7 @@ bool CoreChecks::PreCallValidateCreateAccelerationStructure2KHR(VkDevice device,
                                      std::string(has_capture_replay ? "out" : "") +
                                      std::string(" VK_BUFFER_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT");
 
-    BufferAddressValidation<2> buffer_address_validator = {{{
+    BufferAddressValidation buffer_address_validator = {
         {"VUID-VkAccelerationStructureCreateInfo2KHR-addressRange-11604",
          [](const vvl::Buffer& buffer_state) { return (buffer_state.GetFlags() & VK_BUFFER_CREATE_SPARSE_RESIDENCY_BIT) != 0; },
          []() { return "The following buffers were created with VK_BUFFER_CREATE_SPARSE_RESIDENCY_BIT"; }, ErrorMsgBuffer::Flag},
@@ -106,7 +106,7 @@ bool CoreChecks::PreCallValidateCreateAccelerationStructure2KHR(VkDevice device,
                     (!has_capture_replay && ((buffer_state.GetFlags() & VK_BUFFER_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT) != 0));
          },
          [&capture_replay_msg]() { return capture_replay_msg; }, ErrorMsgBuffer::Flag},
-    }}};
+    };
     skip |= buffer_address_validator.ValidateDeviceAddress(*this, create_info_loc.dot(Field::addressRange).dot(Field::address),
                                                            device, pCreateInfo->addressRange.address);
 
@@ -541,17 +541,18 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
 
     const LogObjectList cb_objlist(cmd_buffer);
     auto buffer_check = [this, &pick_vuid, &cb_objlist](const VkDeviceOrHostAddressConstKHR address, const Location& loc) -> bool {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{pick_vuid("VUID-vkCmdBuildAccelerationStructuresKHR-geometry-03673",
-                         "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-geometry-03673"),
-               [](const vvl::Buffer& buffer_state) {
-                   return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
-               },
-               []() {
-                   return "The following buffers are missing "
-                          "VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
-               },
-               ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {pick_vuid("VUID-vkCmdBuildAccelerationStructuresKHR-geometry-03673",
+                       "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-geometry-03673"),
+             [](const vvl::Buffer& buffer_state) {
+                 return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
+             },
+             []() {
+                 return "The following buffers are missing "
+                        "VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
+             },
+             ErrorMsgBuffer::Usage},
+        };
 
         return buffer_address_validator.ValidateDeviceAddress(*this, loc.dot(Field::deviceAddress), cb_objlist,
                                                               address.deviceAddress);
@@ -650,7 +651,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                 if (micromap_khr->indexType != VK_INDEX_TYPE_NONE_KHR) {
                     const uint64_t index_buffer_size =
                         uint64_t(micromap_khr->indexStride) * uint64_t(geometry_build_range_primitive_count);
-                    BufferAddressValidation<0> index_buffer_range_validator;
+                    BufferAddressValidation index_buffer_range_validator;
                     skip |= index_buffer_range_validator.ValidateDeviceAddress(
                         *this,
                         p_geom_geom_triangles_loc.pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapKHR,
@@ -857,7 +858,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
         if (!is_indirect) {
             if (const auto* micromap_geometry_data =
                     vku::FindStructInPNextChain<VkAccelerationStructureGeometryMicromapDataKHR>(geom.pNext)) {
-                BufferAddressValidation<1> data_address = {{{
+                BufferAddressValidation data_address = {
                     {"VUID-vkCmdBuildAccelerationStructuresKHR-micromap-11551",
                      [](const vvl::Buffer& buffer_state) {
                          return (buffer_state.usage & VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
@@ -867,11 +868,11 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                                 "VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
                      },
                      ErrorMsgBuffer::Usage},
-                }}};
+                };
 
                 skip |= data_address.ValidateDeviceAddress(*this, p_geom_loc.dot(Field::pNext).dot(Field::data), cb_objlist,
                                                            micromap_geometry_data->data);
-                BufferAddressValidation<1> triangle_array_address = {{{
+                BufferAddressValidation triangle_array_address = {
                     {"VUID-vkCmdBuildAccelerationStructuresKHR-micromap-11551",
                      [](const vvl::Buffer& buffer_state) {
                          return (buffer_state.usage & VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
@@ -881,7 +882,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                                 "VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
                      },
                      ErrorMsgBuffer::Usage},
-                }}};
+                };
 
                 skip |= triangle_array_address.ValidateDeviceAddress(*this, p_geom_loc.dot(Field::pNext).dot(Field::triangleArray),
                                                                      cb_objlist, micromap_geometry_data->triangleArray);
@@ -892,7 +893,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                     const vvl::range<VkDeviceAddress> triangle_array_range(
                         micromap_geometry_data->triangleArray, micromap_geometry_data->triangleArray + triangle_array_size);
 
-                    BufferAddressValidation<1> triangle_array_range_validator = {{{
+                    BufferAddressValidation triangle_array_range_validator = {
                         {"VUID-vkCmdBuildAccelerationStructuresKHR-micromap-11554",
                          [triangle_array_range](const vvl::Buffer& buffer_state) {
                              return !buffer_state.DeviceAddressRange().includes(triangle_array_range);
@@ -905,7 +906,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                                     ", numTriangles: " + std::to_string(total_triangle_count) + ") does not fit in any buffer";
                          },
                          ErrorMsgBuffer::Empty},
-                    }}};
+                    };
 
                     skip |= triangle_array_range_validator.ValidateDeviceAddress(
                         *this, p_geom_loc.dot(Field::pNext).dot(Field::triangleArray), cb_objlist,
@@ -962,10 +963,11 @@ bool CoreChecks::ValidateAccelerationStructureBuildScratch(VkCommandBuffer cmd_b
                 : pick_vuid("VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-12260",
                             "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-pInfos-12260");
 
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{scratch_buffer_has_storage_flag_vuid,
-               [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0; },
-               []() { return "The following buffers are missing VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {scratch_buffer_has_storage_flag_vuid,
+             [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0; },
+             []() { return "The following buffers are missing VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
+        };
 
         skip |= buffer_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::scratchData).dot(Field::deviceAddress),
                                                                LogObjectList(cmd_buffer), info.scratchData.deviceAddress,
@@ -2040,7 +2042,7 @@ bool CoreChecks::ValidateRaytracingShaderBindingTable(const vvl::CommandBuffer& 
     const VkDeviceSize requested_size = binding_table.size - 1;
     const vvl::range<VkDeviceSize> requested_range(binding_table.deviceAddress, binding_table.deviceAddress + requested_size);
 
-    BufferAddressValidation<2> buffer_address_validator = {{{
+    BufferAddressValidation buffer_address_validator = {
         {vuid_binding_table_flag,
          [](const vvl::Buffer& buffer_state) {
              return (static_cast<uint32_t>(buffer_state.usage) & VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR) == 0;
@@ -2055,7 +2057,7 @@ bool CoreChecks::ValidateRaytracingShaderBindingTable(const vvl::CommandBuffer& 
                     ") does not fit in any buffer";
          },
          ErrorMsgBuffer::Empty},
-    }}};
+    };
 
     skip |= buffer_address_validator.ValidateDeviceAddress(
         *this, table_loc.dot(Field::deviceAddress), cb_state.GetObjectList(VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR),

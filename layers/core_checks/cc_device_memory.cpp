@@ -3118,7 +3118,7 @@ bool CoreChecks::ValidateMemoryIsBoundToBuffer(LogObjectList objlist, const vvl:
 // Used when only need to check a VkDeviceAddress is tied to a VkBuffer
 bool CoreChecks::ValidateDeviceAddress(const Location& device_address_loc, const LogObjectList& objlist,
                                        VkDeviceAddress device_address) const {
-    BufferAddressValidation<0> buffer_address_validator = {};
+    BufferAddressValidation buffer_address_validator;
     return buffer_address_validator.ValidateDeviceAddress(*this, device_address_loc, objlist, device_address);
 }
 
@@ -3135,10 +3135,11 @@ bool CoreChecks::ValidateDeviceAddressRange(VkDeviceAddress address, VkDeviceSiz
     }
 
     vuid = strided ? "VUID-VkStridedDeviceAddressRangeKHR-address-11365" : "VUID-VkDeviceAddressRangeKHR-address-11365";
-    BufferAddressValidation<1> buffer_address_validator = {
-        {{{usage_vuid, [usage](const vvl::Buffer& buffer_state) { return (buffer_state.usage & usage) == 0; },
-           [usage]() { return std::string("The following buffers are missing ") + string_VkBufferUsageFlags2(usage); },
-           ErrorMsgBuffer::Usage}}}};
+    BufferAddressValidation buffer_address_validator = {
+        {usage_vuid, [usage](const vvl::Buffer& buffer_state) { return (buffer_state.usage & usage) == 0; },
+         [usage]() { return std::string("The following buffers are missing ") + string_VkBufferUsageFlags2(usage); },
+         ErrorMsgBuffer::Usage},
+    };
 
     skip |= buffer_address_validator.ValidateDeviceAddress(*this, loc.dot(Field::address), objlist, address, size, vuid,
                                                            allow_no_buffer);
@@ -3271,13 +3272,14 @@ bool CoreChecks::PreCallValidateCmdDecompressMemoryEXT(VkCommandBuffer commandBu
             const VkDeviceAddress start = region.srcAddress;
             const VkDeviceSize size = region.compressedSize;
 
-            BufferAddressValidation<1> buffer_address_validator = {
-                {{{"VUID-VkDecompressMemoryRegionEXT-srcAddress-11764",
-                   [](const vvl::Buffer& buffer_state) {
-                       return (buffer_state.usage & VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) == 0;
-                   },
-                   []() { return "The following buffers are missing VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT"; },
-                   ErrorMsgBuffer::Usage}}}};
+            BufferAddressValidation buffer_address_validator = {
+                {"VUID-VkDecompressMemoryRegionEXT-srcAddress-11764",
+                 [](const vvl::Buffer& buffer_state) {
+                     return (buffer_state.usage & VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) == 0;
+                 },
+                 []() { return "The following buffers are missing VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT"; },
+                 ErrorMsgBuffer::Usage},
+            };
 
             const Location src_loc = region_loc.dot(Field::srcAddress);
             skip |= buffer_address_validator.ValidateDeviceAddress(*this, src_loc, objlist, start, size,
@@ -3287,13 +3289,14 @@ bool CoreChecks::PreCallValidateCmdDecompressMemoryEXT(VkCommandBuffer commandBu
         if (region.decompressedSize > 0) {
             const VkDeviceAddress start = region.dstAddress;
             const VkDeviceSize size = region.decompressedSize;
-            BufferAddressValidation<1> dst_range_validator = {
-                {{{"VUID-VkDecompressMemoryRegionEXT-dstAddress-11765",
-                   [](const vvl::Buffer& buffer_state) {
-                       return (buffer_state.usage & VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) == 0;
-                   },
-                   []() { return "The following buffers are missing VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT"; },
-                   ErrorMsgBuffer::Usage}}}};
+            BufferAddressValidation dst_range_validator = {
+                {"VUID-VkDecompressMemoryRegionEXT-dstAddress-11765",
+                 [](const vvl::Buffer& buffer_state) {
+                     return (buffer_state.usage & VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) == 0;
+                 },
+                 []() { return "The following buffers are missing VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT"; },
+                 ErrorMsgBuffer::Usage},
+            };
 
             const Location dst_loc = region_loc.dot(Field::dstAddress);
             skip |= dst_range_validator.ValidateDeviceAddress(*this, dst_loc, objlist, start, size,
@@ -3317,23 +3320,24 @@ bool CoreChecks::PreCallValidateCmdDecompressMemoryIndirectCountEXT(VkCommandBuf
 
     {
         const VkDeviceSize max_range_size = static_cast<VkDeviceSize>(stride) * static_cast<VkDeviceSize>(maxDecompressionCount);
-        BufferAddressValidation<2> buffer_address_validator = {
-            {{{"VUID-vkCmdDecompressMemoryIndirectCountEXT-indirectCommandsAddress-07694",
-               [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
-               []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdDecompressMemoryIndirectCountEXT-indirectCommandsAddress-07694",
+             [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
+             []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
 
-              {"VUID-vkCmdDecompressMemoryIndirectCountEXT-indirectCommandsAddress-11794",
-               [indirectCommandsAddress, max_range_size](const vvl::Buffer& buffer_state) {
-                   if (max_range_size == 0) return false;
-                   const vvl::range<VkDeviceSize> required_range(indirectCommandsAddress, indirectCommandsAddress + max_range_size);
-                   const vvl::range<VkDeviceSize> buffer_address_range = buffer_state.DeviceAddressRange();
-                   return !buffer_address_range.includes(required_range);
-               },
-               [stride, maxDecompressionCount, max_range_size]() {
-                   return "The required " + std::to_string(max_range_size) + " byte (stride [" + std::to_string(stride) +
-                          "] * maxDecompressionCount [" + std::to_string(maxDecompressionCount) + "]) does not fit in any buffer";
-               },
-               ErrorMsgBuffer::Empty}}}};
+            {"VUID-vkCmdDecompressMemoryIndirectCountEXT-indirectCommandsAddress-11794",
+             [indirectCommandsAddress, max_range_size](const vvl::Buffer& buffer_state) {
+                 if (max_range_size == 0) return false;
+                 const vvl::range<VkDeviceSize> required_range(indirectCommandsAddress, indirectCommandsAddress + max_range_size);
+                 const vvl::range<VkDeviceSize> buffer_address_range = buffer_state.DeviceAddressRange();
+                 return !buffer_address_range.includes(required_range);
+             },
+             [stride, maxDecompressionCount, max_range_size]() {
+                 return "The required " + std::to_string(max_range_size) + " byte (stride [" + std::to_string(stride) +
+                        "] * maxDecompressionCount [" + std::to_string(maxDecompressionCount) + "]) does not fit in any buffer";
+             },
+             ErrorMsgBuffer::Empty},
+        };
 
         const Location ic_addr_loc = error_obj.location.dot(Field::indirectCommandsAddress);
         skip |=
@@ -3341,11 +3345,11 @@ bool CoreChecks::PreCallValidateCmdDecompressMemoryIndirectCountEXT(VkCommandBuf
     }
 
     {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{"VUID-vkCmdDecompressMemoryIndirectCountEXT-indirectCommandsCountAddress-07697",
-               [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
-               []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; },
-               ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdDecompressMemoryIndirectCountEXT-indirectCommandsCountAddress-07697",
+             [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT) == 0; },
+             []() { return "The following buffers are missing VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
+        };
 
         const Location ic_count_loc = error_obj.location.dot(Field::indirectCommandsCountAddress);
         skip |= buffer_address_validator.ValidateDeviceAddress(*this, ic_count_loc, objlist, indirectCommandsCountAddress);

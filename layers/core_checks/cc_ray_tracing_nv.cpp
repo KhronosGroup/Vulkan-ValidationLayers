@@ -69,10 +69,11 @@ bool CoreChecks::PreCallValidateCmdBuildPartitionedAccelerationStructuresNV(
     }
 
     {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10550",
-               [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0; },
-               []() { return "The following buffers are missing VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10550",
+             [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0; },
+             []() { return "The following buffers are missing VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
+        };
 
         skip |= buffer_address_validator.ValidateDeviceAddress(
             *this, error_obj.location.dot(Field::pBuildInfo).dot(Field::scratchData), LogObjectList(commandBuffer),
@@ -81,16 +82,17 @@ bool CoreChecks::PreCallValidateCmdBuildPartitionedAccelerationStructuresNV(
     }
 
     {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10551",
-               [](const vvl::Buffer& buffer_state) {
-                   return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
-               },
-               []() {
-                   return "The following buffers are missing "
-                          "VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
-               },
-               ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10551",
+             [](const vvl::Buffer& buffer_state) {
+                 return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
+             },
+             []() {
+                 return "The following buffers are missing "
+                        "VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
+             },
+             ErrorMsgBuffer::Usage},
+        };
 
         skip |=
             buffer_address_validator.ValidateDeviceAddress(*this, error_obj.location.dot(Field::pBuildInfo).dot(Field::srcInfos),
@@ -98,16 +100,17 @@ bool CoreChecks::PreCallValidateCmdBuildPartitionedAccelerationStructuresNV(
     }
 
     {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10551",
-               [](const vvl::Buffer& buffer_state) {
-                   return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
-               },
-               []() {
-                   return "The following buffers are missing "
-                          "VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
-               },
-               ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10551",
+             [](const vvl::Buffer& buffer_state) {
+                 return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR) == 0;
+             },
+             []() {
+                 return "The following buffers are missing "
+                        "VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
+             },
+             ErrorMsgBuffer::Usage},
+        };
 
         skip |= buffer_address_validator.ValidateDeviceAddress(*this,
                                                                error_obj.location.dot(Field::pBuildInfo).dot(Field::srcInfosCount),
@@ -115,13 +118,14 @@ bool CoreChecks::PreCallValidateCmdBuildPartitionedAccelerationStructuresNV(
     }
 
     {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10552",
-               [](const vvl::Buffer& buffer_state) {
-                   return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR) == 0;
-               },
-               []() { return "The following buffers are missing VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR"; },
-               ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10552",
+             [](const vvl::Buffer& buffer_state) {
+                 return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR) == 0;
+             },
+             []() { return "The following buffers are missing VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR"; },
+             ErrorMsgBuffer::Usage},
+        };
 
         skip |= buffer_address_validator.ValidateDeviceAddress(
             *this, error_obj.location.dot(Field::pBuildInfo).dot(Field::srcAccelerationStructureData), LogObjectList(commandBuffer),
@@ -151,13 +155,14 @@ bool CoreChecks::PreCallValidateCmdBuildPartitionedAccelerationStructuresNV(
     }
 
     {
-        BufferAddressValidation<1> buffer_address_validator = {
-            {{{"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10552",
-               [](const vvl::Buffer& buffer_state) {
-                   return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR) == 0;
-               },
-               []() { return "The following buffers are missing VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR"; },
-               ErrorMsgBuffer::Usage}}}};
+        BufferAddressValidation buffer_address_validator = {
+            {"VUID-vkCmdBuildPartitionedAccelerationStructuresNV-pBuildInfo-10552",
+             [](const vvl::Buffer& buffer_state) {
+                 return (buffer_state.usage & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR) == 0;
+             },
+             []() { return "The following buffers are missing VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR"; },
+             ErrorMsgBuffer::Usage},
+        };
 
         skip |= buffer_address_validator.ValidateDeviceAddress(
             *this, error_obj.location.dot(Field::pBuildInfo).dot(Field::dstAccelerationStructureData), LogObjectList(commandBuffer),
@@ -249,13 +254,13 @@ bool CoreChecks::ValidateBuildPartitionedAccelerationStructureInfoNV(
                              build_info_loc.dot(Field::scratchData), "(0x%" PRIx64 ") must not be NULL", build_info.scratchData);
         }
     } else {
-        BufferAddressValidation<0> buffer_address_validator;
+        BufferAddressValidation buffer_address_validator;
         skip |= buffer_address_validator.ValidateDeviceAddress(
             *this, build_info_loc.dot(Field::scratchData), LogObjectList(device), build_info.scratchData, build_scratch_size,
             "VUID-VkBuildPartitionedAccelerationStructureInfoNV-scratchData-10559");
     }
     if (build_info.dstAccelerationStructureData != 0) {
-        BufferAddressValidation<0> buffer_address_validator;
+        BufferAddressValidation buffer_address_validator;
         skip |= buffer_address_validator.ValidateDeviceAddress(
             *this, build_info_loc.dot(Field::dstAccelerationStructureData), LogObjectList(device),
             build_info.dstAccelerationStructureData, build_acceleration_structure_size,
@@ -300,7 +305,7 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
     DispatchGetClusterAccelerationStructureBuildSizesNV(device, &(pCommandInfos->input), &accelerationStructure_size);
 
     {
-        BufferAddressValidation<2> scratch_buffer_validator = {{{
+        BufferAddressValidation scratch_buffer_validator = {
             {"VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-scratchData-12300",
              [&accelerationStructure_size](const vvl::Buffer& buffer_state) {
                  return buffer_state.GetSize() < accelerationStructure_size.buildScratchSize;
@@ -315,7 +320,7 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
                  return (static_cast<uint32_t>(buffer_state.usage) & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0;
              },
              []() { return "The following buffers are missing VK_BUFFER_USAGE_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
-        }}};
+        };
         skip |= scratch_buffer_validator.ValidateDeviceAddress(*this, command_infos_loc.dot(Field::scratchData), objlist,
                                                                pCommandInfos->scratchData);
     }
@@ -330,7 +335,7 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
     }
 
     {
-        BufferAddressValidation<1> src_infos_array_validator = {{{
+        BufferAddressValidation src_infos_array_validator = {
             {"VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-pCommandInfos-12305",
              [](const vvl::Buffer& buffer_state) {
                  return (static_cast<uint32_t>(buffer_state.usage) &
@@ -340,7 +345,7 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
                  return "The following buffers are missing VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
              },
              ErrorMsgBuffer::Usage},
-        }}};
+        };
 
         skip |= src_infos_array_validator.ValidateDeviceAddress(
             *this, command_infos_loc.dot(Field::srcInfosArray).dot(Field::deviceAddress), objlist,
@@ -348,7 +353,7 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
     }
 
     {
-        BufferAddressValidation<1> src_infos_count_validator = {{{
+        BufferAddressValidation src_infos_count_validator = {
             {"VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-pCommandInfos-12306",
              [](const vvl::Buffer& buffer_state) {
                  return (static_cast<uint32_t>(buffer_state.usage) &
@@ -358,20 +363,20 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
                  return "The following buffers are missing VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR";
              },
              ErrorMsgBuffer::Usage},
-        }}};
+        };
 
         skip |= src_infos_count_validator.ValidateDeviceAddress(*this, command_infos_loc.dot(Field::srcInfosCount), objlist,
                                                                 pCommandInfos->srcInfosCount);
     }
 
     {
-        BufferAddressValidation<1> dst_addresses_array_validator = {{{
+        BufferAddressValidation dst_addresses_array_validator = {
             {"VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-pCommandInfos-12381",
              [](const vvl::Buffer& buffer_state) {
                  return (static_cast<uint32_t>(buffer_state.usage) & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0;
              },
              []() { return "The following buffers are missing VK_BUFFER_USAGE_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
-        }}};
+        };
 
         skip |= dst_addresses_array_validator.ValidateDeviceAddress(
             *this, command_infos_loc.dot(Field::dstAddressesArray).dot(Field::deviceAddress), objlist,
@@ -379,14 +384,14 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
     }
 
     {
-        BufferAddressValidation<1> dst_implicit_data_validator = {{{
+        BufferAddressValidation dst_implicit_data_validator = {
             {"VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-pCommandInfos-12308",
              [](const vvl::Buffer& buffer_state) {
                  return (static_cast<uint32_t>(buffer_state.usage) & VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR) == 0;
              },
              []() { return "The following buffers are missing VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR"; },
              ErrorMsgBuffer::Usage},
-        }}};
+        };
 
         skip |= dst_implicit_data_validator.ValidateDeviceAddress(*this, command_infos_loc.dot(Field::dstImplicitData), objlist,
                                                                   pCommandInfos->dstImplicitData);
@@ -552,7 +557,7 @@ bool CoreChecks::ValidateClusterAccelerationStructureCommandsInfoNV(
         } else {
             if (!invalid_triangle_input &&
                 command_infos.input.opType != VK_CLUSTER_ACCELERATION_STRUCTURE_OP_TYPE_MOVE_OBJECTS_NV) {
-                BufferAddressValidation<0> dst_implicit_size_validator;
+                BufferAddressValidation dst_implicit_size_validator;
                 skip |= dst_implicit_size_validator.ValidateDeviceAddress(
                     *this, command_infos_loc.dot(Field::dstImplicitData), objlist, command_infos.dstImplicitData,
                     accelerationStructure_size.accelerationStructureSize,

@@ -106,24 +106,24 @@ bool CoreChecks::PreCallValidateCmdBuildMicromapsEXT(VkCommandBuffer commandBuff
     for (const auto [info_i, info] : vvl::enumerate(pInfos, infoCount)) {
         const Location info_loc = error_obj.location.dot(Field::pInfos, info_i);
 
-        BufferAddressValidation<1> input_address_validator = {{{
+        BufferAddressValidation input_address_validator = {
             {"VUID-vkCmdBuildMicromapsEXT-data-07510",
              [](const vvl::Buffer& buffer_state) {
                  return (buffer_state.usage & VK_BUFFER_USAGE_2_MICROMAP_BUILD_INPUT_READ_ONLY_BIT_EXT) == 0;
              },
              []() { return "The following buffers are missing VK_BUFFER_USAGE_MICROMAP_BUILD_INPUT_READ_ONLY_BIT_EXT"; },
              ErrorMsgBuffer::Usage},
-        }}};
+        };
         skip |= input_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::data).dot(Field::deviceAddress), objlist,
                                                               info.data.deviceAddress);
         skip |= input_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::triangleArray).dot(Field::deviceAddress),
                                                               objlist, info.triangleArray.deviceAddress);
 
-        BufferAddressValidation<1> scratch_address_validator = {{{
+        BufferAddressValidation scratch_address_validator = {
             {"VUID-vkCmdBuildMicromapsEXT-pInfos-07511",
              [](const vvl::Buffer& buffer_state) { return (buffer_state.usage & VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT) == 0; },
              []() { return "The following buffers are missing VK_BUFFER_USAGE_STORAGE_BUFFER_BIT"; }, ErrorMsgBuffer::Usage},
-        }}};
+        };
         skip |= scratch_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::scratchData).dot(Field::deviceAddress),
                                                                 objlist, info.scratchData.deviceAddress);
     }

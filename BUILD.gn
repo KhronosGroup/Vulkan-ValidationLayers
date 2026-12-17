@@ -121,6 +121,7 @@ vvl_sources = [
   "layers/core_checks/cc_android.cpp",
   "layers/core_checks/cc_buffer.cpp",
   "layers/core_checks/cc_buffer_address.h",
+  "layers/core_checks/cc_buffer_address.cpp",
   "layers/core_checks/cc_cmd_buffer.cpp",
   "layers/core_checks/cc_cmd_buffer_dynamic.cpp",
   "layers/core_checks/cc_copy_blit_resolve.cpp",
