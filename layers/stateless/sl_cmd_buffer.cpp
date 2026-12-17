@@ -538,15 +538,7 @@ bool Device::manual_PreCallValidateCmdCopyMemoryToImageKHR(VkCommandBuffer comma
 bool Device::manual_PreCallValidateCmdCopyImageToMemoryKHR(VkCommandBuffer commandBuffer,
                                                            const VkCopyDeviceMemoryImageInfoKHR* pCopyMemoryInfo,
                                                            const Context& context) const {
-    bool skip = false;
-
-    for (uint32_t i = 0; i < pCopyMemoryInfo->regionCount; i++) {
-        const VkDeviceMemoryImageCopyKHR& region = pCopyMemoryInfo->pRegions[i];
-        const Location loc = context.error_obj.location.dot(Field::pRegions, i);
-        skip |= context.ValidateDeviceAddressFlags(loc.dot(Field::addressFlags), region.addressFlags);
-    }
-
-    return skip;
+    return manual_PreCallValidateCmdCopyMemoryToImageKHR(commandBuffer, pCopyMemoryInfo, context);
 }
 
 bool Device::manual_PreCallValidateCmdCopyMemoryKHR(VkCommandBuffer commandBuffer, const VkCopyDeviceMemoryInfoKHR* pCopyMemoryInfo,

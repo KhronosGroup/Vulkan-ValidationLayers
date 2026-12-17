@@ -654,19 +654,10 @@ bool CoreChecks::ValidateAllocateMemoryMetal(const VkMemoryAllocateInfo& allocat
         // We can only validate images since we lack information to do the buffer call for the properties
         auto image_state_ptr = Get<vvl::Image>(dedicated_allocation_info->image);
         ASSERT_AND_RETURN_SKIP(image_state_ptr);
-        VkFormat image_format = image_state_ptr->GetFormat();
-        VkPhysicalDeviceExternalImageFormatInfo external_info = vku::InitStructHelper();
-        external_info.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_MTLTEXTURE_BIT_EXT;
-        VkPhysicalDeviceImageFormatInfo2 format_info = image_state_ptr->GetImageFormatInfo2(&external_info);
-        VkExternalImageFormatProperties external_image_format_properties = vku::InitStructHelper();
-        VkImageFormatProperties2 format_properties = vku::InitStructHelper(&external_image_format_properties);
-        DispatchGetPhysicalDeviceImageFormatProperties2Helper(api_version, physical_device, &format_info, &format_properties);
-
-        if ((external_image_format_properties.externalMemoryProperties.externalMemoryFeatures &
-             VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) == 0u) {
+        if (!HasExternalMemoryImportSupport(*image_state_ptr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_MTLTEXTURE_BIT_EXT)) {
             skip |= LogError("VUID-VkImportMemoryMetalHandleInfoEXT-handleType-10408", device,
                              allocate_info_loc.pNext(Struct::VkImportMemoryMetalHandleInfoEXT, Field::handleType),
-                             "does not support importing image with format %s", string_VkFormat(image_format));
+                             "does not support importing image with format %s", string_VkFormat(image_state_ptr->GetFormat()));
         }
     }
 

@@ -1772,8 +1772,7 @@ void DispatchDevice::UpdateDescriptorSetWithTemplateKHR(VkDevice device, VkDescr
 void DispatchDevice::CmdPushDescriptorSetWithTemplate(VkCommandBuffer commandBuffer, VkDescriptorUpdateTemplate descriptorUpdateTemplate,
                                               VkPipelineLayout layout, uint32_t set, const void* pData) {
     if (!wrap_handles)
-        return device_dispatch_table.CmdPushDescriptorSetWithTemplateKHR(commandBuffer, descriptorUpdateTemplate, layout, set,
-                                                                         pData);
+        return device_dispatch_table.CmdPushDescriptorSetWithTemplate(commandBuffer, descriptorUpdateTemplate, layout, set, pData);
     uint64_t template_handle = CastToUint64(descriptorUpdateTemplate);
     void* unwrapped_buffer = nullptr;
     {
