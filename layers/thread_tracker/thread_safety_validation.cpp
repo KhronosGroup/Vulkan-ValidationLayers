@@ -435,31 +435,13 @@ void Device::PostCallRecordUpdateDescriptorSetWithTemplate(VkDevice device, VkDe
 void Device::PreCallRecordUpdateDescriptorSetWithTemplateKHR(VkDevice device, VkDescriptorSet descriptorSet,
                                                              VkDescriptorUpdateTemplate descriptorUpdateTemplate, const void* pData,
                                                              const RecordObject& record_obj) {
-    StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(descriptorUpdateTemplate, record_obj.location);
-
-    const bool read_only = DsReadOnly(descriptorSet);
-    if (read_only) {
-        StartReadObject(descriptorSet, record_obj.location);
-    } else {
-        StartWriteObject(descriptorSet, record_obj.location);
-    }
-    // Host access to descriptorSet must be externally synchronized
+    PreCallRecordUpdateDescriptorSetWithTemplate(device, descriptorSet, descriptorUpdateTemplate, pData, record_obj);
 }
 
 void Device::PostCallRecordUpdateDescriptorSetWithTemplateKHR(VkDevice device, VkDescriptorSet descriptorSet,
                                                               VkDescriptorUpdateTemplate descriptorUpdateTemplate,
                                                               const void* pData, const RecordObject& record_obj) {
-    FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(descriptorUpdateTemplate, record_obj.location);
-
-    const bool read_only = DsReadOnly(descriptorSet);
-    if (read_only) {
-        FinishReadObject(descriptorSet, record_obj.location);
-    } else {
-        FinishWriteObject(descriptorSet, record_obj.location);
-    }
-    // Host access to descriptorSet must be externally synchronized
+    PostCallRecordUpdateDescriptorSetWithTemplate(device, descriptorSet, descriptorUpdateTemplate, pData, record_obj);
 }
 
 void Device::PreCallRecordFreeCommandBuffers(VkDevice device, VkCommandPool commandPool, uint32_t commandBufferCount,

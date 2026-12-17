@@ -606,8 +606,7 @@ bool Device::manual_PreCallValidateCreateRenderPass(VkDevice device, const VkRen
 bool Device::manual_PreCallValidateCreateRenderPass2(VkDevice device, const VkRenderPassCreateInfo2* pCreateInfo,
                                                      const VkAllocationCallbacks* pAllocator, VkRenderPass* pRenderPass,
                                                      const Context& context) const {
-    vku::safe_VkRenderPassCreateInfo2 create_info_2(pCreateInfo);
-    return ValidateCreateRenderPass(*create_info_2.ptr(), context.error_obj);
+    return ValidateCreateRenderPass(*pCreateInfo, context.error_obj);
 }
 
 void Device::RecordRenderPass(VkRenderPass renderPass, const VkRenderPassCreateInfo2& create_info) {
@@ -646,8 +645,7 @@ void Device::PostCallRecordCreateRenderPass2(VkDevice device, const VkRenderPass
     if (record_obj.result != VK_SUCCESS) {
         return;
     }
-    vku::safe_VkRenderPassCreateInfo2 create_info_2(pCreateInfo);
-    RecordRenderPass(*pRenderPass, *create_info_2.ptr());
+    RecordRenderPass(*pRenderPass, *pCreateInfo);
 }
 
 void Device::PostCallRecordCreateRenderPass2KHR(VkDevice device, const VkRenderPassCreateInfo2* pCreateInfo,

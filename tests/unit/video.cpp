@@ -2316,7 +2316,7 @@ TEST_F(NegativeVideo, DeviceAddressCommandsQueryResultFlags) {
     vk::CmdBeginQuery(cb, query_pool, 0u, 0u);
     vk::CmdEndQuery(cb, query_pool, 0u);
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdCopyQueryPoolResults-flags-09443");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-flags-09443");
     vk::CmdCopyQueryPoolResultsToMemoryKHR(cb, query_pool, 0u, 1u, &range, 0u,
                                            VK_QUERY_RESULT_WITH_STATUS_BIT_KHR | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
     m_errorMonitor->VerifyFound();

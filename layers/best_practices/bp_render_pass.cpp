@@ -286,13 +286,7 @@ bool BestPractices::PreCallValidateCmdBeginRenderPass2(VkCommandBuffer commandBu
 
 bool BestPractices::PreCallValidateCmdEndRenderPass2(VkCommandBuffer commandBuffer, const VkSubpassEndInfo* pSubpassEndInfo,
                                                      const ErrorObject& error_obj) const {
-    bool skip = ValidateCmdEndRenderPass(commandBuffer, error_obj.location);
-    if (VendorCheckEnabled(kBPVendorNVIDIA)) {
-        const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
-        auto& sub_state = bp_state::SubState(*cb_state);
-        skip |= ValidateZcullScope(sub_state, error_obj.location);
-    }
-    return skip;
+    return ValidateCmdEndRenderPass(commandBuffer, error_obj.location);
 }
 
 bool BestPractices::PreCallValidateCmdEndRenderPass2KHR(VkCommandBuffer commandBuffer, const VkSubpassEndInfo* pSubpassEndInfo,
@@ -301,13 +295,7 @@ bool BestPractices::PreCallValidateCmdEndRenderPass2KHR(VkCommandBuffer commandB
 }
 
 bool BestPractices::PreCallValidateCmdEndRenderPass(VkCommandBuffer commandBuffer, const ErrorObject& error_obj) const {
-    bool skip = ValidateCmdEndRenderPass(commandBuffer, error_obj.location);
-    if (VendorCheckEnabled(kBPVendorNVIDIA)) {
-        const auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
-        auto& sub_state = bp_state::SubState(*cb_state);
-        skip |= ValidateZcullScope(sub_state, error_obj.location);
-    }
-    return skip;
+    return ValidateCmdEndRenderPass(commandBuffer, error_obj.location);
 }
 
 bool BestPractices::PreCallValidateCmdEndRendering(VkCommandBuffer commandBuffer, const ErrorObject& error_obj) const {
@@ -328,6 +316,10 @@ bool BestPractices::ValidateCmdEndRenderPass(VkCommandBuffer commandBuffer, cons
     bool skip = false;
     const auto cmd = GetRead<vvl::CommandBuffer>(commandBuffer);
     auto& sub_state = bp_state::SubState(*cmd);
+
+    if (VendorCheckEnabled(kBPVendorNVIDIA)) {
+        skip |= ValidateZcullScope(sub_state, loc);
+    }
 
     auto& render_pass_state = sub_state.render_pass_state;
 

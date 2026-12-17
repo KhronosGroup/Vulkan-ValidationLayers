@@ -3429,25 +3429,9 @@ static VkDeviceSize GetBufferRegionSize(const std::shared_ptr<const Buffer>& buf
 
 void DeviceState::PostCallRecordCmdBindIndexBuffer(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset,
                                                    VkIndexType indexType, const RecordObject& record_obj) {
-    auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    cb_state->RecordBindIndexbuffer(record_obj.location);
-
-    if (buffer == VK_NULL_HANDLE) {
-        if (enabled_features.maintenance6) {
-            cb_state->index_buffer_binding = IndexBufferBinding(VK_NULL_HANDLE, 0, 0, indexType);
-        }
-    } else {
-        auto buffer_state = Get<Buffer>(buffer);
-        // Being able to set the size was added in VK_KHR_maintenance5 via vkCmdBindIndexBuffer2KHR
-        // Using this function is the same as passing in VK_WHOLE_SIZE
-        VkDeviceSize buffer_size = GetBufferRegionSize(buffer_state, offset, VK_WHOLE_SIZE);
-        cb_state->index_buffer_binding = IndexBufferBinding(buffer, buffer_size, offset, indexType);
-
-        // Add binding for this index buffer to this commandbuffer
-        if (!disabled[command_buffer_state]) {
-            cb_state->AddChild(buffer_state);
-        }
-    }
+    // Being able to set the size was added in VK_KHR_maintenance5 via vkCmdBindIndexBuffer2KHR
+    // Using this function is the same as passing in VK_WHOLE_SIZE
+    PostCallRecordCmdBindIndexBuffer2(commandBuffer, buffer, offset, VK_WHOLE_SIZE, indexType, record_obj);
 }
 
 void DeviceState::PostCallRecordCmdBindIndexBuffer2(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset,
