@@ -1253,7 +1253,7 @@ void DeviceState::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const
     if (IsExtEnabled(extensions.vk_khr_performance_query)) {
         uint32_t queue_family_count = (uint32_t)physical_device_state->queue_family_properties.size();
         for (uint32_t i = 0; i < queue_family_count; ++i) {
-            uint32_t counterCount;
+            uint32_t counterCount = 0;
             DispatchEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR(physical_device, i, &counterCount, nullptr,
                                                                                   nullptr);
 

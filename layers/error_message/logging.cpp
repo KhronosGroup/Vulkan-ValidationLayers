@@ -723,19 +723,17 @@ static void LayerCreateCallback(DebugCallbackStatusFlags callback_status, DebugR
     debug_report->SetDebugUtilsSeverityFlags(debug_report->debug_callback_list);
 }
 
-VKAPI_ATTR VkResult LayerCreateMessengerCallback(DebugReport* debug_report, bool default_callback,
-                                                 const VkDebugUtilsMessengerCreateInfoEXT* create_info,
-                                                 VkDebugUtilsMessengerEXT* messenger) {
+VKAPI_ATTR void LayerCreateMessengerCallback(DebugReport* debug_report, bool default_callback,
+                                             const VkDebugUtilsMessengerCreateInfoEXT* create_info,
+                                             VkDebugUtilsMessengerEXT* messenger) {
     LayerCreateCallback((DEBUG_CALLBACK_UTILS | (default_callback ? DEBUG_CALLBACK_DEFAULT : 0)), debug_report, create_info,
                         messenger);
-    return VK_SUCCESS;
 }
 
-VKAPI_ATTR VkResult LayerCreateReportCallback(DebugReport* debug_report, bool default_callback,
-                                              const VkDebugReportCallbackCreateInfoEXT* create_info,
-                                              VkDebugReportCallbackEXT* callback) {
+VKAPI_ATTR void LayerCreateReportCallback(DebugReport* debug_report, bool default_callback,
+                                          const VkDebugReportCallbackCreateInfoEXT* create_info,
+                                          VkDebugReportCallbackEXT* callback) {
     LayerCreateCallback((default_callback ? DEBUG_CALLBACK_DEFAULT : 0), debug_report, create_info, callback);
-    return VK_SUCCESS;
 }
 
 VKAPI_ATTR void ActivateInstanceDebugCallbacks(DebugReport* debug_report) {

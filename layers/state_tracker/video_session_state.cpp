@@ -770,7 +770,7 @@ VideoSession::VideoSession(const DeviceState& dev_data, VkVideoSessionKHR handle
       device_state_(pCreateInfo->maxDpbSlots) {}
 
 VideoSession::MemoryBindingMap VideoSession::GetMemoryBindings(const DeviceState& dev_data, VkVideoSessionKHR vs) {
-    uint32_t memory_requirement_count;
+    uint32_t memory_requirement_count = 0;
     DispatchGetVideoSessionMemoryRequirementsKHR(dev_data.device, vs, &memory_requirement_count, nullptr);
 
     std::vector<VkVideoSessionMemoryRequirementsKHR> memory_requirements(memory_requirement_count,
