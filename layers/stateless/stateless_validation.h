@@ -1127,15 +1127,9 @@ class Device : public vvl::BaseDevice {
     bool ValidateTraceRaysRaygenShaderBindingTable(VkCommandBuffer commandBuffer,
                                                    const VkStridedDeviceAddressRegionKHR &raygen_shader_binding_table,
                                                    const Location &table_loc) const;
-    bool ValidateTraceRaysMissShaderBindingTable(VkCommandBuffer commandBuffer,
-                                                 const VkStridedDeviceAddressRegionKHR &miss_shader_binding_table,
-                                                 const Location &table_loc) const;
-    bool ValidateTraceRaysHitShaderBindingTable(VkCommandBuffer commandBuffer,
-                                                const VkStridedDeviceAddressRegionKHR &hit_shader_binding_table,
-                                                const Location &table_loc) const;
-    bool ValidateTraceRaysCallableShaderBindingTable(VkCommandBuffer commandBuffer,
-                                                     const VkStridedDeviceAddressRegionKHR &callable_shader_binding_table,
-                                                     const Location &table_loc) const;
+    bool ValidateTraceRaysShaderBindingTable(VkCommandBuffer commandBuffer,
+                                             const VkStridedDeviceAddressRegionKHR& shader_binding_table,
+                                             const Location& table_loc) const;
 
     bool manual_PreCallValidateCmdTraceRaysKHR(VkCommandBuffer commandBuffer,
                                                const VkStridedDeviceAddressRegionKHR *pRaygenShaderBindingTable,
