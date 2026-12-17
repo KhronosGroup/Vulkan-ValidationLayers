@@ -65,6 +65,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           key: nightly-linux-ccache
@@ -103,6 +108,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: amd64
