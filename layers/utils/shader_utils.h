@@ -24,7 +24,7 @@
 #include "containers/custom_containers.h"
 #include "utils/lock_utils.h"
 #include <array>
-
+#include <string>
 enum class ShaderObjectStage : uint32_t {
     VERTEX = 0u,
     TESSELLATION_CONTROL,
