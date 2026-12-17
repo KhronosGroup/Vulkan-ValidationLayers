@@ -114,11 +114,6 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
     {
         CopyBufferToImageValidationShader shader_resources;
 
-        // Allocate buffer that will be used to store pRegions
-        uint32_t max_texels_count_in_regions = copy_buffer_to_img_info->pRegions[0].imageExtent.width *
-                                               copy_buffer_to_img_info->pRegions[0].imageExtent.height *
-                                               copy_buffer_to_img_info->pRegions[0].imageExtent.depth;
-
         vko::BufferRange<shader::CopySrcRegions> copy_src_regions_mem_buffer_range =
             cb_state.gpu_resources_manager.GetHostCoherentBufferRange<shader::CopySrcRegions>(copy_buffer_to_img_info->regionCount);
         shader::CopySrcRegions* copy_src_regions = copy_src_regions_mem_buffer_range.mapped_ptr;
@@ -129,16 +124,9 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
         // no matter how the implementation stores D32S8 in image memory.
         const uint32_t block_size = 4;
         uint32_t gpu_regions_count = 0;
+        uint32_t max_texels_count_in_regions = 0;
         for (const auto& cpu_region : vvl::make_span(copy_buffer_to_img_info->pRegions, copy_buffer_to_img_info->regionCount)) {
             if (cpu_region.imageSubresource.aspectMask != VK_IMAGE_ASPECT_DEPTH_BIT) {
-                continue;
-            }
-
-            // Read offset above kU32Max cannot be indexed in the validation shader
-            if (const VkDeviceSize max_buffer_read_offset =
-                    cpu_region.bufferOffset + static_cast<VkDeviceSize>(block_size) * cpu_region.imageExtent.width *
-                                                  cpu_region.imageExtent.height * cpu_region.imageExtent.depth;
-                max_buffer_read_offset > static_cast<VkDeviceSize>(vvl::kU32Max)) {
                 continue;
             }
 
@@ -149,10 +137,10 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
                 cpu_region.bufferRowLength != 0 ? cpu_region.bufferRowLength : cpu_region.imageExtent.width;
             const VkDeviceSize image_height =
                 cpu_region.bufferImageHeight != 0 ? cpu_region.bufferImageHeight : cpu_region.imageExtent.height;
-            const uint32_t layer_count =
+            // Array layers follow each other like extra depth slices
+            const VkDeviceSize slices =
+                VkDeviceSize(cpu_region.imageExtent.depth) *
                 image_state->NormalizeSubresourceRange(RangeFromLayers(cpu_region.imageSubresource)).layerCount;
-
-            const VkDeviceSize slices = VkDeviceSize(cpu_region.imageExtent.depth) * layer_count;
             // Equation from
             // https://docs.vulkan.org/spec/latest/chapters/copies.html#copies-buffers-images-addressing
             const VkDeviceSize last_texel =
@@ -162,23 +150,16 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
                 continue;
             }
 
-            shader::BufferImageCopy& gpu_region = copy_src_regions->copy_regions()[gpu_regions_count];
-            gpu_region.src_buffer_byte_offset = static_cast<uint32_t>(cpu_region.bufferOffset);
-            gpu_region.layer_count = layer_count;
-            gpu_region.row_extent = static_cast<uint32_t>(row_length * block_size);
-            gpu_region.slice_extent = static_cast<uint32_t>(image_height * row_length * block_size);
-            gpu_region.layer_extent = cpu_region.imageExtent.depth * gpu_region.slice_extent;
-            gpu_region.region_extent = {cpu_region.imageExtent.width, cpu_region.imageExtent.height, cpu_region.imageExtent.depth,
-                                        0};
+            shader::BufferImageCopy& gpu_region = copy_src_regions->copy_regions()[gpu_regions_count++];
+            gpu_region.buffer_offset = static_cast<uint32_t>(cpu_region.bufferOffset);
+            gpu_region.row_pitch = static_cast<uint32_t>(row_length * block_size);
+            gpu_region.slice_pitch = static_cast<uint32_t>(image_height * row_length * block_size);
+            gpu_region.extent = {cpu_region.imageExtent.width, cpu_region.imageExtent.height, static_cast<uint32_t>(slices)};
 
-            max_texels_count_in_regions =
-                std::max(max_texels_count_in_regions,
-                         cpu_region.imageExtent.width * cpu_region.imageExtent.height * cpu_region.imageExtent.depth);
-
-            ++gpu_regions_count;
+            max_texels_count_in_regions = std::max(
+                max_texels_count_in_regions, cpu_region.imageExtent.width * cpu_region.imageExtent.height * gpu_region.extent[2]);
         }
 
-        copy_src_regions->block_size = block_size;
         copy_src_regions->copy_regions_count = gpu_regions_count;
 
         shader_resources.src_buffer_binding.info = {copy_buffer_to_img_info->srcBuffer, 0, VK_WHOLE_SIZE};
@@ -188,6 +169,8 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
             gpuav, cb_state, shader_resources, valpipe::ErrorLogging{cb_state.compute_index, cb_state.GetErrorLoggerIndex()}));
 
         group_count_x = max_texels_count_in_regions / 64 + uint32_t(max_texels_count_in_regions % 64 > 0);
+        // The shader strides over the texels left out by the cap
+        group_count_x = std::min(group_count_x, gpuav.phys_dev_props.limits.maxComputeWorkGroupCount[0]);
     }
 
     // Setup validation pipeline
