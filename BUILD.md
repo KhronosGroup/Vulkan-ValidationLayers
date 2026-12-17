@@ -17,9 +17,16 @@
 2. C++17 compatible toolchain
 3. Git
 4. Python >= 3.10
+5. The `jsonschema` Python module (`python3 -m pip install jsonschema`)
 
 NOTE: Python is needed for working on generated code, and helping grab dependencies.
 While it's not technically required, it's practically required for most users.
+
+NOTE: `jsonschema` is used to validate the generated layer manifest against `layers_settings_schema.json`.
+Without it the build only prints a warning and writes the manifest with `"schema_validated": false`,
+so tools such as Vulkan Configurator have to validate it themselves when loading it.
+If your Python is externally managed (Homebrew, some Linux distributions), install `jsonschema` in a virtual
+environment and point CMake at its interpreter with `-D Python3_EXECUTABLE=<venv>/bin/python3`.
 
 ## Building Overview
 

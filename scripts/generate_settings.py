@@ -19,70 +19,10 @@
 # See docs/settings.md
 
 import common_ci
-import glob
 import json
 import os
-import re
 import subprocess
 import sys
-
-# We store the schema in VUL, which should be in some external folder somewhere
-def FindSchema():
-    for pattern in ['*/Vulkan-Utility-Libraries/docs/layers_settings_schema.json',
-                    '*/*/Vulkan-Utility-Libraries/docs/layers_settings_schema.json',
-                    '*/*/*/Vulkan-Utility-Libraries/docs/layers_settings_schema.json']:
-        found = glob.glob(common_ci.RepoRelative(pattern))
-        if found:
-            return found[0]
-    return None
-
-def LeafErrors(error):
-    if not error.context:
-        return [error]
-
-    branches = {}
-    for sub_error in error.context:
-        branches.setdefault(sub_error.schema_path[0], []).append(sub_error)
-
-    def WrongBranch(error):
-        return error.validator in ['enum', 'const'] and 'type' in error.absolute_schema_path
-    def Rank(branch):
-        return (any(WrongBranch(error) for error in branch), len(branch))
-
-    leaves = []
-    for sub_error in min(branches.values(), key=Rank):
-        leaves += LeafErrors(sub_error)
-    return leaves
-
-def FormatPath(error):
-    path = ''
-    for part in error.absolute_path:
-        path += f'[{part}]' if isinstance(part, int) else f'.{part}'
-    return path if path else '<root>'
-
-# json.load drops error positions, so build it
-# Useful to be able to jump to error in an IDE
-def FindLocation(text, path):
-    decoder = json.JSONDecoder()
-    separators = re.compile(r'[\s,:]*')
-    # Start of the value after the one at pos
-    def Next(pos):
-        return separators.match(text, decoder.raw_decode(text, pos)[1]).end()
-
-    pos = separators.match(text).end()
-    for part in path:
-        # Step into '{' or '['
-        pos = separators.match(text, pos + 1).end()
-        if isinstance(part, int):
-            for _ in range(part):
-                pos = Next(pos)
-        else:
-            # Step over key/value pairs, then over the matching key
-            while decoder.raw_decode(text, pos)[0] != part:
-                pos = Next(Next(pos))
-            pos = Next(pos)
-
-    return text.count('\n', 0, pos) + 1, pos - text.rfind('\n', 0, pos)
 
 # Uncommitted git changes. No git or no repo (e.g. package builds) means unmodified
 # "git status" fails outside a repo, "git diff" would wrongly report a change
@@ -102,43 +42,6 @@ def WriteIfChanged(path, content):
 
     with open(path, 'w') as file:
         file.write(content)
-
-def ValidateSchema(manifest, json_input):
-    try:
-        import jsonschema
-    except ImportError:
-        # Also reached when only this script changed, json.in then needs no validation
-        if not IsModified(json_input):
-            return
-        sys.exit(f'{json_input}: error: modified file but the python "jsonschema" module is not installed '
-                 'to validate it (pip install jsonschema)')
-    schema_input = FindSchema()
-    if schema_input is None:
-        print('WARNING: layers_settings_schema.json was not found in the Vulkan-Utility-Libraries '
-              f'source, skipping validation of {os.path.basename(json_input)}')
-        return
-
-    with open(schema_input, 'r') as file:
-        schema = json.load(file)
-
-    # The layer name is still a configure_file placeholder here, but the schema requires the real prefixed form
-    manifest['layer']['name'] = 'VK_LAYER_KHRONOS_validation'
-
-    reported = []
-    for error in jsonschema.Draft7Validator(schema).iter_errors(manifest):
-        for leaf in LeafErrors(error):
-            entry = (FormatPath(leaf), leaf.message, list(leaf.absolute_path))
-            if entry not in reported:
-                reported.append(entry)
-    if not reported:
-        return
-
-    with open(json_input, 'r') as file:
-        text = file.read()
-    for path, message, parts in sorted(reported, key=lambda entry: FindLocation(text, entry[2])):
-        line, column = FindLocation(text, parts)
-        print(f'{json_input}({line},{column}): error: {path}: {message}', file=sys.stderr)
-    sys.exit(f'{len(reported)} error(s) validating against {schema_input}')
 
 def IsDebugSetting(setting):
     if setting['key'] == 'debug_action':
@@ -270,7 +173,7 @@ if __name__ == '__main__':
     json_input = common_ci.RepoRelative('layers/VkLayer_khronos_validation.json.in')
 
     # Checked-in outputs already match the committed inputs. Package builds stop here: no write to their
-    # read-only source tree, no jsonschema needed
+    # read-only source tree
     if not IsModified(json_input, os.path.abspath(__file__)):
         sys.exit(0)
 
@@ -281,8 +184,6 @@ if __name__ == '__main__':
             # Same "file(line): error:" format as compilers, so IDEs can jump to it
             sys.exit(f'{json_input}({error.lineno},{error.colno}): error: {error.msg}')
     json_settings = manifest['layer']['features']['settings']
-
-    ValidateSchema(manifest, json_input)
 
     # Build up the list all at once into a flat list
     all_settings = []

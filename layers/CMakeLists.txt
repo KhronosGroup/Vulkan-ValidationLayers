@@ -768,10 +768,35 @@ endif()
 
 configure_file(${INPUT_FILE} ${INTERMEDIATE_FILE} @ONLY)
 
-# To support both multi/single configuration generators just copy the json to the correct directory
-add_custom_command(TARGET vvl POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${INTERMEDIATE_FILE} $<TARGET_FILE_DIR:vvl>/${OUTPUT_FILE_FINAL_NAME}
+# Validate the manifest against layers_settings_schema.json, writing it with "schema_validated" set to true so Vulkan
+# Configurator can skip validating it. Both files come from the Vulkan-Utility-Libraries install, at <prefix>/include/..
+get_target_property(VUL_INCLUDE_DIR Vulkan::UtilityHeaders INTERFACE_INCLUDE_DIRECTORIES)
+cmake_path(GET VUL_INCLUDE_DIR PARENT_PATH VUL_INSTALL_PREFIX)
+set(MANIFEST_VALIDATE_SCRIPT "${VUL_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/vulkan/validate_json_schema.py")
+set(MANIFEST_SCHEMA "${VUL_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/vulkan/layers_settings_schema.json")
+# The script only writes the output when it changes: touch it so it is not validated again on the next build
+set(VALIDATED_FILE "${CMAKE_CURRENT_BINARY_DIR}/json/validated/validation.json")
+add_custom_command(OUTPUT ${VALIDATED_FILE}
+    COMMAND Python3::Interpreter "${MANIFEST_VALIDATE_SCRIPT}" "${INTERMEDIATE_FILE}" "${MANIFEST_SCHEMA}"
+            --output "${VALIDATED_FILE}"
+    COMMAND ${CMAKE_COMMAND} -E touch "${VALIDATED_FILE}"
+    DEPENDS ${INTERMEDIATE_FILE} ${MANIFEST_VALIDATE_SCRIPT} ${MANIFEST_SCHEMA}
+    COMMENT "Validating ${OUTPUT_FILE_FINAL_NAME} against layers_settings_schema.json"
+    VERBATIM
 )
+add_custom_target(vvl_validated_manifest DEPENDS ${VALIDATED_FILE})
+
+# To support both multi/single configuration generators just copy the json to the correct directory.
+# This runs on every build of vvl rather than POST_BUILD, which only runs when vvl relinks and so missed a change to
+# the manifest alone. The output can't be a custom command OUTPUT: it depends on the target directory, and OUTPUT
+# doesn't accept $<TARGET_FILE_DIR>. copy_if_different keeps this cheap when the manifest didn't change.
+add_custom_target(vvl_manifest
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:vvl>
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${VALIDATED_FILE} $<TARGET_FILE_DIR:vvl>/${OUTPUT_FILE_FINAL_NAME}
+    VERBATIM
+)
+add_dependencies(vvl_manifest vvl_validated_manifest)
+add_dependencies(vvl vvl_manifest)
 
 # Auto generate vk_layer_settings.txt upon setting changes
 # Runs every build, the script exits early unless git reports changes. Declaring the checked-in files as
@@ -782,11 +807,12 @@ add_custom_target(vvl_generated_setting_files
     WORKING_DIRECTORY ${VVL_SOURCE_DIR}
 )
 add_dependencies(vvl_core vvl_generated_setting_files)
+add_dependencies(vvl_generated_setting_files vvl_validated_manifest)
 
 # For UNIX-based systems, `library_path` should not contain a relative path (indicated by "./") before installing to system directories
 # This json isn't used for regular local development, it's used for installation
 if (UNIX)
-    set(UNIX_INTERMEDIATE_FILE "${CMAKE_CURRENT_BINARY_DIR}/json/unix_install_validation.json")
+    set(UNIX_VALIDATED_FILE "${CMAKE_CURRENT_BINARY_DIR}/json/validated/unix_install_validation.json")
 
     if(APPLE)
         set(JSON_LIBRARY_PATH "lib${LAYER_NAME}.dylib")
@@ -794,13 +820,22 @@ if (UNIX)
         set(JSON_LIBRARY_PATH "lib${LAYER_NAME}.so")
     endif()
 
-    configure_file(${INPUT_FILE} ${UNIX_INTERMEDIATE_FILE} @ONLY)
+    # Only library_path differs from the validated manifest, and the schema allows any string for it, so this manifest
+    # is written from the validated one rather than validated again
+    add_custom_command(OUTPUT ${UNIX_VALIDATED_FILE}
+        COMMAND Python3::Interpreter -c
+                "import json, sys; m = json.load(open(sys.argv[1], encoding='utf-8')); m['layer']['library_path'] = sys.argv[3]; open(sys.argv[2], 'w', encoding='utf-8', newline='\\n').write(json.dumps(m, indent=4, ensure_ascii=False) + '\\n')"
+                "${VALIDATED_FILE}" "${UNIX_VALIDATED_FILE}" "${JSON_LIBRARY_PATH}"
+        DEPENDS ${VALIDATED_FILE}
+        VERBATIM
+    )
+    target_sources(vvl_validated_manifest PRIVATE ${UNIX_VALIDATED_FILE})
 
-    install(FILES ${UNIX_INTERMEDIATE_FILE} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/vulkan/explicit_layer.d RENAME ${OUTPUT_FILE_FINAL_NAME})
+    install(FILES ${UNIX_VALIDATED_FILE} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/vulkan/explicit_layer.d RENAME ${OUTPUT_FILE_FINAL_NAME})
 endif()
 
 if (WIN32)
-    install(FILES ${INTERMEDIATE_FILE} DESTINATION ${LAYER_INSTALL_DIR} RENAME ${OUTPUT_FILE_FINAL_NAME})
+    install(FILES ${VALIDATED_FILE} DESTINATION ${LAYER_INSTALL_DIR} RENAME ${OUTPUT_FILE_FINAL_NAME})
 endif()
 if (MSVC)
     install(FILES $<TARGET_PDB_FILE:vvl> DESTINATION ${LAYER_INSTALL_DIR} OPTIONAL)

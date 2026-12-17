@@ -106,6 +106,11 @@ jobs:
         custom_hash_map: [ "ON", "OFF" ]
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -175,6 +180,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -244,6 +254,11 @@ jobs:
       fail-fast: false
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -312,6 +327,11 @@ jobs:
     name: "Ubuntu Backcompat"
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - name: Test Minimum CMake Version
         uses: lukka/get-cmake@latest
         with:
@@ -369,6 +389,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: hendrikmuhs/ccache-action@v1.2
         with:
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -402,6 +424,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.arch }}
@@ -504,6 +528,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - name: Setup ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
@@ -576,6 +602,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.10'
+      - name: Install python packages
+        run: python -m pip install jsonschema
       - run: |
           cmake -S. -B build \
           -D BUILD_WERROR=ON \
