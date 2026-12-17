@@ -938,16 +938,11 @@ bool CoreChecks::ValidateDrawDynamicStateVertex(const LastBound& last_bound_stat
 bool CoreChecks::ValidateDrawDynamicStateFragment(const LastBound& last_bound_state, const Location& loc) const {
     bool skip = false;
 
-    const ShaderStageState* frag_state = nullptr;
-    if (last_bound_state.pipeline_state) {
-        frag_state = last_bound_state.pipeline_state->GetShaderStageState(VK_SHADER_STAGE_FRAGMENT_BIT);
-    } else if (const auto& fragment_state = last_bound_state.GetShaderObjectState(ShaderObjectStage::FRAGMENT)) {
-        frag_state = &fragment_state->stage;
-    }
-    if (!frag_state || !frag_state->HasSpirv()) {
+    const spirv::Module* frag_module = last_bound_state.GetFragmentSpirvModule();
+    if (!frag_module) {
         return skip;  // no fragment shader used
     }
-    const spirv::Module& frag_spirv_state = *frag_state->spirv_state;
+    const spirv::Module& frag_spirv_state = *frag_module;
 
     const vvl::CommandBuffer& cb_state = last_bound_state.cb_state;
     if (last_bound_state.IsDynamic(CB_DYNAMIC_STATE_SAMPLE_LOCATIONS_ENABLE_EXT)) {

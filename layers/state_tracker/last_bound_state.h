@@ -171,8 +171,7 @@ struct LastBound {
     bool IsStageBound(VkShaderStageFlagBits stage) const;
     bool IsAnyGraphicsStageBound() const;
     VkShaderStageFlags GetAllActiveBoundStages() const;
-    bool IsBoundSetCompatible(uint32_t set, const vvl::PipelineLayout &pipeline_layout) const;
-    bool IsBoundSetCompatible(uint32_t set, const vvl::ShaderObject &shader_object_state) const;
+    bool IsBoundSetCompatible(uint32_t set, const std::vector<PipelineLayoutCompatId>& set_compat_ids) const;
     std::string DescribeNonCompatibleSet(uint32_t set, const vvl::PipelineLayout &pipeline_layout) const;
     std::string DescribeNonCompatibleSet(uint32_t set, const vvl::ShaderObject &shader_object_state) const;
 
@@ -182,10 +181,5 @@ struct LastBound {
 
     // Since GPU-AV uses this to access an array, force a getter to ensure people use this correctly.
     vvl::DescriptorMode GetActionDescriptorMode() const;
-    // Will be Unknown if shader is not using any descriptor
-    // GetActionDescriptorMode() will check the bound pipeline/shaders if Unknown
-    // The mode is tracked per command buffer
-    vvl::DescriptorMode GetDescriptorMode() const;
-    vvl::Func GetDescriptorModeFunc() const;
     std::string DescribeInvalidDescriptorMode() const;
 };

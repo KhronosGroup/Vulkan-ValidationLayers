@@ -699,82 +699,38 @@ std::string LastBound::DescribeVertexInputAssemblerTopology() const {
 
 // vkspec.html#drawing-clip-space-topology
 VkPrimitiveTopology LastBound::ClipSpaceTopology() const {
-    VkShaderStageFlags bound_stages = GetAllActiveBoundStages();
-    const bool geom_shader_bound = (bound_stages & VK_SHADER_STAGE_GEOMETRY_BIT) != 0;
-    const bool tesc_shader_bound = (bound_stages & VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT) != 0;
-    const bool tese_shader_bound = (bound_stages & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) != 0;
-    const bool mesh_shader_bound = (bound_stages & VK_SHADER_STAGE_MESH_BIT_EXT) != 0;
-    if (!geom_shader_bound && !tesc_shader_bound && !tese_shader_bound && !mesh_shader_bound) {
+    const VkShaderStageFlags bound_stages = GetAllActiveBoundStages();
+    const bool geom_or_mesh_bound = (bound_stages & (VK_SHADER_STAGE_GEOMETRY_BIT | VK_SHADER_STAGE_MESH_BIT_EXT)) != 0;
+    const bool tess_bound =
+        (bound_stages & (VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT | VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT)) != 0;
+    if (!geom_or_mesh_bound && !tess_bound) {
         return GetVertexInputAssemblerTopology();  // vertex is the last pre-rasterization stage
     }
 
-    if (pipeline_state) {
-        if (mesh_shader_bound || geom_shader_bound) {
-            // Can only have either a mesh or geometry stage, so can search both at once
-            assert(!mesh_shader_bound || !geom_shader_bound);
-            for (const ShaderStageState& shader_stage_state : pipeline_state->stage_states) {
-                const VkShaderStageFlagBits stage = shader_stage_state.GetStage();
-                if (stage == VK_SHADER_STAGE_MESH_BIT_EXT || stage == VK_SHADER_STAGE_GEOMETRY_BIT) {
-                    if (shader_stage_state.HasSpirv()) {
-                        return shader_stage_state.entrypoint->execution_mode.GetGeometryMeshOutputTopology();
-                    }
-                }
-            }
-        } else if (tesc_shader_bound || tese_shader_bound) {
-            VkPrimitiveTopology tess_output_topology = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
-            for (const ShaderStageState& shader_stage_state : pipeline_state->stage_states) {
-                const VkShaderStageFlagBits stage = shader_stage_state.GetStage();
-                if (stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT || stage == VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT) {
-                    if (shader_stage_state.HasSpirv()) {
-                        // In tessellation shaders, PointMode is separate and trumps the tessellation topology.
-                        // Can be found in both tessellation shaders
-                        if (shader_stage_state.entrypoint->execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit)) {
-                            return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-                        } else if (stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) {
-                            tess_output_topology =
-                                shader_stage_state.entrypoint->execution_mode.GetTessellationEvalOutputTopology();
-                        }
-                    }
-                }
-            }
-
-            return tess_output_topology;
+    VkPrimitiveTopology tess_output_topology = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
+    for (const ShaderStageState* shader_stage_state : GetStages()) {
+        // HasSpirv() can be false when dealing with things like VK_SHADER_CODE_TYPE_SPIRV_EXT
+        if (!shader_stage_state->HasSpirv()) {
+            continue;
         }
-    } else {  // shader object
-        if (mesh_shader_bound) {
-            vvl::ShaderObject* mesh_shader = GetShaderObjectState(ShaderObjectStage::MESH);
-            if (mesh_shader && mesh_shader->stage.entrypoint) {
-                return mesh_shader->stage.entrypoint->execution_mode.GetGeometryMeshOutputTopology();
+        const VkShaderStageFlagBits stage = shader_stage_state->GetStage();
+        const spirv::ExecutionModeSet& execution_mode = shader_stage_state->entrypoint->execution_mode;
+        if (geom_or_mesh_bound) {
+            // Can only have either a mesh or geometry stage, so can search both at once
+            if (stage == VK_SHADER_STAGE_MESH_BIT_EXT || stage == VK_SHADER_STAGE_GEOMETRY_BIT) {
+                return execution_mode.GetGeometryMeshOutputTopology();
             }
-        } else if (geom_shader_bound) {
-            vvl::ShaderObject* geom_shader = GetShaderObjectState(ShaderObjectStage::GEOMETRY);
-            if (geom_shader && geom_shader->stage.entrypoint) {
-                return geom_shader->stage.entrypoint->execution_mode.GetGeometryMeshOutputTopology();
+        } else if (stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT || stage == VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT) {
+            // In tessellation shaders, PointMode is separate and trumps the tessellation topology.
+            // Can be found in both tessellation shaders
+            if (execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit)) {
+                return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+            } else if (stage == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) {
+                tess_output_topology = execution_mode.GetTessellationEvalOutputTopology();
             }
-        } else if (tesc_shader_bound || tese_shader_bound) {
-            VkPrimitiveTopology tess_output_topology = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
-            vvl::ShaderObject* tesc_shader = GetShaderObjectState(ShaderObjectStage::TESSELLATION_CONTROL);
-            if (tesc_shader && tesc_shader->stage.entrypoint) {
-                if (tesc_shader->stage.entrypoint->execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit)) {
-                    return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-                }
-            }
-
-            vvl::ShaderObject* tese_shader = GetShaderObjectState(ShaderObjectStage::TESSELLATION_EVALUATION);
-            if (tese_shader && tese_shader->stage.entrypoint) {
-                if (tese_shader->stage.entrypoint->execution_mode.Has(spirv::ExecutionModeSet::point_mode_bit)) {
-                    return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-                } else {
-                    tess_output_topology = tese_shader->stage.entrypoint->execution_mode.GetTessellationEvalOutputTopology();
-                }
-            }
-
-            return tess_output_topology;
         }
     }
-
-    // can happen when dealing with things like VK_SHADER_CODE_TYPE_SPIRV_EXT
-    return VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
+    return tess_output_topology;
 }
 
 // vkspec.html#drawing-rasterization-input-topology
@@ -1030,21 +986,13 @@ VkShaderStageFlags LastBound::GetAllActiveBoundStages() const {
     return stages;
 }
 
-bool LastBound::IsBoundSetCompatible(uint32_t set, const vvl::PipelineLayout& pipeline_layout) const {
-    if ((set >= ds_slots.size()) || (set >= pipeline_layout.set_compat_ids.size())) {
+bool LastBound::IsBoundSetCompatible(uint32_t set, const std::vector<PipelineLayoutCompatId>& set_compat_ids) const {
+    if ((set >= ds_slots.size()) || (set >= set_compat_ids.size())) {
         return false;
     }
     // (because I always forget) Checked in PipelineLayoutCompatDef::operator==
-    return (*(ds_slots[set].compat_id_for_set) == *(pipeline_layout.set_compat_ids[set]));
+    return (*(ds_slots[set].compat_id_for_set) == *(set_compat_ids[set]));
 }
-
-bool LastBound::IsBoundSetCompatible(uint32_t set, const vvl::ShaderObject& shader_object_state) const {
-    if ((set >= ds_slots.size()) || (set >= shader_object_state.set_compat_ids.size())) {
-        return false;
-    }
-    // (because I always forget) Checked in PipelineLayoutCompatDef::operator==
-    return (*(ds_slots[set].compat_id_for_set) == *(shader_object_state.set_compat_ids[set]));
-};
 
 std::string LastBound::DescribeNonCompatibleSet(uint32_t set, const vvl::PipelineLayout& pipeline_layout) const {
     std::ostringstream ss;
@@ -1145,10 +1093,6 @@ vvl::DescriptorMode LastBound::GetActionDescriptorMode() const {
     // Not sure how to find it if in this situation, so resort to a safe choice
     return vvl::DescriptorModeClassic;
 }
-
-vvl::DescriptorMode LastBound::GetDescriptorMode() const { return cb_state.descriptor_mode; }
-
-vvl::Func LastBound::GetDescriptorModeFunc() const { return cb_state.descriptor_mode_func; }
 
 std::string LastBound::DescribeInvalidDescriptorMode() const {
     const vvl::DescriptorMode descriptor_mode = cb_state.descriptor_mode;

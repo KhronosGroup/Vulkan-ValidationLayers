@@ -1528,10 +1528,10 @@ bool CoreChecks::ValidateActionState(const LastBound& last_bound_state, const Lo
         skip |= ValidateActionStateDescriptorsShaderObject(last_bound_state, bind_point, loc);
     }
 
-    skip |= ValidateActionStatePushConstant(last_bound_state, pipeline, loc);
+    skip |= ValidateActionStatePushConstant(last_bound_state, loc);
 
     if (!cb_state.unprotected) {
-        skip |= ValidateActionStateProtectedMemory(last_bound_state, bind_point, pipeline, loc);
+        skip |= ValidateActionStateProtectedMemory(last_bound_state, bind_point, loc);
     }
 
     if (enabled_features.tileShading) {
@@ -1742,7 +1742,7 @@ bool CoreChecks::ValidateActionStateDescriptorsPipeline(const LastBound& last_bo
     }
 
     // If we are here and using heaps, things have gone bad
-    if (last_bound_state.GetDescriptorMode() == vvl::DescriptorModeHeap) {
+    if (cb_state.GetDescriptorMode() == vvl::DescriptorModeHeap) {
         skip |= LogError(
             CreateActionVuid(loc.function, vvl::ActionVUID::COMPATIBLE_PIPELINE_08600), cb_state.GetObjectList(bind_point), loc,
             "The %s is using classic VkDescriptorSet/VkPushConstantsInfo, but the command buffer has set a Descriptor Heap.%s",
@@ -1751,7 +1751,7 @@ bool CoreChecks::ValidateActionStateDescriptorsPipeline(const LastBound& last_bo
     }
 
     const auto pipeline_layout = pipeline.PipelineLayoutState();
-    if (!last_bound_state.IsBoundSetCompatible(pipeline.max_active_slot, *pipeline_layout)) {
+    if (!last_bound_state.IsBoundSetCompatible(pipeline.max_active_slot, pipeline_layout->set_compat_ids)) {
         // If they never bound any descriptors
         if (!last_bound_state.desc_set_pipeline_layout) {
             skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::COMPATIBLE_PIPELINE_08600),
@@ -2035,7 +2035,7 @@ bool CoreChecks::ValidateActionStateDescriptorsShaderObject(const LastBound& las
             continue;
         }
 
-        if (!last_bound_state.IsBoundSetCompatible(shader_object.max_active_slot, shader_object)) {
+        if (!last_bound_state.IsBoundSetCompatible(shader_object.max_active_slot, shader_object.set_compat_ids)) {
             LogObjectList objlist(cb_state.Handle(), shader_object.Handle());
 
             if (!last_bound_state.desc_set_pipeline_layout) {
@@ -2183,8 +2183,7 @@ bool CoreChecks::ValidateActionStatePushConstantDescriptorHeap(const vvl::Comman
     return skip;
 }
 
-bool CoreChecks::ValidateActionStatePushConstant(const LastBound& last_bound_state, const vvl::Pipeline* pipeline,
-                                                 const Location& loc) const {
+bool CoreChecks::ValidateActionStatePushConstant(const LastBound& last_bound_state, const Location& loc) const {
     bool skip = false;
     const vvl::CommandBuffer& cb_state = last_bound_state.cb_state;
 
@@ -2197,50 +2196,17 @@ bool CoreChecks::ValidateActionStatePushConstant(const LastBound& last_bound_sta
     // NOTE: Currently not checking whether active push constants are compatible with the active pipeline, nor whether the
     //       "life times" of push constants are correct.
     //       Discussion on validity of these checks can be found at https://gitlab.khronos.org/vulkan/vulkan/-/issues/2602.
-    if (pipeline) {
-        if (pipeline->descriptor_heap_mode) {
-            for (const auto& stage_state : pipeline->stage_states) {
-                skip |= ValidateActionStatePushConstantDescriptorHeap(cb_state, stage_state, last_bound_state.bind_point, loc);
-            }
-        } else if (const auto pipeline_layout = pipeline->PipelineLayoutState()) {
-            if (!cb_state.push_constant_ranges_layout ||
-                (pipeline_layout->push_constant_ranges_layout == cb_state.push_constant_ranges_layout)) {
-                for (const auto& stage_state : pipeline->stage_states) {
-                    if (!stage_state.entrypoint || !stage_state.entrypoint->push_constant_variable) {
-                        continue;  // no static push constant in shader
-                    }
-
-                    // Edge case where if the shader is using push constants statically and there never was a vkCmdPushConstants
-                    if (!cb_state.push_constant_ranges_layout && !enabled_features.maintenance4) {
-                        const LogObjectList objlist(cb_state.Handle(), pipeline_layout->Handle(), pipeline->Handle());
-                        skip |=
-                            LogError(CreateActionVuid(loc.function, vvl::ActionVUID::PUSH_CONSTANT_08601), objlist, loc,
-                                     "shader %s uses push-constant statically but vkCmdPushConstants was not called yet for "
-                                     "%s bound by vkCmdBindPipeline.\nHint: This can be allowed in some cases if maintenance4 "
-                                     "feature is enabled.",
-                                     stage_state.entrypoint->Describe().c_str(), FormatHandle(pipeline_layout->Handle()).c_str());
-                    }
-                }
-            }
-        }
-    } else if (!cb_state.push_constant_ranges_layout) {
-        for (const auto& shader_object : last_bound_state.shader_object_states) {
-            if (!shader_object || !shader_object->stage.entrypoint || !shader_object->stage.entrypoint->push_constant_variable) {
-                continue;  // no static push constant in shader
-            }
-            if (shader_object->descriptor_heap_mode) {
-                skip |=
-                    ValidateActionStatePushConstantDescriptorHeap(cb_state, shader_object->stage, last_bound_state.bind_point, loc);
-            } else {
-                // Edge case where if the shader is using push constants statically and there never was a vkCmdPushConstants
-                if (!cb_state.push_constant_ranges_layout && !enabled_features.maintenance4) {
-                    const LogObjectList objlist(cb_state.Handle(), shader_object->Handle());
-                    skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::PUSH_CONSTANT_08601), objlist, loc,
-                                     "shader %s uses push-constant statically but vkCmdPushConstants was not called yet.\nHint: "
-                                     "This can be allowed in some cases if maintenance4 feature is enabled.",
-                                     shader_object->stage.entrypoint->Describe().c_str());
-                }
-            }
+    for (const ShaderStageState* stage_state : last_bound_state.GetStages()) {
+        if (stage_state->heap.descriptor_heap_mode) {
+            skip |= ValidateActionStatePushConstantDescriptorHeap(cb_state, *stage_state, last_bound_state.bind_point, loc);
+        } else if (!cb_state.push_constant_ranges_layout && !enabled_features.maintenance4 && stage_state->entrypoint &&
+                   stage_state->entrypoint->push_constant_variable) {
+            // Edge case where if the shader is using push constants statically and there never was a vkCmdPushConstants
+            skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::PUSH_CONSTANT_08601),
+                             cb_state.GetObjectList(last_bound_state.bind_point), loc,
+                             "shader %s uses push-constant statically but vkCmdPushConstants was not called yet.\nHint: "
+                             "This can be allowed in some cases if maintenance4 feature is enabled.",
+                             stage_state->entrypoint->Describe().c_str());
         }
     }
 
@@ -2248,34 +2214,19 @@ bool CoreChecks::ValidateActionStatePushConstant(const LastBound& last_bound_sta
 }
 
 bool CoreChecks::ValidateActionStateProtectedMemory(const LastBound& last_bound_state, const VkPipelineBindPoint bind_point,
-                                                    const vvl::Pipeline* pipeline, const Location& loc) const {
+                                                    const Location& loc) const {
     bool skip = false;
-    const vvl::CommandBuffer& cb_state = last_bound_state.cb_state;
 
-    if (pipeline) {
-        for (const ShaderStageState& stage : pipeline->stage_states) {
-            if (!stage.HasSpirv()) {
-                continue;
-            }
-
-            if (stage.spirv_state->HasCapability(spv::CapabilityRayQueryKHR)) {
-                skip |=
-                    LogError(CreateActionVuid(loc.function, vvl::ActionVUID::RAY_QUERY_04617), cb_state.GetObjectList(bind_point),
-                             loc, "shader %s uses OpCapability RayQueryKHR but the command buffer is protected.",
-                             stage.entrypoint->Describe().c_str());
-            }
+    for (const ShaderStageState* stage : last_bound_state.GetStages()) {
+        if (!stage->HasSpirv()) {
+            continue;
         }
-    } else {
-        for (const auto& shader_object : last_bound_state.shader_object_states) {
-            if (!shader_object || !shader_object->stage.HasSpirv()) {
-                continue;
-            }
-            if (shader_object->stage.spirv_state->HasCapability(spv::CapabilityRayQueryKHR)) {
-                const LogObjectList objlist(cb_state.Handle(), shader_object->Handle());
-                skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::RAY_QUERY_04617), objlist, loc,
-                                 "shader %s uses OpCapability RayQueryKHR but the command buffer is protected.",
-                                 shader_object->stage.entrypoint->Describe().c_str());
-            }
+
+        if (stage->spirv_state->HasCapability(spv::CapabilityRayQueryKHR)) {
+            skip |= LogError(CreateActionVuid(loc.function, vvl::ActionVUID::RAY_QUERY_04617),
+                             last_bound_state.cb_state.GetObjectList(bind_point), loc,
+                             "shader %s uses OpCapability RayQueryKHR but the command buffer is protected.",
+                             stage->entrypoint->Describe().c_str());
         }
     }
     return skip;
