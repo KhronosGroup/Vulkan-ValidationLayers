@@ -15,6 +15,7 @@
 #include <thread>
 #include "layer_validation_tests.h"
 #include "descriptor_helper.h"
+#include "pipeline_helper.h"
 #include "thread_helper.h"
 
 #if GTEST_IS_THREADSAFE
@@ -77,7 +78,7 @@ TEST_F(NegativeThreading, CommandBufferCollision) {
 TEST_F(NegativeThreading, UpdateDescriptorCollision) {
     TEST_DESCRIPTION("Two threads updating the same descriptor set, expected to generate a threading error");
 
-    m_errorMonitor->SetDesiredError("vkUpdateDescriptorSets(): THREADING ERROR");
+    m_errorMonitor->SetDesiredError("VUID-vkUpdateDescriptorSets-pDescriptorWrites-06993");
     m_errorMonitor->SetAllowedFailureMsg("THREADING ERROR");  // Ignore any extra threading errors found beyond the first one
 
     RETURN_IF_SKIP(Init());
@@ -118,6 +119,65 @@ TEST_F(NegativeThreading, UpdateDescriptorCollision) {
 
     m_errorMonitor->SetBailout(NULL);
 
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeThreading, MergePipelineCachesCollision) {
+    RETURN_IF_SKIP(Init());
+
+    VkPipelineCacheCreateInfo cache_ci = vku::InitStructHelper();
+    vkt::PipelineCache src_cache(*m_device, cache_ci);
+    vkt::PipelineCache dst_cache(*m_device, cache_ci);
+
+    m_errorMonitor->SetDesiredError("VUID-vkMergePipelineCaches-dstCache-10202");
+    m_errorMonitor->SetAllowedFailureMsg("THREADING ERROR");  // Ignore any extra threading errors found beyond the first one
+
+    std::atomic<bool> bailout{false};
+    m_errorMonitor->SetBailout(&bailout);
+    auto thread_func = [&]() {
+        for (int i = 0; i < 80000 && !bailout; i++) {
+            vk::MergePipelineCaches(device(), dst_cache, 1, &src_cache.handle());
+        }
+    };
+    std::thread thread(thread_func);
+    thread_func();
+    thread.join();
+    m_errorMonitor->SetBailout(nullptr);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeThreading, ComputePipelineCacheCollision) {
+    AddRequiredExtensions(VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::pipelineCreationCacheControl);
+    RETURN_IF_SKIP(Init());
+
+    VkPipelineCacheCreateInfo cache_ci = vku::InitStructHelper();
+    cache_ci.flags = VK_PIPELINE_CACHE_CREATE_EXTERNALLY_SYNCHRONIZED_BIT;
+    vkt::PipelineCache cache(*m_device, cache_ci);
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.LateBindPipelineInfo();
+    auto create_pipeline = [&]() {
+        VkPipeline pipeline = VK_NULL_HANDLE;
+        vk::CreateComputePipelines(device(), cache, 1, &pipe.cp_ci_, nullptr, &pipeline);
+        vk::DestroyPipeline(device(), pipeline, nullptr);
+    };
+    create_pipeline();  // Have the threads only hit the cache, as drivers are not going to lock when adding to it
+
+    m_errorMonitor->SetDesiredError("VUID-vkCreateComputePipelines-pipelineCache-02873");
+    m_errorMonitor->SetAllowedFailureMsg("THREADING ERROR");  // Ignore any extra threading errors found beyond the first one
+
+    std::atomic<bool> bailout{false};
+    m_errorMonitor->SetBailout(&bailout);
+    auto thread_func = [&]() {
+        for (int i = 0; i < 80000 && !bailout; i++) {
+            create_pipeline();
+        }
+    };
+    std::thread thread(thread_func);
+    thread_func();
+    thread.join();
+    m_errorMonitor->SetBailout(nullptr);
     m_errorMonitor->VerifyFound();
 }
 

@@ -931,36 +931,6 @@ void Device::PostCallRecordDestroyShaderModule(VkDevice device, VkShaderModule s
     // Host access to shaderModule must be externally synchronized
 }
 
-void Device::PreCallRecordCreatePipelineCache(VkDevice device, const VkPipelineCacheCreateInfo* pCreateInfo,
-                                              const VkAllocationCallbacks* pAllocator, VkPipelineCache* pPipelineCache,
-                                              const RecordObject& record_obj) {
-    StartReadObjectParentInstance(device, record_obj.location);
-}
-
-void Device::PostCallRecordCreatePipelineCache(VkDevice device, const VkPipelineCacheCreateInfo* pCreateInfo,
-                                               const VkAllocationCallbacks* pAllocator, VkPipelineCache* pPipelineCache,
-                                               const RecordObject& record_obj) {
-    FinishReadObjectParentInstance(device, record_obj.location);
-    if (record_obj.result == VK_SUCCESS) {
-        CreateObject(*pPipelineCache);
-    }
-}
-
-void Device::PreCallRecordDestroyPipelineCache(VkDevice device, VkPipelineCache pipelineCache,
-                                               const VkAllocationCallbacks* pAllocator, const RecordObject& record_obj) {
-    StartReadObjectParentInstance(device, record_obj.location);
-    StartWriteObject(pipelineCache, record_obj.location);
-    // Host access to pipelineCache must be externally synchronized
-}
-
-void Device::PostCallRecordDestroyPipelineCache(VkDevice device, VkPipelineCache pipelineCache,
-                                                const VkAllocationCallbacks* pAllocator, const RecordObject& record_obj) {
-    FinishReadObjectParentInstance(device, record_obj.location);
-    FinishWriteObject(pipelineCache, record_obj.location);
-    DestroyObject(pipelineCache);
-    // Host access to pipelineCache must be externally synchronized
-}
-
 void Device::PreCallRecordGetPipelineCacheData(VkDevice device, VkPipelineCache pipelineCache, size_t* pDataSize, void* pData,
                                                const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
@@ -976,7 +946,12 @@ void Device::PostCallRecordGetPipelineCacheData(VkDevice device, VkPipelineCache
 void Device::PreCallRecordMergePipelineCaches(VkDevice device, VkPipelineCache dstCache, uint32_t srcCacheCount,
                                               const VkPipelineCache* pSrcCaches, const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(dstCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(dstCache, record_obj.location)) {
+        StartReadObject(dstCache, record_obj.location);
+    } else {
+        StartWriteObject(dstCache, record_obj.location);
+    }
 
     if (pSrcCaches) {
         for (uint32_t index = 0; index < srcCacheCount; index++) {
@@ -988,7 +963,12 @@ void Device::PreCallRecordMergePipelineCaches(VkDevice device, VkPipelineCache d
 void Device::PostCallRecordMergePipelineCaches(VkDevice device, VkPipelineCache dstCache, uint32_t srcCacheCount,
                                                const VkPipelineCache* pSrcCaches, const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(dstCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(dstCache, record_obj.location)) {
+        FinishReadObject(dstCache, record_obj.location);
+    } else {
+        FinishWriteObject(dstCache, record_obj.location);
+    }
 
     if (pSrcCaches) {
         for (uint32_t index = 0; index < srcCacheCount; index++) {
@@ -1002,7 +982,12 @@ void Device::PreCallRecordCreateComputePipelines(VkDevice device, VkPipelineCach
                                                  const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                  const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        StartReadObject(pipelineCache, record_obj.location);
+    } else {
+        StartWriteObject(pipelineCache, record_obj.location);
+    }
 }
 
 void Device::PostCallRecordCreateComputePipelines(VkDevice device, VkPipelineCache pipelineCache, uint32_t createInfoCount,
@@ -1010,7 +995,12 @@ void Device::PostCallRecordCreateComputePipelines(VkDevice device, VkPipelineCac
                                                   const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                   const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        FinishReadObject(pipelineCache, record_obj.location);
+    } else {
+        FinishWriteObject(pipelineCache, record_obj.location);
+    }
     if (pPipelines) {
         for (uint32_t index = 0; index < createInfoCount; index++) {
             if (!pPipelines[index]) continue;
@@ -1274,7 +1264,12 @@ void Device::PreCallRecordCreateGraphicsPipelines(VkDevice device, VkPipelineCac
                                                   const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                   const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        StartReadObject(pipelineCache, record_obj.location);
+    } else {
+        StartWriteObject(pipelineCache, record_obj.location);
+    }
 }
 
 void Device::PostCallRecordCreateGraphicsPipelines(VkDevice device, VkPipelineCache pipelineCache, uint32_t createInfoCount,
@@ -1282,7 +1277,12 @@ void Device::PostCallRecordCreateGraphicsPipelines(VkDevice device, VkPipelineCa
                                                    const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                    const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        FinishReadObject(pipelineCache, record_obj.location);
+    } else {
+        FinishWriteObject(pipelineCache, record_obj.location);
+    }
     if (pPipelines) {
         for (uint32_t index = 0; index < createInfoCount; index++) {
             if (!pPipelines[index]) continue;
@@ -5570,7 +5570,12 @@ void Device::PreCallRecordCreateExecutionGraphPipelinesAMDX(VkDevice device, VkP
                                                             const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                             const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        StartReadObject(pipelineCache, record_obj.location);
+    } else {
+        StartWriteObject(pipelineCache, record_obj.location);
+    }
 }
 
 void Device::PostCallRecordCreateExecutionGraphPipelinesAMDX(VkDevice device, VkPipelineCache pipelineCache,
@@ -5579,7 +5584,12 @@ void Device::PostCallRecordCreateExecutionGraphPipelinesAMDX(VkDevice device, Vk
                                                              const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                              const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        FinishReadObject(pipelineCache, record_obj.location);
+    } else {
+        FinishWriteObject(pipelineCache, record_obj.location);
+    }
     if (pPipelines) {
         for (uint32_t index = 0; index < createInfoCount; index++) {
             if (!pPipelines[index]) continue;
@@ -6065,7 +6075,12 @@ void Device::PreCallRecordCreateRayTracingPipelinesNV(VkDevice device, VkPipelin
                                                       const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                       const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
-    StartReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        StartReadObject(pipelineCache, record_obj.location);
+    } else {
+        StartWriteObject(pipelineCache, record_obj.location);
+    }
 }
 
 void Device::PostCallRecordCreateRayTracingPipelinesNV(VkDevice device, VkPipelineCache pipelineCache, uint32_t createInfoCount,
@@ -6073,7 +6088,12 @@ void Device::PostCallRecordCreateRayTracingPipelinesNV(VkDevice device, VkPipeli
                                                        const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines,
                                                        const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
-    FinishReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        FinishReadObject(pipelineCache, record_obj.location);
+    } else {
+        FinishWriteObject(pipelineCache, record_obj.location);
+    }
     if (pPipelines) {
         for (uint32_t index = 0; index < createInfoCount; index++) {
             if (!pPipelines[index]) continue;
@@ -8916,7 +8936,12 @@ void Device::PreCallRecordCreateDataGraphPipelinesARM(VkDevice device, VkDeferre
                                                       const RecordObject& record_obj) {
     StartReadObjectParentInstance(device, record_obj.location);
     StartReadObject(deferredOperation, record_obj.location);
-    StartReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        StartReadObject(pipelineCache, record_obj.location);
+    } else {
+        StartWriteObject(pipelineCache, record_obj.location);
+    }
 }
 
 void Device::PostCallRecordCreateDataGraphPipelinesARM(VkDevice device, VkDeferredOperationKHR deferredOperation,
@@ -8926,7 +8951,12 @@ void Device::PostCallRecordCreateDataGraphPipelinesARM(VkDevice device, VkDeferr
                                                        const RecordObject& record_obj) {
     FinishReadObjectParentInstance(device, record_obj.location);
     FinishReadObject(deferredOperation, record_obj.location);
-    FinishReadObject(pipelineCache, record_obj.location);
+
+    if (PipelineCacheReadOnly(pipelineCache, record_obj.location)) {
+        FinishReadObject(pipelineCache, record_obj.location);
+    } else {
+        FinishWriteObject(pipelineCache, record_obj.location);
+    }
     if (pPipelines) {
         for (uint32_t index = 0; index < createInfoCount; index++) {
             if (!pPipelines[index]) continue;
