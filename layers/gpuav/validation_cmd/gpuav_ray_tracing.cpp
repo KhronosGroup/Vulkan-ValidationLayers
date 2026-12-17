@@ -319,7 +319,11 @@ class DummyBLAS {
         as_ci.offset = 0;
         as_ci.size = blas_buffer.Size();
         as_ci.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-        DispatchCreateAccelerationStructureKHR(gpuav.device, &as_ci, nullptr, &blas_handle);
+        if (DispatchCreateAccelerationStructureKHR(gpuav.device, &as_ci, nullptr, &blas_handle) != VK_SUCCESS) {
+            gpuav.InternalError(LogObjectList(), Location(vvl::Func::vkCreateAccelerationStructureKHR),
+                                "Failed to create dummy BLAS.");
+            return;
+        }
         as_build_geom_info.dstAccelerationStructure = blas_handle;
 
         VkAccelerationStructureDeviceAddressInfoKHR addr_info = vku::InitStructHelper();

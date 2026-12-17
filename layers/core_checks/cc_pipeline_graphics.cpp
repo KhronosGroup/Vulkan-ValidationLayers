@@ -2368,7 +2368,7 @@ bool CoreChecks::ValidateGraphicsPipelineMultisampleState(const vvl::Pipeline& p
                                                                                             nullptr);
                     combinations.resize(combination_count);
                     DispatchGetPhysicalDeviceSupportedFramebufferMixedSamplesCombinationsNV(physical_device, &combination_count,
-                                                                                            &combinations[0]);
+                                                                                            combinations.data());
 
                     bool combination_found = false;
                     for (const auto& combination : combinations) {

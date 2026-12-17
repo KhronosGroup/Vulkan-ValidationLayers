@@ -622,7 +622,10 @@ void GpuShaderInstrumentor::PreCallRecordGetShaderBinaryDataEXT(VkDevice device,
 
     // vkGetShaderBinaryDataEXT will be called twice, only need to re-created once
     if (sub_state.original_handle == VK_NULL_HANDLE) {
-        DispatchCreateShadersEXT(device, 1, &create_info_copy, nullptr, &original_handle);
+        if (DispatchCreateShadersEXT(device, 1, &create_info_copy, nullptr, &original_handle) != VK_SUCCESS) {
+            InternalError(shader, record_obj.location, "Failed to re-create the original shader.");
+            return;
+        }
         sub_state.original_handle = original_handle;  // will be destroyed later
     }
 

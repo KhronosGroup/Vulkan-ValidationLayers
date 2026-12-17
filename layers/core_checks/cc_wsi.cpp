@@ -1862,7 +1862,7 @@ bool core::Instance::PreCallValidateCreateDisplayPlaneSurfaceKHR(VkInstance inst
                          device_properties.limits.maxImageDimension2D);
     }
 
-    uint32_t display_plane_property_count;
+    uint32_t display_plane_property_count = 0;
     DispatchGetPhysicalDeviceDisplayPlanePropertiesKHR(physical_device, &display_plane_property_count, nullptr);
     if (pCreateInfo->planeIndex >= display_plane_property_count) {
         skip |=
@@ -1873,7 +1873,7 @@ bool core::Instance::PreCallValidateCreateDisplayPlaneSurfaceKHR(VkInstance inst
                      pCreateInfo->planeIndex, display_plane_property_count);
     } else {
         // call here once we know the plane index used is a valid plane index
-        VkDisplayPlaneCapabilitiesKHR plane_capabilities;
+        VkDisplayPlaneCapabilitiesKHR plane_capabilities{};
         DispatchGetDisplayPlaneCapabilitiesKHR(physical_device, display_mode, pCreateInfo->planeIndex, &plane_capabilities);
 
         if ((pCreateInfo->alphaMode & plane_capabilities.supportedAlpha) == 0) {

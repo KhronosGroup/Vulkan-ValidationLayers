@@ -354,13 +354,13 @@ class Logger {
     DebugReport *debug_report{nullptr};
 };
 
-VKAPI_ATTR VkResult LayerCreateMessengerCallback(DebugReport *debug_report, bool default_callback,
-                                                 const VkDebugUtilsMessengerCreateInfoEXT *create_info,
-                                                 VkDebugUtilsMessengerEXT *messenger);
+VKAPI_ATTR void LayerCreateMessengerCallback(DebugReport* debug_report, bool default_callback,
+                                             const VkDebugUtilsMessengerCreateInfoEXT* create_info,
+                                             VkDebugUtilsMessengerEXT* messenger);
 
-VKAPI_ATTR VkResult LayerCreateReportCallback(DebugReport *debug_report, bool default_callback,
-                                              const VkDebugReportCallbackCreateInfoEXT *create_info,
-                                              VkDebugReportCallbackEXT *callback);
+VKAPI_ATTR void LayerCreateReportCallback(DebugReport* debug_report, bool default_callback,
+                                          const VkDebugReportCallbackCreateInfoEXT* create_info,
+                                          VkDebugReportCallbackEXT* callback);
 
 template <typename T>
 static inline void LayerDestroyCallback(DebugReport *debug_report, T callback) {
