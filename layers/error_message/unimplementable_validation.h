@@ -897,6 +897,15 @@ const char* not_going_to_do[] = {
     "VUID-vkCmdExecuteCommands-commandBuffer-06534",
     "VUID-vkCmdExecuteCommands-pCommandBuffers-06535",
     "VUID-vkCmdExecuteCommands-pCommandBuffers-06536",
+
+    // This "might" be possible, will be hard to catch everything without false positive
+    // without redoing a lot work Sync Val does already.
+    // Since these are for RenderPasses and Dynamic Rendering is the way forward, putting
+    // here unless someone screams loudly to add them
+    "VUID-vkCmdBeginRenderPass-framebuffer-02532",
+    "VUID-vkCmdBeginRenderPass2-framebuffer-02533",
+    "VUID-vkCmdBeginRenderPass-framebuffer-09045",
+    "VUID-vkCmdBeginRenderPass2-framebuffer-09046",
 };
 
 // VUs from deprecated extensions that would require complex codegen to get working
