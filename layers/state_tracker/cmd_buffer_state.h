@@ -311,8 +311,6 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
 
         // VK_DYNAMIC_STATE_CONSERVATIVE_RASTERIZATION_MODE_EXT
         VkConservativeRasterizationModeEXT conservative_rasterization_mode{};
-        // VK_DYNAMIC_STATE_ATTACHMENT_FEEDBACK_LOOP_ENABLE_EXT
-        VkImageAspectFlags attachment_feedback_loop_enable{};
 
         // and VK_DYNAMIC_STATE_VIEWPORT_WITH_COUNT
         uint32_t viewport_count{};
@@ -321,9 +319,6 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
         // VK_DYNAMIC_STATE_VIEWPORT
         std::vector<VkViewport> viewports;
         // VK_DYNAMIC_STATE_VIEWPORT_W_SCALING_NV
-        std::vector<VkViewportWScalingNV> viewport_w_scalings;
-
-        uint32_t viewport_w_scaling_first{};
         uint32_t viewport_w_scaling_count{};
         // VK_DYNAMIC_STATE_VIEWPORT_SWIZZLE_NV
         uint32_t viewport_swizzle_count{};
@@ -333,10 +328,6 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
         uint32_t exclusive_scissor_enable_first{};
         uint32_t exclusive_scissor_enable_count{};
         std::vector<VkBool32> exclusive_scissor_enables{};
-        // VK_DYNAMIC_STATE_EXCLUSIVE_SCISSOR_NV
-        uint32_t exclusive_scissor_first{};
-        uint32_t exclusive_scissor_count{};
-        std::vector<VkRect2D> exclusive_scissors;
 
         // When the Command Buffer resets, the value most things in this struct don't matter because if they are read without
         // setting the state, it will fail in ValidateDynamicStateIsSet() for us. Some values (ex. the bitset) are tracking in
@@ -373,14 +364,8 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
             if (mask[CB_DYNAMIC_STATE_VERTEX_INPUT_EXT]) {
                 vertex_bindings.clear();
             }
-            if (mask[CB_DYNAMIC_STATE_VIEWPORT_W_SCALING_NV]) {
-                viewport_w_scalings.clear();
-            }
             if (mask[CB_DYNAMIC_STATE_EXCLUSIVE_SCISSOR_ENABLE_NV]) {
                 exclusive_scissor_enables.clear();
-            }
-            if (mask[CB_DYNAMIC_STATE_EXCLUSIVE_SCISSOR_NV]) {
-                exclusive_scissors.clear();
             }
 
             // There are special because the Secondary CB Inheritance is tracking these defaults

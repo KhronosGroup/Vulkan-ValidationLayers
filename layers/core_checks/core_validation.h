@@ -917,7 +917,6 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateGraphicsPipelineExternalFormatResolveDynamicRendering(const vvl::Pipeline& pipeline,
                                                                        const Location& create_info_loc) const;
 
-    bool ValidateComputePipelineShaderState(const vvl::Pipeline& pipeline, const Location& create_info_loc) const;
     bool ValidatePipelineDiscardRectangleStateCreateInfo(
         const vvl::Pipeline& pipeline, const VkPipelineDiscardRectangleStateCreateInfoEXT& discard_rectangle_state,
         const Location& create_info_loc) const;
@@ -1773,8 +1772,6 @@ class CoreChecks : public vvl::DeviceProxy {
                                                                    const VkCommandBufferInheritanceInfo& info,
                                                                    const VkCommandBufferUsageFlags begin_flags,
                                                                    const Location& inheritance_loc) const;
-    bool ValidateRenderingInfoAttachment(const vvl::ImageView& image_view_state, const VkRenderingInfo& rendering_info,
-                                         const LogObjectList& objlist, const Location& attachment_loc) const;
     bool ValidateBeginRenderingFragmentDensityMap(const LogObjectList& objlist,
                                                   const VkRenderingFragmentDensityMapAttachmentInfoEXT& fdm_attachment_info,
                                                   const VkRenderingInfo& rendering_info, const Location& rendering_info_loc) const;

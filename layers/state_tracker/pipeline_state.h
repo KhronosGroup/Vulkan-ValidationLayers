@@ -143,8 +143,6 @@ class Pipeline : public StateObject, public SubStateManager<PipelineSubState> {
     CBDynamicFlags ignored_dynamic_state;
 
     const VkPrimitiveTopology topology_at_rasterizer = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
-    const bool uses_pipeline_robustness = false;
-    const bool uses_pipeline_vertex_robustness = false;
     bool ignore_color_attachments = true;
 
     mutable bool binary_data_released = false;

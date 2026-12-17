@@ -58,10 +58,6 @@ IMAGE_SUBRESOURCE_USAGE_BP ImageSubState::GetUsageType(uint32_t array_layer, uin
     return GetUsage(array_layer, mip_level).type;
 }
 
-uint32_t ImageSubState::GetLastQueueFamily(uint32_t array_layer, uint32_t mip_level) const {
-    return GetUsage(array_layer, mip_level).queue_family_index;
-}
-
 void ImageSubState::SetupUsages() {
     usages_.resize(base.GetArrayLayers());
     for (auto& mip_vec : usages_) {

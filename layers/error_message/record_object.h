@@ -34,6 +34,4 @@ struct RecordObject {
         : location(Location(command_)), result(result_), handle_data(handle_data_) {}
     RecordObject(vvl::Func command_, VkDeviceAddress device_address_, const chassis::HandleData* handle_data_ = nullptr)
         : location(Location(command_)), device_address(device_address_), handle_data(handle_data_) {}
-
-    bool HasResult() const { return result != VK_RESULT_MAX_ENUM; }
 };

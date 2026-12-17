@@ -639,52 +639,6 @@ std::string Pipeline::DescribeDynamicStateSet(const CBDynamicFlags& states) cons
     return ss.str();
 }
 
-static bool UsesPipelineRobustness(const void* pNext, const Pipeline& pipe_state) {
-    bool result = false;
-    const auto robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pNext);
-    if (!robustness_info) {
-        return false;
-    }
-    result |= (robustness_info->storageBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2) ||
-              (robustness_info->storageBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS);
-    result |= (robustness_info->uniformBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2) ||
-              (robustness_info->uniformBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS);
-    if (!result) {
-        for (const auto& stage_ci : pipe_state.shader_stages_ci) {
-            const auto stage_robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_ci.pNext);
-            if (stage_robustness_info) {
-                result |=
-                    (stage_robustness_info->storageBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2) ||
-                    (stage_robustness_info->storageBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS);
-                result |=
-                    (stage_robustness_info->uniformBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2) ||
-                    (stage_robustness_info->uniformBuffers == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS);
-            }
-        }
-    }
-    return result;
-}
-
-static bool UsesPipelineVertexRobustness(const void* pNext, const Pipeline& pipe_state) {
-    bool result = false;
-    const auto robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pNext);
-    if (!robustness_info) {
-        return false;
-    }
-    result |= (robustness_info->vertexInputs == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2) ||
-              (robustness_info->vertexInputs == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS);
-    if (!result) {
-        for (const auto& stage_ci : pipe_state.shader_stages_ci) {
-            const auto stage_robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_ci.pNext);
-            if (stage_robustness_info) {
-                result |= (stage_robustness_info->vertexInputs == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS_2) ||
-                          (stage_robustness_info->vertexInputs == VK_PIPELINE_ROBUSTNESS_BUFFER_BEHAVIOR_ROBUST_BUFFER_ACCESS);
-            }
-        }
-    }
-    return result;
-}
-
 static bool IgnoreColorAttachments(const DeviceState& state_data, Pipeline& pipe_state) {
     // If the libraries used to create this pipeline are ignoring color attachments, this pipeline should as well
     if (pipe_state.library_create_info) {
@@ -957,8 +911,6 @@ Pipeline::Pipeline(const DeviceState& state_data, const VkGraphicsPipelineCreate
       dynamic_state(GetGraphicsDynamicState(*this)),
       ignored_dynamic_state(GetIgnoredDynamicState(*this)),
       topology_at_rasterizer(GetRasterizationInputTopology(*this, state_data)),
-      uses_pipeline_robustness(UsesPipelineRobustness(GraphicsCreateInfo().pNext, *this)),
-      uses_pipeline_vertex_robustness(UsesPipelineVertexRobustness(GraphicsCreateInfo().pNext, *this)),
       ignore_color_attachments(IgnoreColorAttachments(state_data, *this)),
       descriptor_heap_embedded_sampler_hashes(GetDescriptorHeapEmbeddedSamplerHashes(*this)) {
     if (library_create_info) {
@@ -1006,8 +958,6 @@ Pipeline::Pipeline(const DeviceState& state_data, const VkComputePipelineCreateI
       max_active_slot(GetMaxActiveSlot(active_slots)),
       dynamic_state(0),          // compute has no dynamic state
       ignored_dynamic_state(0),  // compute has no dynamic state
-      uses_pipeline_robustness(UsesPipelineRobustness(ComputeCreateInfo().pNext, *this)),
-      uses_pipeline_vertex_robustness(false),
       ignore_color_attachments(IgnoreColorAttachments(state_data, *this)),
       descriptor_heap_embedded_sampler_hashes(GetDescriptorHeapEmbeddedSamplerHashes(*this)),
       merged_graphics_layout(layout) {
@@ -1034,8 +984,6 @@ Pipeline::Pipeline(const DeviceState& state_data, const VkRayTracingPipelineCrea
       max_active_slot(GetMaxActiveSlot(active_slots)),
       dynamic_state(GetRayTracingDynamicState(*this)),
       ignored_dynamic_state(0),  // RTX has no ignored dynamic state
-      uses_pipeline_robustness(UsesPipelineRobustness(RayTracingCreateInfo().pNext, *this)),
-      uses_pipeline_vertex_robustness(false),
       ignore_color_attachments(IgnoreColorAttachments(state_data, *this)),
       descriptor_heap_embedded_sampler_hashes(GetDescriptorHeapEmbeddedSamplerHashes(*this)),
       merged_graphics_layout(std::move(layout)) {
@@ -1060,8 +1008,6 @@ Pipeline::Pipeline(const DeviceState& state_data, const VkDataGraphPipelineCreat
       max_active_slot(GetMaxActiveSlot(active_slots)),
       dynamic_state(0),          // graph has no dynamic state
       ignored_dynamic_state(0),  // graph has no dynamic state
-      uses_pipeline_robustness(UsesPipelineRobustness(DataGraphCreateInfo().pNext, *this)),
-      uses_pipeline_vertex_robustness(false),
       ignore_color_attachments(IgnoreColorAttachments(state_data, *this)),
       descriptor_heap_embedded_sampler_hashes(GetDescriptorHeapEmbeddedSamplerHashes(*this)),
       merged_graphics_layout(layout) {

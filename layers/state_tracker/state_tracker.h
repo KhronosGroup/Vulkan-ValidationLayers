@@ -2007,7 +2007,6 @@ class DeviceState : public vvl::BaseDevice {
         VkTensorARM dedicated_tensor;
 
         // External Semaphore
-        VkSemaphoreCreateFlags semaphore_flags = 0;
         VkSemaphoreType semaphore_type = VK_SEMAPHORE_TYPE_BINARY;
     };
 
@@ -2056,7 +2055,6 @@ class DeviceState : public vvl::BaseDevice {
     std::vector<QueueFamilyExtensionProperties> queue_family_ext_props;
 
     bool performance_lock_acquired = false;
-    uint32_t buffer_device_address_ranges_version = 0;
 
     mutable vvl::VideoProfileDesc::Cache video_profile_cache_;
 

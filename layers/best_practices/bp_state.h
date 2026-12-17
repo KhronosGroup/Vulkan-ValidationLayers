@@ -43,7 +43,6 @@ class ImageSubState : public vvl::ImageSubState {
     Usage UpdateUsage(uint32_t array_layer, uint32_t mip_level, IMAGE_SUBRESOURCE_USAGE_BP usage, uint32_t queue_family);
     Usage GetUsage(uint32_t array_layer, uint32_t mip_level) const;
     IMAGE_SUBRESOURCE_USAGE_BP GetUsageType(uint32_t array_layer, uint32_t mip_level) const;
-    uint32_t GetLastQueueFamily(uint32_t array_layer, uint32_t mip_level) const;
 
     std::array<bool, vvl::Image::kMaxPlanes> memory_requirements_checked = {};
 
