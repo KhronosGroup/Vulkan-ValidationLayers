@@ -1435,10 +1435,7 @@ bool CoreChecks::PreCallValidateGetImageMemoryRequirements2(VkDevice device, con
             }
         } else if (image_tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
             // TODO - Need to also check if lower then drmFormatModifierPlaneCount
-            if (CountSetBits(aspect) > 1 ||
-                !IsValueIn(VkImageAspectFlagBits(aspect),
-                           {VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT,
-                            VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT})) {
+            if (!IsSingleMemoryPlaneAspect(aspect)) {
                 skip |= LogError("VUID-VkImagePlaneMemoryRequirementsInfo-planeAspect-02282", pInfo->image,
                                  info_loc.pNext(Struct::VkImagePlaneMemoryRequirementsInfo, Field::planeAspect),
                                  "is %s but that is invalid for %s.", string_VkImageAspectFlags(aspect).c_str(),
@@ -1952,9 +1949,7 @@ bool CoreChecks::ValidateBindImageMemory(uint32_t bindInfoCount, const VkBindIma
             skip |= ValidateBindImagePlaneMemoryInfo(bind_info, *plane_info, *image_state, loc);
 
             // Currently disjoint planes only work with non-DRM
-            if (IsValueIn(plane_info->planeAspect,
-                          {VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT,
-                           VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT})) {
+            if (IsSingleMemoryPlaneAspect(plane_info->planeAspect)) {
                 is_drm = true;
             }
         } else if (image_state->disjoint) {
@@ -2476,10 +2471,7 @@ bool CoreChecks::ValidateBindImagePlaneMemoryInfo(const VkBindImageMemoryInfo& b
         }
     } else if (image_tiling == VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT) {
         // TODO - Need to also check if lower then drmFormatModifierPlaneCount
-        if (CountSetBits(aspect) > 1 ||
-            !IsValueIn(VkImageAspectFlagBits(aspect),
-                       {VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT,
-                        VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT, VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT})) {
+        if (!IsSingleMemoryPlaneAspect(aspect)) {
             const LogObjectList objlist(bind_info.image, bind_info.memory);
             skip |= LogError("VUID-VkBindImagePlaneMemoryInfo-planeAspect-02284", objlist,
                              loc.pNext(Struct::VkBindImagePlaneMemoryInfo, Field::planeAspect), "is %s but that is invalid for %s.",
