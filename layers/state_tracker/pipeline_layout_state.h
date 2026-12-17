@@ -90,8 +90,6 @@ class PipelineLayout : public StateObject {
     const PushConstantRangesId push_constant_ranges_layout;
     VkPipelineLayoutCreateFlags create_flags;
 
-    // To match the shader object variation
-    bool is_independent_set;
     // When the sets are using VK_EXT_descriptor_buffer
     bool has_descriptor_buffer;
     // Way to quick prevent searching if we know there are no immutable samplers

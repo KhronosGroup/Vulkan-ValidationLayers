@@ -302,19 +302,17 @@ PipelineLayout::PipelineLayout(DeviceState& dev_data, VkPipelineLayout handle, c
       set_layouts(GetSetLayouts(dev_data, pCreateInfo)),
       push_constant_ranges_layout(GetCanonicalId(pCreateInfo->pushConstantRangeCount, pCreateInfo->pPushConstantRanges)),
       create_flags(pCreateInfo->flags),
-      is_independent_set((create_flags & VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT) != 0),
       has_descriptor_buffer(HasDescriptorBuffer(set_layouts)),
       has_immutable_samplers(HasImmutableSamplers(set_layouts)),
-      set_compat_ids(GetCompatForSet(set_layouts, push_constant_ranges_layout, is_independent_set, false)) {}
+      set_compat_ids(GetCompatForSet(set_layouts, push_constant_ranges_layout, IsIndependentSets(), false)) {}
 
 PipelineLayout::PipelineLayout(const vvl::span<const PipelineLayout* const>& layouts)
     : StateObject(static_cast<VkPipelineLayout>(VK_NULL_HANDLE), kVulkanObjectTypePipelineLayout),
       set_layouts(GetSetLayouts(layouts)),
       push_constant_ranges_layout(GetPushConstantRangesFromLayouts(layouts)),  // TODO is this correct?
       create_flags(GetCreateFlags(layouts)),
-      is_independent_set((create_flags & VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT) != 0),
       has_descriptor_buffer(HasDescriptorBuffer(set_layouts)),
       has_immutable_samplers(HasImmutableSamplers(set_layouts)),
-      set_compat_ids(GetCompatForSet(set_layouts, push_constant_ranges_layout, is_independent_set, false)) {}
+      set_compat_ids(GetCompatForSet(set_layouts, push_constant_ranges_layout, IsIndependentSets(), false)) {}
 
 }  // namespace vvl

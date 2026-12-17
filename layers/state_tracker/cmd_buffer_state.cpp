@@ -1680,7 +1680,7 @@ void CommandBuffer::PushDescriptorSetState(VkPipelineBindPoint pipelineBindPoint
     auto& last_bound = lastBound[ConvertToVvlBindPoint(pipelineBindPoint)];
     auto& push_descriptor_set = last_bound.push_descriptor_set;
     // If we are disturbing the current push_descriptor_set clear it
-    if (!push_descriptor_set || !last_bound.IsBoundSetCompatible(set, *pipeline_layout)) {
+    if (!push_descriptor_set || !last_bound.IsBoundSetCompatible(set, pipeline_layout->set_compat_ids)) {
         last_bound.UnbindAndResetPushDescriptorSet(dev_data.CreatePushDescriptorSet(dsl));
     }
 

@@ -5434,28 +5434,9 @@ void DeviceState::PostCallRecordCmdPushDescriptorSetWithTemplateKHR(VkCommandBuf
 void DeviceState::PostCallRecordCmdPushDescriptorSetWithTemplate2(
     VkCommandBuffer commandBuffer, const VkPushDescriptorSetWithTemplateInfo* pPushDescriptorSetWithTemplateInfo,
     const RecordObject& record_obj) {
-    auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    auto template_state = Get<DescriptorUpdateTemplate>(pPushDescriptorSetWithTemplateInfo->descriptorUpdateTemplate);
-    auto pipeline_layout = Get<PipelineLayout>(pPushDescriptorSetWithTemplateInfo->layout);
-
-    if (pipeline_layout->has_descriptor_buffer) {
-        cb_state->SetDescriptorMode(DescriptorModeBuffer, record_obj.location.function);
-    } else {
-        cb_state->SetDescriptorMode(DescriptorModeClassic, record_obj.location.function);
-    }
-
-    if (!template_state || !pipeline_layout) {
-        return;
-    }
-
-    cb_state->RecordCommand(record_obj.location);
-    auto dsl = pipeline_layout->set_layouts.list[pPushDescriptorSetWithTemplateInfo->set];
-    // Decode the template into a set of write updates
-    DecodedTemplateUpdate decoded_template(*this, VK_NULL_HANDLE, *template_state, pPushDescriptorSetWithTemplateInfo->pData,
-                                           dsl->VkHandle());
-    cb_state->PushDescriptorSetState(
-        template_state->create_info.pipelineBindPoint, pipeline_layout, pPushDescriptorSetWithTemplateInfo->set,
-        static_cast<uint32_t>(decoded_template.desc_writes.size()), decoded_template.desc_writes.data(), record_obj.location);
+    PostCallRecordCmdPushDescriptorSetWithTemplate(
+        commandBuffer, pPushDescriptorSetWithTemplateInfo->descriptorUpdateTemplate, pPushDescriptorSetWithTemplateInfo->layout,
+        pPushDescriptorSetWithTemplateInfo->set, pPushDescriptorSetWithTemplateInfo->pData, record_obj);
 }
 
 void DeviceState::PostCallRecordCmdPushDescriptorSetWithTemplate2KHR(

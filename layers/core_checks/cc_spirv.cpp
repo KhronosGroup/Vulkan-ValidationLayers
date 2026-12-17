@@ -1073,8 +1073,10 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
 
     // First validate all things that don't require valid SPIR-V
     // this is found when using VK_EXT_shader_module_identifier
-    skip |= ValidateSpecializations(stage_state.GetSpecializationInfo(), loc.dot(Field::pSpecializationInfo));
     if (pipeline) {
+        // ShaderObject already runs ValidateSpecializations for every pCreateInfos entry when creating it
+        skip |= ValidateSpecializations(stage_state.GetSpecializationInfo(), loc.dot(Field::pSpecializationInfo));
+
         skip |= ValidateShaderStageMaxResources(stage, *pipeline, loc);
         if (const auto* pipeline_robustness_info =
                 vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_state.GetPNext())) {
