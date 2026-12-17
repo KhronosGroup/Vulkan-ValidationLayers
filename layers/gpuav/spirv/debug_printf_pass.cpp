@@ -347,21 +347,22 @@ void DebugPrintfPass::CreateBufferWriteFunction(uint32_t argument_count, uint32_
     // void inst_debug_printf_5(uint a, uint b, uint c) {
     //     uint offset = atomicAdd(output_buffer.written_count, 5);
     //     if ((offset + 5) <= uint(output_buffer.data.length())) {
-    //         output_buffer.data[offset + 0] = 5; // bytes of buffer
-    //         output_buffer.data[offset + 1] = stage_id; // known and not passed in
+    //         output_buffer.data[offset + 0] = 5; // dwords written, including this one
+    //         output_buffer.data[offset + 1] = shader_id; // known and not passed in
     //         output_buffer.data[offset + 2] = a;
     //         output_buffer.data[offset + 3] = b;
     //         output_buffer.data[offset + 4] = c;
     //     }
     // }
 
-    // + 1 byte to write the "how many bytes will there be"
-    // + 1 byte for the shader stage (which we don't pass in as we know already)
-    // - 1 byte as we combine the instruction offset and stage type
-    const uint32_t byte_written = argument_count + 1;
+    // Everything is counted in dwords, each function argument is a uint32_t
+    // + 1 dword to write the "how many dwords will there be"
+    // + 1 dword for the unique shader ID (which we don't pass in as we know already)
+    // - 1 dword as we combine the instruction offset and stage type
+    const uint32_t dwords_written = argument_count + 1;
 
-    // Debug name is matching number of bytes written into the buffer
-    std::string function_name = "inst_debug_printf_" + std::to_string(byte_written);
+    // Debug name is matching number of dwords written into the buffer
+    std::string function_name = "inst_debug_printf_" + std::to_string(dwords_written);
     module_.AddDebugName(function_name.c_str(), function_id);
 
     // Need to create the function type
@@ -403,7 +404,7 @@ void DebugPrintfPass::CreateBufferWriteFunction(uint32_t argument_count, uint32_
     const uint32_t pointer_type_id = type_manager_.GetTypePointer(spv::StorageClassStorageBuffer, uint32_type).Id();
     const uint32_t zero_id = type_manager_.GetConstantZeroUint32().Id();
     const uint32_t one_id = type_manager_.GetConstantOneUint32().Id();
-    const uint32_t byte_written_id = type_manager_.GetConstantUInt32(byte_written).Id();
+    const uint32_t dwords_written_id = type_manager_.GetConstantUInt32(dwords_written).Id();
     uint32_t atomic_add_id = 0;
 
     // Atomically get a write index in the output buffer, and check if this index is with buffer's bounds
@@ -415,10 +416,10 @@ void DebugPrintfPass::CreateBufferWriteFunction(uint32_t argument_count, uint32_
         const uint32_t scope_invok_id = type_manager_.GetConstantUInt32(spv::ScopeInvocation).Id();
         const uint32_t mask_none_id = type_manager_.GetConstantUInt32(spv::MemoryAccessMaskNone).Id();
         check_block.CreateInstruction(
-            spv::OpAtomicIAdd, {uint32_type_id, atomic_add_id, access_chain_id, scope_invok_id, mask_none_id, byte_written_id});
+            spv::OpAtomicIAdd, {uint32_type_id, atomic_add_id, access_chain_id, scope_invok_id, mask_none_id, dwords_written_id});
 
         const uint32_t int_add_id = module_.TakeNextId();
-        check_block.CreateInstruction(spv::OpIAdd, {uint32_type_id, int_add_id, atomic_add_id, byte_written_id});
+        check_block.CreateInstruction(spv::OpIAdd, {uint32_type_id, int_add_id, atomic_add_id, dwords_written_id});
 
         // We hardcode the array length because
         //   1. We know it and its a bit faster than grabbing the OpArrayLength
@@ -447,10 +448,10 @@ void DebugPrintfPass::CreateBufferWriteFunction(uint32_t argument_count, uint32_
         store_block.CreateInstruction(spv::OpAccessChain,
                                       {pointer_type_id, access_chain_id, output_buffer_variable_id, one_id, int_add_id});
 
-        store_block.CreateInstruction(spv::OpStore, {access_chain_id, byte_written_id});
+        store_block.CreateInstruction(spv::OpStore, {access_chain_id, dwords_written_id});
     }
 
-    // Store Shader Stage ID
+    // Store unique shader ID
     {
         const uint32_t int_add_id = module_.TakeNextId();
         store_block.CreateInstruction(spv::OpIAdd, {uint32_type_id, int_add_id, atomic_add_id, one_id});
