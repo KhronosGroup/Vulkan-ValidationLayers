@@ -1502,6 +1502,12 @@ void DeviceState::PreCallRecordDestroyDevice(VkDevice device, const VkAllocation
         return;
     }
 
+    // Retire submissions the app never waited on so DebugPrintf still report them
+    // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/9456
+    if (enabled[debug_printf_validation] && DispatchDeviceWaitIdle(device) == VK_SUCCESS) {
+        PostCallRecordDeviceWaitIdle(device, RecordObject(record_obj.location.function, VK_SUCCESS));
+    }
+
     DestroyObjectMaps();
 
     // Warning: If ever adding new destroy logic here,
