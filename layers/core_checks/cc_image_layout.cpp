@@ -1238,11 +1238,7 @@ bool CoreChecks::IsCompliantSubresourceRange(const VkImageSubresourceRange& subr
         ((vkuFormatPlaneCount(image_format) < 2) && (subres_range.aspectMask & VK_IMAGE_ASPECT_PLANE_1_BIT))) {
         return false;
     }
-    if (subres_range.aspectMask & VK_IMAGE_ASPECT_METADATA_BIT ||
-        subres_range.aspectMask & VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT ||
-        subres_range.aspectMask & VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT ||
-        subres_range.aspectMask & VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT ||
-        subres_range.aspectMask & VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT) {
+    if (subres_range.aspectMask & (VK_IMAGE_ASPECT_METADATA_BIT | kMemoryPlaneAspects)) {
         return false;
     }
     return true;

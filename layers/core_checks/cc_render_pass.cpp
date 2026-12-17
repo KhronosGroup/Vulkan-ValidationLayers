@@ -1588,8 +1588,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                            : "VUID-VkInputAttachmentAspectReference-aspectMask-01964";
                 skip |= LogError(vuid, device, input_loc.dot(Field::aspectMask), "is %s.",
                                  string_VkImageAspectFlags(aspect_mask).c_str());
-            } else if (aspect_mask & (VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT | VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT |
-                                      VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT | VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT)) {
+            } else if (aspect_mask & kMemoryPlaneAspects) {
                 const char* vuid = use_rp2 ? "VUID-VkSubpassDescription2-attachment-04563"
                                            : "VUID-VkInputAttachmentAspectReference-aspectMask-02250";
                 skip |= LogError(vuid, device, input_loc.dot(Field::aspectMask), "is %s.",

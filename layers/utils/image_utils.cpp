@@ -211,6 +211,10 @@ bool IsOnlyOneValidPlaneAspect(VkFormat format, VkImageAspectFlags aspect_mask) 
     return !multiple_bits && IsValidPlaneAspect(format, aspect_mask);
 }
 
+bool IsSingleMemoryPlaneAspect(VkImageAspectFlags aspect_mask) {
+    return IsSingleBitSet(aspect_mask) && (aspect_mask & ~kMemoryPlaneAspects) == 0;
+}
+
 bool IsMultiplePlaneAspect(VkImageAspectFlags aspect_mask) {
     // If checking for multiple planes, there will already be another check if valid for plane count
     constexpr VkImageAspectFlags valid_planes =

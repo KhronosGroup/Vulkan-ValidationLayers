@@ -75,6 +75,9 @@ uint32_t GetTexelBufferFormatSize(VkFormat format);
 
 bool IsValidPlaneAspect(VkFormat format, VkImageAspectFlags aspect_mask);
 bool IsOnlyOneValidPlaneAspect(VkFormat format, VkImageAspectFlags aspect_mask);
+constexpr VkImageAspectFlags kMemoryPlaneAspects = VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT | VK_IMAGE_ASPECT_MEMORY_PLANE_1_BIT_EXT |
+                                                   VK_IMAGE_ASPECT_MEMORY_PLANE_2_BIT_EXT | VK_IMAGE_ASPECT_MEMORY_PLANE_3_BIT_EXT;
+bool IsSingleMemoryPlaneAspect(VkImageAspectFlags aspect_mask);
 bool IsMultiplePlaneAspect(VkImageAspectFlags aspect_mask);
 bool IsAnyPlaneAspect(VkImageAspectFlags aspect_mask);
 VkImageAspectFlags NormalizeAspectMask(VkImageAspectFlags aspect_mask, VkFormat format);
