@@ -618,6 +618,8 @@ EntryPoint::Accessible EntryPoint::GetAccessibleIds(const Module& module_state, 
 
     const bool is_untyped = module_state.HasCapability(spv::CapabilityUntypedPointersKHR);
     const bool has_cooperative_matrix = module_state.HasCapability(spv::CapabilityCooperativeMatrixKHR);
+    const bool has_cooperative_vector_ext = module_state.HasCapability(spv::CapabilityCooperativeVectorEXT) ||
+                                            module_state.HasCapability(spv::CapabilityCooperativeVectorTrainingEXT);
 
     vvl::unordered_set<uint32_t> seen_ids;
 
@@ -679,6 +681,27 @@ EntryPoint::Accessible EntryPoint::GetAccessibleIds(const Module& module_state, 
                     if ((type_insn && type_insn->Opcode() == spv::OpTypeCooperativeMatrixKHR) ||
                         insn.Opcode() == spv::OpCooperativeMatrixStoreKHR || insn.Opcode() == spv::OpCooperativeMatrixLengthKHR) {
                         entrypoint.uses_cooperative_matrix = true;
+                    }
+                }
+
+                if (has_cooperative_vector_ext && !entrypoint.uses_cooperative_vector_ext) {
+                    switch (insn.Opcode()) {
+                        case spv::OpCooperativeVectorMatrixLoadEXT:
+                        case spv::OpCooperativeVectorMatrixMulEXT:
+                        case spv::OpCooperativeVectorMatrixMulAddEXT:
+                        case spv::OpCooperativeVectorOuterProductEXT:
+                        case spv::OpCooperativeVectorMatrixAccumulateEXT:
+                            entrypoint.uses_cooperative_vector_ext = true;
+                            break;
+                        default: {
+                            const Instruction* type = insn.TypeId() ? module_state.FindDef(insn.TypeId()) : nullptr;
+                            while (type && (type->Opcode() == spv::OpTypePointer || type->Opcode() == spv::OpTypeArray)) {
+                                type = module_state.FindDef(type->Word(type->Opcode() == spv::OpTypePointer ? 3 : 2));
+                            }
+                            entrypoint.uses_cooperative_vector_ext =
+                                type && type->Opcode() == spv::OpTypeCooperativeVectorMatrixEXT;
+                            break;
+                        }
                     }
                 }
 
@@ -894,6 +917,7 @@ EntryPoint::EntryPoint(const Module& module_state, const Instruction& entrypoint
       execution_mode(module_state.GetExecutionModeSet(id)),
       emit_vertex_geometry(false),
       uses_cooperative_matrix(false),
+      uses_cooperative_vector_ext(false),
       accessible(GetAccessibleIds(module_state, *this)),
       resource_interface_variables(GetResourceInterfaceVariables(module_state, *this, parsed)),
       stage_interface_variables(GetStageInterfaceVariables(module_state, *this, parsed)),
@@ -1287,7 +1311,13 @@ Module::StaticData::StaticData(const Module& module_state, bool parse, Stateless
             case spv::OpCooperativeVectorMatrixMulNV:
             case spv::OpCooperativeVectorMatrixMulAddNV:
             case spv::OpCooperativeVectorReduceSumAccumulateNV:
-            case spv::OpCooperativeVectorOuterProductAccumulateNV: {
+            case spv::OpCooperativeVectorOuterProductAccumulateNV:
+            case spv::OpTypeCooperativeVectorMatrixEXT:
+            case spv::OpCooperativeVectorMatrixLoadEXT:
+            case spv::OpCooperativeVectorMatrixMulEXT:
+            case spv::OpCooperativeVectorMatrixMulAddEXT:
+            case spv::OpCooperativeVectorOuterProductEXT:
+            case spv::OpCooperativeVectorMatrixAccumulateEXT: {
                 cooperative_vector_inst.push_back(&insn);
                 if (opcode == spv::OpTypeVectorIdEXT) {
                     vector_type_inst.push_back(&insn);

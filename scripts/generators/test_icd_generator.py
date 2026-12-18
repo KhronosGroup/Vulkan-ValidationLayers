@@ -120,6 +120,7 @@ class TestIcdGenerator(BaseGenerator):
             'vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR',
             'vkGetPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV',
             'vkGetPhysicalDeviceCooperativeMatrixProperties2EXT',
+            'vkGetPhysicalDeviceCooperativeVectorPropertiesEXT',
             'vkGetPhysicalDeviceCooperativeVectorPropertiesNV',
             'vkGetPhysicalDeviceVideoCapabilitiesKHR',
             'vkGetPhysicalDeviceVideoFormatPropertiesKHR',

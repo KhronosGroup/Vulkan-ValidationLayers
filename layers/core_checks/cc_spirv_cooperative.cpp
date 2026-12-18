@@ -873,56 +873,84 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
     bool skip = false;
 
     struct CoopVecType {
-        VkComponentTypeKHR component_type;
-        uint32_t component_count;
-        bool all_constant;
+        VkComponentTypeKHR component_type = VK_COMPONENT_TYPE_MAX_ENUM_KHR;
+        uint32_t component_count = 0;
+        bool all_constant = false;
 
         CoopVecType(uint32_t id, const spirv::Module& module_state, bool is_signed) {
             const spirv::Instruction* insn = module_state.FindDef(id);
             const spirv::Instruction* component_type_insn = module_state.FindDef(insn->Word(2));
-            const spirv::Instruction* component_count_insn = module_state.FindDef(insn->Word(3));
 
             all_constant = true;
-            if (!module_state.GetInt32IfConstant(*component_count_insn, &component_count)) {
+            if (insn->Opcode() == spv::OpTypeVector) {
+                component_count = insn->Word(3);
+            } else if (!module_state.GetInt32IfConstant(*module_state.FindDef(insn->Word(3)), &component_count)) {
                 all_constant = false;
             }
             component_type = GetComponentType(component_type_insn, is_signed);
         }
 
-        std::string Describe() {
+        std::string Describe() const {
             std::ostringstream ss;
             ss << "component count: " << component_count << ", type: " << string_VkComponentTypeKHR(component_type);
             return ss.str();
         }
     };
 
-    if (module_state.HasCapability(spv::CapabilityCooperativeVectorNV) ||
-        module_state.HasCapability(spv::CapabilityCooperativeVectorTrainingNV)) {
-        if (!(entrypoint.stage & phys_dev_ext_props.cooperative_vector_props_nv.cooperativeVectorSupportedStages)) {
-            skip |= LogError(
-                "VUID-RuntimeSpirv-cooperativeVectorSupportedStages-10091", module_state.handle(), loc,
-                "shader %s contains cooperative vector capability but %s is not in "
-                "cooperativeVectorSupportedStages (%s)",
-                entrypoint.Describe().c_str(), string_VkShaderStageFlagBits(entrypoint.stage),
-                string_VkShaderStageFlags(phys_dev_ext_props.cooperative_vector_props_nv.cooperativeVectorSupportedStages).c_str());
+    struct CoopVecMatrixType {
+        VkComponentTypeKHR component_type = VK_COMPONENT_TYPE_MAX_ENUM_KHR;
+        uint32_t rows = 0;
+        uint32_t columns = 0;
+        uint32_t use = 0;
+        bool all_constant = false;
+
+        CoopVecMatrixType(uint32_t id, const spirv::Module& module_state) {
+            const spirv::Instruction* insn = module_state.FindDef(id);
+            assert(insn && insn->Opcode() == spv::OpTypeCooperativeVectorMatrixEXT);
+
+            uint32_t component_type_value = 0;
+            all_constant = module_state.GetInt32IfConstant(*module_state.FindDef(insn->Word(2)), &component_type_value) &&
+                           module_state.GetInt32IfConstant(*module_state.FindDef(insn->Word(3)), &rows) &&
+                           module_state.GetInt32IfConstant(*module_state.FindDef(insn->Word(4)), &columns) &&
+                           module_state.GetInt32IfConstant(*module_state.FindDef(insn->Word(5)), &use);
+            component_type = static_cast<VkComponentTypeKHR>(component_type_value);
         }
-    } else {
+    };
+
+    const bool has_nv_capability = module_state.HasCapability(spv::CapabilityCooperativeVectorNV) ||
+                                   module_state.HasCapability(spv::CapabilityCooperativeVectorTrainingNV);
+    const bool has_ext_capability = module_state.HasCapability(spv::CapabilityCooperativeVectorEXT) ||
+                                    module_state.HasCapability(spv::CapabilityCooperativeVectorTrainingEXT);
+    if (!has_nv_capability && !has_ext_capability) {
         return skip;
     }
 
-    vvl::unordered_map<uint32_t, uint32_t> id_to_type_id;
-    for (const spirv::Instruction& insn : module_state.GetInstructions()) {
-        bool has_result = false;
-        bool has_type = false;
-        spv::HasResultAndType(static_cast<spv::Op>(insn.Opcode()), &has_result, &has_type);
-        if (has_type && has_result) {
-            id_to_type_id[insn.Word(2)] = insn.Word(1);
+    const VkShaderStageFlags supported_stages = phys_dev_ext_props.cooperative_vector_props.cooperativeVectorSupportedStages;
+    if (!(entrypoint.stage & supported_stages)) {
+        if (entrypoint.uses_cooperative_vector_ext) {
+            skip |= LogError("VUID-RuntimeSpirv-cooperativeVectorSupportedStages-12580", module_state.handle(), loc,
+                             "shader %s uses an EXT cooperative vector type or instruction, but %s is not in "
+                             "cooperativeVectorSupportedStages (%s)",
+                             entrypoint.Describe().c_str(), string_VkShaderStageFlagBits(entrypoint.stage),
+                             string_VkShaderStageFlags(supported_stages).c_str());
+        }
+        if (has_nv_capability) {
+            skip |=
+                LogError("VUID-RuntimeSpirv-cooperativeVectorSupportedStages-10091", module_state.handle(), loc,
+                         "shader %s contains cooperative vector capability but %s is not in cooperativeVectorSupportedStages (%s)",
+                         entrypoint.Describe().c_str(), string_VkShaderStageFlagBits(entrypoint.stage),
+                         string_VkShaderStageFlags(supported_stages).c_str());
         }
     }
+
     for (const spirv::Instruction* cooperative_vector_inst : module_state.static_data_.cooperative_vector_inst) {
         const spirv::Instruction& insn = *cooperative_vector_inst;
         switch (insn.Opcode()) {
-            case spv::OpTypeCooperativeVectorNV: {
+            case spv::OpTypeVectorIdEXT: {
+                // OpTypeCooperativeVectorNV shares this opcode. These VUIDs are for NV cooperative vector types.
+                if (!has_nv_capability) {
+                    break;
+                }
                 // SPIR-V integer types are not strictly signed or unsigned. Allow this type to
                 // match against either signed or unsigned types in the device properties.
                 CoopVecType m_signed(insn.Word(1), module_state, true);
@@ -932,17 +960,17 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                     break;
                 }
 
-                if (m_signed.component_count > phys_dev_ext_props.cooperative_vector_props_nv.maxCooperativeVectorComponents) {
+                if (m_signed.component_count > phys_dev_ext_props.cooperative_vector_props.maxCooperativeVectorComponents) {
                     skip |= LogError("VUID-RuntimeSpirv-maxCooperativeVectorComponents-10094", module_state.handle(), loc,
                                      "shader %s has a cooperative vector component count (%" PRIu32
                                      ") which is greater than maxCooperativeVectorComponents (%" PRIu32 ")",
                                      entrypoint.Describe().c_str(), m_signed.component_count,
-                                     phys_dev_ext_props.cooperative_vector_props_nv.maxCooperativeVectorComponents);
+                                     phys_dev_ext_props.cooperative_vector_props.maxCooperativeVectorComponents);
                 }
 
                 bool found = false;
-                for (uint32_t i = 0; i < device_state->cooperative_vector_properties_nv.size(); ++i) {
-                    const auto& property = device_state->cooperative_vector_properties_nv[i];
+                for (uint32_t i = 0; i < device_state->cooperative_vector_properties.size(); ++i) {
+                    const auto& property = device_state->cooperative_vector_properties[i];
                     if (m_signed.component_type == property.inputType || m_signed.component_type == property.resultType ||
                         m_unsigned.component_type == property.inputType || m_unsigned.component_type == property.resultType) {
                         found = true;
@@ -979,8 +1007,8 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                 bool result_is_signed = matrix_operands & spv::CooperativeMatrixOperandsMatrixResultSignedComponentsKHRMask;
                 bool input_is_signed = matrix_operands & spv::CooperativeMatrixOperandsMatrixBSignedComponentsKHRMask;
 
-                CoopVecType result(id_to_type_id[insn.Word(2)], module_state, result_is_signed);
-                CoopVecType input(id_to_type_id[insn.Word(3)], module_state, input_is_signed);
+                CoopVecType result(module_state.GetTypeId(insn.Word(2)), module_state, result_is_signed);
+                CoopVecType input(module_state.GetTypeId(insn.Word(3)), module_state, input_is_signed);
 
                 uint32_t result_type = result.component_type;
                 uint32_t input_type = input.component_type;
@@ -1012,8 +1040,8 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                 }
 
                 bool found = false;
-                for (uint32_t i = 0; i < device_state->cooperative_vector_properties_nv.size(); ++i) {
-                    const auto& property = device_state->cooperative_vector_properties_nv[i];
+                for (uint32_t i = 0; i < device_state->cooperative_vector_properties.size(); ++i) {
+                    const auto& property = device_state->cooperative_vector_properties[i];
                     // The SPIR-V operands are raw 32-bit words, the properties are VkComponentTypeKHR
                     if (static_cast<uint32_t>(property.inputType) == input_type &&
                         static_cast<uint32_t>(property.inputInterpretation) == input_interpretation &&
@@ -1058,11 +1086,11 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                 break;
             }
             case spv::OpCooperativeVectorReduceSumAccumulateNV: {
-                CoopVecType v(id_to_type_id[insn.Word(3)], module_state, false);
+                CoopVecType v(module_state.GetTypeId(insn.Word(3)), module_state, false);
 
                 switch (v.component_type) {
                     case VK_COMPONENT_TYPE_FLOAT16_KHR:
-                        if (!phys_dev_ext_props.cooperative_vector_props_nv.cooperativeVectorTrainingFloat16Accumulation) {
+                        if (!phys_dev_ext_props.cooperative_vector_props.cooperativeVectorTrainingFloat16Accumulation) {
                             skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorReduceSumAccumulateNV-10092",
                                              module_state.handle(), loc,
                                              "shader %s cooperative vector component type is FLOAT16 but "
@@ -1071,7 +1099,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                         }
                         break;
                     case VK_COMPONENT_TYPE_FLOAT32_KHR:
-                        if (!phys_dev_ext_props.cooperative_vector_props_nv.cooperativeVectorTrainingFloat32Accumulation) {
+                        if (!phys_dev_ext_props.cooperative_vector_props.cooperativeVectorTrainingFloat32Accumulation) {
                             skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorReduceSumAccumulateNV-10092",
                                              module_state.handle(), loc,
                                              "shader %s cooperative vector component type is FLOAT32 but "
@@ -1086,7 +1114,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                         break;
                 }
 
-                const spirv::Instruction* ptr_type = module_state.FindDef(id_to_type_id[insn.Word(1)]);
+                const spirv::Instruction* ptr_type = module_state.FindDef(module_state.GetTypeId(insn.Word(1)));
                 if (ptr_type->StorageClass() != spv::StorageClassStorageBuffer &&
                     ptr_type->StorageClass() != spv::StorageClassPhysicalStorageBuffer) {
                     skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorReduceSumAccumulateNV-10092", module_state.handle(), loc,
@@ -1102,7 +1130,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                 if (module_state.GetInt32IfConstant(*module_state.FindDef(insn.Word(6)), &matrix_interpretation)) {
                     switch (matrix_interpretation) {
                         case VK_COMPONENT_TYPE_FLOAT16_KHR:
-                            if (!phys_dev_ext_props.cooperative_vector_props_nv.cooperativeVectorTrainingFloat16Accumulation) {
+                            if (!phys_dev_ext_props.cooperative_vector_props.cooperativeVectorTrainingFloat16Accumulation) {
                                 skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorOuterProductAccumulateNV-10093",
                                                  module_state.handle(), loc,
                                                  "shader %s matrix interpretation is FLOAT16 but "
@@ -1111,7 +1139,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                             }
                             break;
                         case VK_COMPONENT_TYPE_FLOAT32_KHR:
-                            if (!phys_dev_ext_props.cooperative_vector_props_nv.cooperativeVectorTrainingFloat32Accumulation) {
+                            if (!phys_dev_ext_props.cooperative_vector_props.cooperativeVectorTrainingFloat32Accumulation) {
                                 skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorOuterProductAccumulateNV-10093",
                                                  module_state.handle(), loc,
                                                  "shader %s matrix interpretation is FLOAT32 but "
@@ -1128,8 +1156,8 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                     }
                 }
 
-                CoopVecType a(id_to_type_id[insn.Word(3)], module_state, false);
-                CoopVecType b(id_to_type_id[insn.Word(4)], module_state, false);
+                CoopVecType a(module_state.GetTypeId(insn.Word(3)), module_state, false);
+                CoopVecType b(module_state.GetTypeId(insn.Word(4)), module_state, false);
 
                 if (a.component_type != VK_COMPONENT_TYPE_FLOAT16_KHR) {
                     skip |=
@@ -1154,7 +1182,7 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                     }
                 }
 
-                const spirv::Instruction* ptr_type = module_state.FindDef(id_to_type_id[insn.Word(1)]);
+                const spirv::Instruction* ptr_type = module_state.FindDef(module_state.GetTypeId(insn.Word(1)));
                 if (ptr_type->StorageClass() != spv::StorageClassStorageBuffer &&
                     ptr_type->StorageClass() != spv::StorageClassPhysicalStorageBuffer) {
                     skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorOuterProductAccumulateNV-10093", module_state.handle(),
@@ -1162,6 +1190,162 @@ bool CoreChecks::ValidateCooperativeVector(const spirv::Module& module_state, co
                                      spv::StorageClassToString(ptr_type->StorageClass()));
                 }
 
+                break;
+            }
+
+            case spv::OpTypeCooperativeVectorMatrixEXT: {
+                CoopVecMatrixType matrix(insn.ResultId(), module_state);
+                if (!matrix.all_constant) {
+                    break;
+                }
+
+                if (matrix.rows > phys_dev_ext_props.cooperative_vector_props.maxCooperativeVectorComponents ||
+                    matrix.columns > phys_dev_ext_props.cooperative_vector_props.maxCooperativeVectorComponents) {
+                    skip |= LogError("VUID-RuntimeSpirv-maxCooperativeVectorComponents-12583", module_state.handle(), loc,
+                                     "shader %s has an OpTypeCooperativeVectorMatrixEXT with dimensions (%" PRIu32 " x %" PRIu32
+                                     ") that exceed maxCooperativeVectorComponents (%" PRIu32 ")\n%s",
+                                     entrypoint.Describe().c_str(), matrix.rows, matrix.columns,
+                                     phys_dev_ext_props.cooperative_vector_props.maxCooperativeVectorComponents,
+                                     module_state.DescribeInstruction(insn).c_str());
+                }
+
+                if (matrix.use == spv::CooperativeMatrixUseMatrixAKHR) {
+                    bool found = false;
+                    for (const auto& property : device_state->cooperative_vector_properties) {
+                        if (property.matrixInterpretation == matrix.component_type) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        skip |= LogError(
+                            "VUID-RuntimeSpirv-OpTypeCooperativeVectorMatrixEXT-12577", module_state.handle(), loc,
+                            "shader %s has an OpTypeCooperativeVectorMatrixEXT with MatrixAKHR use and unsupported component "
+                            "type %s\n%s",
+                            entrypoint.Describe().c_str(), string_VkComponentTypeKHR(matrix.component_type),
+                            module_state.DescribeInstruction(insn).c_str());
+                    }
+                } else if (matrix.use == spv::CooperativeMatrixUseMatrixAccumulatorKHR) {
+                    if (matrix.component_type == VK_COMPONENT_TYPE_FLOAT16_KHR) {
+                        if (!phys_dev_ext_props.cooperative_vector_props.cooperativeVectorTrainingFloat16Accumulation) {
+                            skip |= LogError(
+                                "VUID-RuntimeSpirv-OpTypeCooperativeVectorMatrixEXT-12578", module_state.handle(), loc,
+                                "shader %s has an OpTypeCooperativeVectorMatrixEXT with MatrixAccumulatorKHR use and a "
+                                "Float16EXT component type, but cooperativeVectorTrainingFloat16Accumulation is not supported\n%s",
+                                entrypoint.Describe().c_str(), module_state.DescribeInstruction(insn).c_str());
+                        }
+                    } else if (matrix.component_type == VK_COMPONENT_TYPE_FLOAT32_KHR) {
+                        if (!phys_dev_ext_props.cooperative_vector_props.cooperativeVectorTrainingFloat32Accumulation) {
+                            skip |= LogError(
+                                "VUID-RuntimeSpirv-OpTypeCooperativeVectorMatrixEXT-12578", module_state.handle(), loc,
+                                "shader %s has an OpTypeCooperativeVectorMatrixEXT with MatrixAccumulatorKHR use and a "
+                                "Float32EXT component type, but cooperativeVectorTrainingFloat32Accumulation is not supported\n%s",
+                                entrypoint.Describe().c_str(), module_state.DescribeInstruction(insn).c_str());
+                        }
+                    }
+                }
+                break;
+            }
+
+            case spv::OpCooperativeVectorMatrixLoadEXT: {
+                CoopVecMatrixType matrix(insn.Word(1), module_state);
+                uint32_t memory_layout = 0;
+                const bool layout_is_constant =
+                    module_state.GetInt32IfConstant(*module_state.FindDef(insn.Word(4)), &memory_layout);
+
+                bool transpose = false;
+                if (matrix.all_constant && module_state.GetBoolIfConstant(*module_state.FindDef(insn.Word(5)), &transpose) &&
+                    transpose) {
+                    bool found = false;
+                    for (const auto& property : device_state->cooperative_vector_properties) {
+                        if (property.matrixInterpretation == matrix.component_type && property.transpose) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) {
+                        skip |= LogError("VUID-RuntimeSpirv-OpCooperativeVectorMatrixLoadEXT-12579", module_state.handle(), loc,
+                                         "shader %s transposes a matrix with component type %s, but no matching "
+                                         "VkCooperativeVectorPropertiesEXT entry supports transpose\n%s",
+                                         entrypoint.Describe().c_str(), string_VkComponentTypeKHR(matrix.component_type),
+                                         module_state.DescribeInstruction(insn).c_str());
+                    }
+                }
+
+                if (layout_is_constant && (memory_layout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_EXT ||
+                                           memory_layout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_EXT)) {
+                    uint32_t matrix_stride = 0;
+                    if (module_state.GetInt32IfConstant(*module_state.FindDef(insn.Word(6)), &matrix_stride)) {
+                        const spirv::Instruction* pointer_type = module_state.FindDef(module_state.GetTypeId(insn.Word(3)));
+                        uint64_t byte_stride = matrix_stride;
+                        if (pointer_type->Opcode() == spv::OpTypePointer) {
+                            byte_stride *= module_state.GetTypeBytesSize(module_state.FindDef(pointer_type->Word(3)));
+                        }
+                        if (!IsIntegerMultipleOf(byte_stride, 16u)) {
+                            skip |= LogError(
+                                "VUID-RuntimeSpirv-OpCooperativeVectorMatrixLoadEXT-12584", module_state.handle(), loc,
+                                "shader %s has a non-optimal cooperative vector matrix load whose MatrixStride represents "
+                                "a byte distance of %" PRIu64 ", which is not a multiple of 16\n%s",
+                                entrypoint.Describe().c_str(), byte_stride, module_state.DescribeInstruction(insn).c_str());
+                        }
+                    }
+                }
+                break;
+            }
+
+            case spv::OpCooperativeVectorMatrixMulEXT:
+            case spv::OpCooperativeVectorMatrixMulAddEXT: {
+                const bool is_mul_add = insn.Opcode() == spv::OpCooperativeVectorMatrixMulAddEXT;
+                const uint32_t operands_word = is_mul_add ? 7u : 6u;
+                const uint32_t matrix_operands = insn.Length() > operands_word ? insn.Word(operands_word) : 0u;
+                const bool result_is_signed = matrix_operands & spv::CooperativeMatrixOperandsMatrixResultSignedComponentsKHRMask;
+                const bool input_is_signed = matrix_operands & spv::CooperativeMatrixOperandsMatrixBSignedComponentsKHRMask;
+                const bool bias_is_signed = matrix_operands & spv::CooperativeMatrixOperandsMatrixCSignedComponentsKHRMask;
+
+                CoopVecType result(insn.Word(1), module_state, result_is_signed);
+                CoopVecMatrixType matrix(module_state.GetTypeId(insn.Word(3)), module_state);
+                CoopVecType input(module_state.GetTypeId(insn.Word(4)), module_state, input_is_signed);
+                VkComponentTypeKHR bias_type = VK_COMPONENT_TYPE_MAX_ENUM_KHR;
+                if (is_mul_add) {
+                    CoopVecType bias(module_state.GetTypeId(insn.Word(6)), module_state, bias_is_signed);
+                    bias_type = bias.component_type;
+                }
+
+                uint32_t input_interpretation = 0;
+                bool all_constant = matrix.all_constant &&
+                                    module_state.GetInt32IfConstant(*module_state.FindDef(insn.Word(5)), &input_interpretation);
+                if (!all_constant) {
+                    break;
+                }
+
+                bool found = false;
+                for (const auto& property : device_state->cooperative_vector_properties) {
+                    if (property.inputType == input.component_type &&
+                        static_cast<uint32_t>(property.inputInterpretation) == input_interpretation &&
+                        property.matrixInterpretation == matrix.component_type &&
+                        (!is_mul_add || property.biasInterpretation == bias_type) && property.resultType == result.component_type) {
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found) {
+                    skip |=
+                        LogError("VUID-RuntimeSpirv-OpCooperativeVectorMatrixMulEXT-12576", module_state.handle(), loc,
+                                 "shader %s has a cooperative vector matrix multiply that does not match any "
+                                 "VkCooperativeVectorPropertiesEXT entry: input type %s, input interpretation %s, matrix "
+                                 "interpretation %s, bias type %s, result type %s\n%s",
+                                 entrypoint.Describe().c_str(), string_VkComponentTypeKHR(input.component_type),
+                                 string_VkComponentTypeKHR(static_cast<VkComponentTypeKHR>(input_interpretation)),
+                                 string_VkComponentTypeKHR(matrix.component_type),
+                                 is_mul_add ? string_VkComponentTypeKHR(bias_type) : "none",
+                                 string_VkComponentTypeKHR(result.component_type), module_state.DescribeInstruction(insn).c_str());
+                }
+                break;
+            }
+
+            case spv::OpCooperativeVectorOuterProductEXT:
+            case spv::OpCooperativeVectorMatrixAccumulateEXT: {
                 break;
             }
 

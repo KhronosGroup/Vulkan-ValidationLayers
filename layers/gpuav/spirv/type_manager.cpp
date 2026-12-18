@@ -138,7 +138,8 @@ const Type& TypeManager::AddType(std::unique_ptr<Instruction> new_inst, SpvType 
         case SpvType::kStruct:
             break;  // don't track structs currently
         case SpvType::kVectorIdEXT:
-            break;  // don't track coopvec currently
+        case SpvType::kCooperativeVectorMatrixEXT:
+            break;  // no dedicated type cache for long vectors or cooperative vector matrices
         case SpvType::kHitObjectNV:
         case SpvType::kHitObjectEXT:
             break;  // don't track hit objects currently

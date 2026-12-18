@@ -1304,14 +1304,21 @@ void DeviceState::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const
             cooperative_matrix_flexible_dimensions_properties.data());
     }
 
-    if (IsExtEnabled(extensions.vk_nv_cooperative_vector)) {
-        uint32_t num_cooperative_vector_properties_nv = 0;
-        DispatchGetPhysicalDeviceCooperativeVectorPropertiesNV(physical_device, &num_cooperative_vector_properties_nv, NULL);
-        cooperative_vector_properties_nv.resize(num_cooperative_vector_properties_nv,
-                                                vku::InitStruct<VkCooperativeVectorPropertiesNV>());
+    if (IsExtEnabled(extensions.vk_ext_cooperative_vector)) {
+        uint32_t num_cooperative_vector_properties = 0;
+        DispatchGetPhysicalDeviceCooperativeVectorPropertiesEXT(physical_device, &num_cooperative_vector_properties, nullptr);
+        cooperative_vector_properties.resize(num_cooperative_vector_properties,
+                                             vku::InitStruct<VkCooperativeVectorPropertiesEXT>());
 
-        DispatchGetPhysicalDeviceCooperativeVectorPropertiesNV(physical_device, &num_cooperative_vector_properties_nv,
-                                                               cooperative_vector_properties_nv.data());
+        DispatchGetPhysicalDeviceCooperativeVectorPropertiesEXT(physical_device, &num_cooperative_vector_properties,
+                                                                cooperative_vector_properties.data());
+    } else if (IsExtEnabled(extensions.vk_nv_cooperative_vector)) {
+        uint32_t num_cooperative_vector_properties = 0;
+        DispatchGetPhysicalDeviceCooperativeVectorPropertiesNV(physical_device, &num_cooperative_vector_properties, nullptr);
+        cooperative_vector_properties.resize(num_cooperative_vector_properties, vku::InitStruct<VkCooperativeVectorPropertiesNV>());
+
+        DispatchGetPhysicalDeviceCooperativeVectorPropertiesNV(physical_device, &num_cooperative_vector_properties,
+                                                               cooperative_vector_properties.data());
     }
 
     if (IsExtEnabled(extensions.vk_arm_data_graph)) {

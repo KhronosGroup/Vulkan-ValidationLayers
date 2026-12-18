@@ -50,7 +50,7 @@
                 "-DSPIRV_SKIP_TESTS=ON",
                 "-DSPIRV_SKIP_EXECUTABLES=OFF"
             ],
-            "commit": "45f2b8cea92c76604e009a74691aba16ba9035f2"
+            "commit": "233e5476792e94b8db96db8e6680e3d543537e91"
         },
         {
             "name": "mimalloc",
@@ -91,7 +91,7 @@
             "sub_dir": "glslang",
             "build_dir": "glslang/build",
             "install_dir": "glslang/build/install",
-            "commit": "77380f9ed994c8b8da96e36f503841440a8daf29",
+            "commit": "3bd74a3775e0a65710cbc2d40e9e5e1fc9046342",
             "cmake_options": [
                 "-DENABLE_OPT=OFF",
                 "-DGLSLANG_TESTS=OFF"

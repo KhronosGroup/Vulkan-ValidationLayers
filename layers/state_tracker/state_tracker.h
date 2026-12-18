@@ -2036,7 +2036,7 @@ class DeviceState : public vvl::BaseDevice {
     std::vector<VkCooperativeMatrixPropertiesKHR> cooperative_matrix_properties_khr;
     std::vector<VkCooperativeMatrixFlexibleDimensionsPropertiesNV> cooperative_matrix_flexible_dimensions_properties;
 
-    std::vector<VkCooperativeVectorPropertiesNV> cooperative_vector_properties_nv;
+    std::vector<VkCooperativeVectorPropertiesEXT> cooperative_vector_properties;
 
     // Features and properties that depend on platforms being defined
     // They will be false if platform is not defined

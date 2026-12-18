@@ -166,6 +166,11 @@
                     "cooperativeVector": true,
                     "cooperativeVectorTraining": true
                 },
+                "VkPhysicalDeviceCooperativeVectorFeaturesEXT": {
+                    "cooperativeVector": true,
+                    "cooperativeVectorTraining": true,
+                    "cooperativeVectorRobustBufferAccess": true
+                },
                 "VkPhysicalDevice16BitStorageFeatures": {
                     "storageBuffer16BitAccess": true,
                     "uniformAndStorageBuffer16BitAccess": true,
@@ -2519,6 +2524,7 @@
                 "VK_EXT_conditional_rendering": 1,
                 "VK_EXT_conservative_rasterization": 1,
                 "VK_EXT_cooperative_matrix_maintenance1": 1,
+                "VK_EXT_cooperative_vector": 1,
                 "VK_EXT_custom_border_color": 1,
                 "VK_EXT_custom_resolve": 1,
                 "VK_EXT_debug_marker": 1,

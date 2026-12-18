@@ -3170,17 +3170,17 @@ bool CoreChecks::PreCallValidateCmdBindShadingRateImageNV(VkCommandBuffer comman
     return skip;
 }
 
-bool CoreChecks::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList& objlist,
-                                                                const VkConvertCooperativeVectorMatrixInfoNV& info,
-                                                                const Location& info_loc) const {
+bool CoreChecks::ValidateVkConvertCooperativeVectorMatrixInfoEXT(const LogObjectList& objlist,
+                                                                 const VkConvertCooperativeVectorMatrixInfoEXT& info,
+                                                                 const Location& info_loc) const {
     bool skip = false;
 
     auto const supported_matrix_type = [&](VkComponentTypeKHR component_type) {
         if (component_type == VK_COMPONENT_TYPE_FLOAT32_KHR) {
             return true;
         }
-        for (size_t i = 0; i < device_state->cooperative_vector_properties_nv.size(); ++i) {
-            if (device_state->cooperative_vector_properties_nv[i].matrixInterpretation == component_type) {
+        for (size_t i = 0; i < device_state->cooperative_vector_properties.size(); ++i) {
+            if (device_state->cooperative_vector_properties[i].matrixInterpretation == component_type) {
                 return true;
             }
         }
@@ -3188,12 +3188,12 @@ bool CoreChecks::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectL
     };
 
     if (!supported_matrix_type(info.srcComponentType)) {
-        skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-srcComponentType-10079", objlist,
+        skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcComponentType-10079", objlist,
                          info_loc.dot(Field::srcComponentType), "(%s) must be float32 or a supported matrixInterpretation",
                          string_VkComponentTypeKHR(info.srcComponentType));
     }
     if (!supported_matrix_type(info.dstComponentType)) {
-        skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-dstComponentType-10080", objlist,
+        skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstComponentType-10080", objlist,
                          info_loc.dot(Field::dstComponentType), "(%s) must be float32 or a supported matrixInterpretation",
                          string_VkComponentTypeKHR(info.dstComponentType));
     }
@@ -3201,21 +3201,21 @@ bool CoreChecks::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectL
     return skip;
 }
 
-bool CoreChecks::PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                 const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
-                                                                 const ErrorObject& error_obj) const {
+bool CoreChecks::PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                  const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                                  const ErrorObject& error_obj) const {
     bool skip = false;
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
 
-    skip |= ValidateVkConvertCooperativeVectorMatrixInfoNV(device, *pInfo, info_loc);
+    skip |= ValidateVkConvertCooperativeVectorMatrixInfoEXT(device, *pInfo, info_loc);
 
     return skip;
 }
 
-bool CoreChecks::PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                    const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
-                                                                    const ErrorObject& error_obj) const {
+bool CoreChecks::PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                     const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                                     const ErrorObject& error_obj) const {
     bool skip = false;
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     skip |= ValidateCmd(*cb_state, error_obj.location);
@@ -3228,11 +3228,24 @@ bool CoreChecks::PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuf
         skip |= ValidateDeviceAddress(info_loc.dot(Field::srcData).dot(Field::deviceAddress), objlist, info.srcData.deviceAddress);
         skip |= ValidateDeviceAddress(info_loc.dot(Field::dstData).dot(Field::deviceAddress), objlist, info.dstData.deviceAddress);
 
-        skip |= ValidateVkConvertCooperativeVectorMatrixInfoNV(commandBuffer, info, info_loc);
+        skip |= ValidateVkConvertCooperativeVectorMatrixInfoEXT(commandBuffer, info, info_loc);
     }
 
     return skip;
 }
+
+bool CoreChecks::PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device,
+                                                                 const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
+                                                                 const ErrorObject& error_obj) const {
+    return PreCallValidateConvertCooperativeVectorMatrixEXT(device, pInfo, error_obj);
+}
+
+bool CoreChecks::PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                    const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
+                                                                    const ErrorObject& error_obj) const {
+    return PreCallValidateCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, error_obj);
+}
+
 bool CoreChecks::PreCallValidateCmdBeginCustomResolveEXT(VkCommandBuffer commandBuffer,
                                                          const VkBeginCustomResolveInfoEXT* pBeginCustomResolveInfo,
                                                          const ErrorObject& error_obj) const {
