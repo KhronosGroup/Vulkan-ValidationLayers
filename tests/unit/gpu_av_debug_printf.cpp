@@ -119,7 +119,7 @@ TEST_F(NegativeGpuAVDebugPrintf, Basic) {
 
     RETURN_IF_SKIP(InitGpuAvDebugPrintfFramework());
     RETURN_IF_SKIP(InitState());
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_errorMonitor->SetDesiredInfo("b.length == 3");
     BasicComputeTest();
 }
@@ -127,7 +127,7 @@ TEST_F(NegativeGpuAVDebugPrintf, Basic) {
 TEST_F(NegativeGpuAVDebugPrintf, BasicLayerSettings) {
     RETURN_IF_SKIP(InitWithLayerSettings(true, true, true));
     RETURN_IF_SKIP(InitState());
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_errorMonitor->SetDesiredInfo("b.length == 3");
     BasicComputeTest();
 }
@@ -135,7 +135,7 @@ TEST_F(NegativeGpuAVDebugPrintf, BasicLayerSettings) {
 TEST_F(NegativeGpuAVDebugPrintf, BasicLayerSettingsNoPrintf) {
     RETURN_IF_SKIP(InitWithLayerSettings(false, true, true));
     RETURN_IF_SKIP(InitState());
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     BasicComputeTest();
 }
 
@@ -223,7 +223,7 @@ TEST_F(NegativeGpuAVDebugPrintf, Graphics) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_errorMonitor->SetDesiredInfo("b.length == 3", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -269,7 +269,7 @@ TEST_F(NegativeGpuAVDebugPrintf, GPL) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_errorMonitor->SetDesiredInfo("b.length == 3", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -314,7 +314,7 @@ TEST_F(NegativeGpuAVDebugPrintf, ShaderObject) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-08613");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_errorMonitor->SetDesiredInfo("b.length == 3");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -369,7 +369,7 @@ TEST_F(NegativeGpuAVDebugPrintf, DynamicRendering) {
     m_command_buffer.EndRendering();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_errorMonitor->SetDesiredInfo("b.length == 3", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();

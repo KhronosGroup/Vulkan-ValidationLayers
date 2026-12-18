@@ -2729,27 +2729,14 @@ bool CoreChecks::ValidateDrawTessellation(const LastBound& last_bound_state, con
     const spirv::ExecutionModeSet* tesc_execution_mode = nullptr;
     const spirv::ExecutionModeSet* tese_execution_mode = nullptr;
 
-    if (last_bound_state.pipeline_state) {
-        for (const auto& stage_state : last_bound_state.pipeline_state->stage_states) {
-            const VkShaderStageFlagBits stage = stage_state.GetStage();
-            if (stage & VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT) {
-                if (stage_state.entrypoint) {
-                    tesc_execution_mode = &stage_state.entrypoint->execution_mode;
-                }
-            } else if (stage & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) {
-                if (stage_state.entrypoint) {
-                    tese_execution_mode = &stage_state.entrypoint->execution_mode;
-                }
-            }
+    for (const ShaderStageState* stage_state : last_bound_state.GetStages()) {
+        if (!stage_state->entrypoint) {
+            continue;
         }
-    } else {
-        const auto tesc_shader = last_bound_state.GetShaderObjectState(ShaderObjectStage::TESSELLATION_CONTROL);
-        if (tesc_shader && tesc_shader->stage.entrypoint) {
-            tesc_execution_mode = &tesc_shader->stage.entrypoint->execution_mode;
-        }
-        const auto tese_shader = last_bound_state.GetShaderObjectState(ShaderObjectStage::TESSELLATION_EVALUATION);
-        if (tese_shader && tese_shader->stage.entrypoint) {
-            tese_execution_mode = &tese_shader->stage.entrypoint->execution_mode;
+        if (stage_state->GetStage() == VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT) {
+            tesc_execution_mode = &stage_state->entrypoint->execution_mode;
+        } else if (stage_state->GetStage() == VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT) {
+            tese_execution_mode = &stage_state->entrypoint->execution_mode;
         }
     }
 

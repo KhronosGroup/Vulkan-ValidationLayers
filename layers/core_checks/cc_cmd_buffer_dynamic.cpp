@@ -811,12 +811,7 @@ bool CoreChecks::ValidateDrawDynamicStateVertex(const LastBound& last_bound_stat
         }
     }
 
-    const ShaderStageState* vert_state = nullptr;
-    if (last_bound_state.pipeline_state) {
-        vert_state = last_bound_state.pipeline_state->GetShaderStageState(VK_SHADER_STAGE_VERTEX_BIT);
-    } else if (const auto& shader_object = last_bound_state.GetShaderObjectState(ShaderObjectStage::VERTEX)) {
-        vert_state = &shader_object->stage;
-    }
+    const ShaderStageState* vert_state = last_bound_state.GetStageState(VK_SHADER_STAGE_VERTEX_BIT);
     if (!vert_state || !vert_state->HasSpirv()) {
         return skip;  // Mesh shader
     }

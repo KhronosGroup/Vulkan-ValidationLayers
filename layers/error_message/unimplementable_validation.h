@@ -397,7 +397,7 @@ const char* unimplementable_validation[] = {
     "VUID-vkGetPhysicalDeviceCooperativeMatrixPropertiesNV-pProperties-parameter",
     "VUID-vkGetPhysicalDeviceSupportedFramebufferMixedSamplesCombinationsNV-pCombinations-parameter",
     "VUID-vkGetPhysicalDeviceOpticalFlowImageFormatsNV-pImageFormatProperties-parameter",
-    "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesNV-pProperties-parameter",
+    "VUID-vkGetPhysicalDeviceCooperativeVectorPropertiesEXT-pProperties-parameter",
     "VUID-VkPresentTimingsInfoEXT-pTimingInfos-parameter",
     "VUID-vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM-pCounterDescriptions-parameter",
     "VUID-vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM-pCounters-parameter",
@@ -683,7 +683,7 @@ const char* unimplementable_validation[] = {
     "VUID-VkPhysicalDeviceVulkan13Properties-sType-sType",
     "VUID-VkPhysicalDeviceVulkan14Properties-sType-sType",
     "VUID-VkPhysicalDeviceClusterAccelerationStructurePropertiesNV-sType-sType",
-    "VUID-VkPhysicalDeviceCooperativeVectorPropertiesNV-sType-sType",
+    "VUID-VkPhysicalDeviceCooperativeVectorPropertiesEXT-sType-sType",
     "VUID-VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR-sType-sType",
     "VUID-VkPhysicalDeviceDescriptorBufferTensorPropertiesARM-sType-sType",
     "VUID-VkPhysicalDeviceExternalComputeQueuePropertiesNV-sType-sType",
@@ -742,8 +742,8 @@ const char* unimplementable_validation[] = {
     "VUID-VkAccelerationStructureGeometrySpheresDataNV-indexData-parameter",
     "VUID-VkAccelerationStructureGeometrySpheresDataNV-radiusData-parameter",
     "VUID-VkAccelerationStructureGeometrySpheresDataNV-vertexData-parameter",
-    "VUID-VkConvertCooperativeVectorMatrixInfoNV-srcData-parameter",
-    "VUID-VkConvertCooperativeVectorMatrixInfoNV-dstData-parameter",
+    "VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcData-parameter",
+    "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstData-parameter",
 
     // RT pipeline stack size is dynamic, allocated at runtime
     // how rays behaves in the scene
@@ -1018,9 +1018,7 @@ const char* deprecated_validation[] = {
     "VUID-vkCmdTraceRaysNV-None-07288",
     "VUID-vkCmdTraceRaysNV-None-08119",
     "VUID-vkCmdTraceRaysNV-None-11319",
-    "VUID-vkCmdTraceRaysNV-None-11372",
-    "VUID-vkCmdTraceRaysNV-None-11373",
-    "VUID-vkCmdTraceRaysNV-None-11374",
+    "VUID-vkCmdTraceRaysNV-None-06935",
     "VUID-vkCmdTraceRaysNV-None-11397",
     "VUID-vkCmdTraceRaysNV-None-11398",
     "VUID-vkCmdTraceRaysNV-None-11437",
@@ -1194,11 +1192,6 @@ const char* deprecated_validation[] = {
     // Way too complex to implement for the assumed return value
     // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/7481
     "VUID-VkCopyAccelerationStructureToMemoryInfoKHR-dst-03561",
-
-    // Redundant VU, can't be hit without also hitting 06415, 02738), or 00337
-    // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/5591
-    // https://gitlab.khronos.org/vulkan/vulkan/-/issues/3663
-    "VUID-VkDescriptorImageInfo-sampler-01564",
 };
 
 // clang-format on

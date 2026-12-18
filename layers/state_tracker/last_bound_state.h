@@ -65,6 +65,8 @@ struct LastBound {
     // Sized for the largest graphics pipeline (vertex, tessellation control/evaluation, geometry, fragment) so tessellation
     // pipelines do not heap allocate, this is called multiple times per draw
     small_vector<const ShaderStageState*, 5> GetStages() const;
+    // Null if the bound pipeline / shader objects have no shader in |stage|
+    const ShaderStageState* GetStageState(VkShaderStageFlagBits stage) const;
 
     struct DescriptorBufferBinding {
         uint32_t embedded = vvl::kNoIndex32;

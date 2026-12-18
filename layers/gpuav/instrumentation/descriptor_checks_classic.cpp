@@ -217,7 +217,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
     });
 
     cb.on_instrumentation_error_logger_register_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,
-                                                                          const LastBound& last_bound) {
+                                                                          const LastBound&) {
         // We want to grab the last (current) element in descriptor_binding_commands, but as a std::vector, the reference might be
         // garbage later, so just hold the index for later. It is possible to have no descriptor sets bound, for example if using
         // push constants.
@@ -227,9 +227,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
             descriptor_binding_index = uint32_t(desc_set_bindings->descriptor_set_binding_commands.size() - 1);
         }
 
-        bool uses_shader_object = last_bound.pipeline_state == nullptr;
-
-        CommandBufferSubState::InstrumentationErrorLogger inst_error_logger = [&cb, descriptor_binding_index, uses_shader_object](
+        CommandBufferSubState::InstrumentationErrorLogger inst_error_logger = [&cb, descriptor_binding_index](
                                                                                   Validator& gpuav, const Location& loc,
                                                                                   const shader::ErrorRecord* error_record,
                                                                                   const InstrumentedShader*,
@@ -288,16 +286,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                                 "enabled.";
                     }
 
-                    vvl::ActionVUID action_vuid = vvl::ActionVUID::UNKNOWN;
-                    if (binding_state->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER ||
-                        binding_state->type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) {
-                        action_vuid = uses_shader_object ? vvl::ActionVUID::UNIFORM_ACCESS_OOB_08612
-                                                         : vvl::ActionVUID::UNIFORM_ACCESS_OOB_06935;
-                    } else {
-                        action_vuid = uses_shader_object ? vvl::ActionVUID::STORAGE_ACCESS_OOB_08613
-                                                         : vvl::ActionVUID::STORAGE_ACCESS_OOB_06936;
-                    }
-                    out_error.vuid = vvl::CreateActionVuid(loc.function, action_vuid);
+                    out_error.vuid = vvl::CreateActionVuid(loc.function, vvl::ActionVUID::ROBUST_BUFFER_OOB_06935);
                 } break;
 
                 case kErrorSubCode_DescriptorClass_TexelBufferBounds: {
