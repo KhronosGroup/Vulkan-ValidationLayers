@@ -1795,7 +1795,7 @@ bool CoreChecks::ValidateActionStateDescriptorsPipeline(const LastBound& last_bo
         // if the bound set is not compatible, the rest will just be extra redundant errors
         for (const auto& [set_index, binding_req_map] : pipeline.active_slots) {
             std::string error_string;
-            const auto ds_slot = last_bound_state.ds_slots[set_index];
+            const auto& ds_slot = last_bound_state.ds_slots[set_index];
             if (!ds_slot.ds_state) {
                 if (ds_slot.disturbed_pipeline_layout != VK_NULL_HANDLE) {
                     skip |= LogError(
@@ -2066,7 +2066,7 @@ bool CoreChecks::ValidateActionStateDescriptorsShaderObject(const LastBound& las
             // if the bound set is not copmatible, the rest will just be extra redundant errors
             for (const auto& [set_index, binding_req_map] : shader_object.active_slots) {
                 std::string error_string;
-                const auto ds_slot = last_bound_state.ds_slots[set_index];
+                const auto& ds_slot = last_bound_state.ds_slots[set_index];
                 if (!ds_slot.ds_state) {
                     if (ds_slot.disturbed_pipeline_layout != VK_NULL_HANDLE) {
                         skip |= LogError(
