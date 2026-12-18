@@ -975,6 +975,15 @@ TEST_F(NegativeDescriptorHeapEXT, ResourceParameterSubsampledImage) {
             continue;
         }
         // Check if the device can make the image required for this test case.
+        VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        if (type == VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE) {
+            usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+        } else if (type == VK_DESCRIPTOR_TYPE_STORAGE_IMAGE) {
+            usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+        } else {
+            usage |= VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
+        }
+
         VkSubsampledImageFormatPropertiesEXT subsampled_image_format_props = vku::InitStructHelper();
         VkImageFormatProperties2 format_props = vku::InitStructHelper(&subsampled_image_format_props);
 
@@ -982,7 +991,7 @@ TEST_F(NegativeDescriptorHeapEXT, ResourceParameterSubsampledImage) {
         form_info.format = VK_FORMAT_R8G8B8A8_UNORM;
         form_info.type = VK_IMAGE_TYPE_2D;
         form_info.tiling = VK_IMAGE_TILING_OPTIMAL;
-        form_info.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        form_info.usage = usage;
         form_info.flags = VK_IMAGE_CREATE_SUBSAMPLED_BIT_EXT;
 
         VkResult res = vk::GetPhysicalDeviceImageFormatProperties2(Gpu(), &form_info, &format_props);
@@ -1010,8 +1019,7 @@ TEST_F(NegativeDescriptorHeapEXT, ResourceParameterSubsampledImage) {
         VkResourceDescriptorInfoEXT resource_desc_info = vku::InitStructHelper();
         resource_desc_info.type = type;
 
-        VkSamplerYcbcrConversionInfoKHR ycbcr_conversion_info = vku::InitStructHelper();
-        VkImageViewCreateInfo image_view_ci = vku::InitStructHelper(&ycbcr_conversion_info);
+        VkImageViewCreateInfo image_view_ci = vku::InitStructHelper();
         image_view_ci.viewType = VK_IMAGE_VIEW_TYPE_2D;
         image_view_ci.format = form_info.format;
         image_view_ci.image = image;
