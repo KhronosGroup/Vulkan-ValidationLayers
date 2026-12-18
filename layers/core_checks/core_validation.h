@@ -2616,6 +2616,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                           const Location& dst_as_loc) const;
     bool ValidateCopyAccelerationStructureToMemoryInfoKHR(const vvl::AccelerationStructureKHR& src_as_state,
                                                           const Location& src_as_loc) const;
+    bool ValidateAccelStructCopyAddress(VkCommandBuffer commandBuffer, VkDeviceAddress address, const Location& address_loc) const;
     bool PreCallValidateCmdCopyAccelerationStructureKHR(VkCommandBuffer commandBuffer,
                                                         const VkCopyAccelerationStructureInfoKHR* pInfo,
                                                         const ErrorObject& error_obj) const override;
