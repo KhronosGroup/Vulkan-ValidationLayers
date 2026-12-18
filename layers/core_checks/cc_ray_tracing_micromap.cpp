@@ -44,13 +44,7 @@ bool CoreChecks::PreCallValidateCreateMicromapEXT(VkDevice device, const VkMicro
     }
 
     if (pCreateInfo->createFlags & VK_MICROMAP_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_EXT) {
-        if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-            !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-            skip |= LogError("VUID-VkMicromapCreateInfoEXT-bufferDeviceAddressMultiDevice-11617", device, error_obj.location,
-                             "device was created with multiple physical devices (%" PRIu32
-                             "), but the bufferDeviceAddressMultiDevice feature was not enabled.",
-                             device_state->physical_device_count);
-        }
+        skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
     }
     return skip;
 }
@@ -60,13 +54,7 @@ bool CoreChecks::PreCallValidateGetMicromapBuildSizesEXT(VkDevice device, VkAcce
                                                          VkMicromapBuildSizesInfoEXT* pSizeInfo,
                                                          const ErrorObject& error_obj) const {
     bool skip = false;
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetMicromapBuildSizesEXT-device-07440", device, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
     return skip;
 }
 

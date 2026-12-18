@@ -1415,34 +1415,8 @@ bool Device::ValidateGraphicsPipelineViewportState(const Context& context, const
 
         if (!has_dynamic_scissor && viewport_state.pScissors) {
             for (uint32_t scissor_i = 0; scissor_i < viewport_state.scissorCount; ++scissor_i) {
-                const Location& scissor_loc = viewport_loc.dot(Field::pScissors, scissor_i);
-                const auto& scissor = viewport_state.pScissors[scissor_i];
-
-                if (scissor.offset.x < 0) {
-                    skip |= LogError("VUID-VkPipelineViewportStateCreateInfo-x-02821", device,
-                                     scissor_loc.dot(Field::offset).dot(Field::x), "(%" PRId32 ") is negative.", scissor.offset.x);
-                }
-
-                if (scissor.offset.y < 0) {
-                    skip |= LogError("VUID-VkPipelineViewportStateCreateInfo-x-02821", device,
-                                     scissor_loc.dot(Field::offset).dot(Field::y), "(%" PRId32 ") is negative.", scissor.offset.y);
-                }
-
-                const int64_t x_sum = static_cast<int64_t>(scissor.offset.x) + static_cast<int64_t>(scissor.extent.width);
-                if (x_sum > vvl::kI32Max) {
-                    skip |=
-                        LogError("VUID-VkPipelineViewportStateCreateInfo-offset-02822", device, scissor_loc,
-                                 "offset.x (%" PRId32 ") + extent.width (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.x, scissor.extent.width, x_sum);
-                }
-
-                const int64_t y_sum = static_cast<int64_t>(scissor.offset.y) + static_cast<int64_t>(scissor.extent.height);
-                if (y_sum > vvl::kI32Max) {
-                    skip |=
-                        LogError("VUID-VkPipelineViewportStateCreateInfo-offset-02823", device, scissor_loc,
-                                 "offset.y (%" PRId32 ") + extent.height (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.y, scissor.extent.height, y_sum);
-                }
+                skip |= ValidateRect2DOffset(device, viewport_state.pScissors[scissor_i],
+                                             viewport_loc.dot(Field::pScissors, scissor_i));
             }
         }
 

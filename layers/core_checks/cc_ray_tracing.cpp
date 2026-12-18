@@ -69,13 +69,7 @@ bool CoreChecks::PreCallValidateCreateAccelerationStructureKHR(VkDevice device,
     }
 
     if (pCreateInfo->createFlags & VK_ACCELERATION_STRUCTURE_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_KHR) {
-        if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-            !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-            skip |= LogError("VUID-VkAccelerationStructureCreateInfoKHR-createFlags-11673", device, error_obj.location,
-                             "device was created with multiple physical devices (%" PRIu32
-                             "), but the bufferDeviceAddressMultiDevice feature was not enabled.",
-                             device_state->physical_device_count);
-        }
+        skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
     }
     return skip;
 }
@@ -116,13 +110,7 @@ bool CoreChecks::PreCallValidateCreateAccelerationStructure2KHR(VkDevice device,
                                        "VUID-VkAccelerationStructureCreateInfo2KHR-addressRange-11603");
 
     if (pCreateInfo->createFlags & VK_ACCELERATION_STRUCTURE_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_KHR) {
-        if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-            !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-            skip |= LogError("VUID-VkAccelerationStructureCreateInfo2KHR-createFlags-11673", device, error_obj.location,
-                             "device was created with multiple physical devices (%" PRIu32
-                             "), but the bufferDeviceAddressMultiDevice feature was not enabled.",
-                             device_state->physical_device_count);
-        }
+        skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
     }
 
     skip |= ValidateDeviceAddressCommands(device, pCreateInfo->addressRange.address, pCreateInfo->addressRange.size,
@@ -135,14 +123,7 @@ bool CoreChecks::PreCallValidateGetAccelerationStructureBuildSizesKHR(
     VkDevice device, VkAccelerationStructureBuildTypeKHR buildType, const VkAccelerationStructureBuildGeometryInfoKHR* pBuildInfo,
     const uint32_t* pMaxPrimitiveCounts, VkAccelerationStructureBuildSizesInfoKHR* pSizeInfo, const ErrorObject& error_obj) const {
     bool skip = false;
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetAccelerationStructureBuildSizesKHR-device-03618", device, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
     return skip;
 }
 
@@ -458,14 +439,7 @@ bool CoreChecks::PreCallValidateGetAccelerationStructureDeviceAddressKHR(VkDevic
         skip |= LogError("VUID-vkGetAccelerationStructureDeviceAddressKHR-accelerationStructure-08935", device, error_obj.location,
                          "accelerationStructure feature was not enabled.");
     }
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetAccelerationStructureDeviceAddressKHR-device-03504", device, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
 
     if (const auto as = Get<vvl::AccelerationStructureKHR>(pInfo->accelerationStructure)) {
         const Location info_loc = error_obj.location.dot(Field::pInfo);

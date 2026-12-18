@@ -3093,14 +3093,7 @@ bool CoreChecks::PreCallValidateGetBufferOpaqueCaptureDescriptorDataEXT(VkDevice
                          "descriptorBufferCaptureReplay feature was not enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetBufferOpaqueCaptureDescriptorDataEXT-device-08074", pInfo->buffer, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(pInfo->buffer, error_obj.location);
 
     if (auto buffer_state = Get<vvl::Buffer>(pInfo->buffer)) {
         if (!(buffer_state->GetFlags() & VK_BUFFER_CREATE_DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT)) {
@@ -3123,14 +3116,7 @@ bool CoreChecks::PreCallValidateGetImageOpaqueCaptureDescriptorDataEXT(VkDevice 
                          "descriptorBufferCaptureReplay feature was not enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetImageOpaqueCaptureDescriptorDataEXT-device-08078", pInfo->image, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(pInfo->image, error_obj.location);
 
     if (auto image_state = Get<vvl::Image>(pInfo->image)) {
         if (!(image_state->create_flags & VK_IMAGE_CREATE_DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT)) {
@@ -3153,14 +3139,7 @@ bool CoreChecks::PreCallValidateGetImageViewOpaqueCaptureDescriptorDataEXT(VkDev
                          "descriptorBufferCaptureReplay feature was not enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetImageViewOpaqueCaptureDescriptorDataEXT-device-08082", pInfo->imageView, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(pInfo->imageView, error_obj.location);
 
     if (auto image_view_state = Get<vvl::ImageView>(pInfo->imageView)) {
         if (!(image_view_state->create_info.flags & VK_IMAGE_VIEW_CREATE_DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT)) {
@@ -3183,14 +3162,7 @@ bool CoreChecks::PreCallValidateGetSamplerOpaqueCaptureDescriptorDataEXT(VkDevic
                          "descriptorBufferCaptureReplay feature was not enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetSamplerOpaqueCaptureDescriptorDataEXT-device-08086", pInfo->sampler, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(pInfo->sampler, error_obj.location);
 
     if (auto sampler_state = Get<vvl::Sampler>(pInfo->sampler)) {
         if (!(sampler_state->create_info.flags & VK_SAMPLER_CREATE_DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT)) {
@@ -3213,14 +3185,7 @@ bool CoreChecks::PreCallValidateGetAccelerationStructureOpaqueCaptureDescriptorD
                          "descriptorBufferCaptureReplay feature was not enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT-device-08090", device, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(device, error_obj.location);
 
     if (!enabled_features.accelerationStructure && pInfo->accelerationStructure != VK_NULL_HANDLE) {
         skip |= LogError("VUID-VkAccelerationStructureCaptureDescriptorDataInfoEXT-None-12430", device,

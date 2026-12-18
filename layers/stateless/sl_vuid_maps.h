@@ -54,4 +54,11 @@ enum class ShaderBindingTableError {
 };
 const char* GetShaderBindingTableVUID(const Location& table_loc, ShaderBindingTableError error);
 
+enum class Rect2DOffsetError {
+    Negative,
+    OverflowX,
+    OverflowY,
+};
+const char* GetRect2DOffsetVUID(const Location& loc, Rect2DOffsetError error);
+
 }  // namespace vvl

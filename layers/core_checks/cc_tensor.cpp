@@ -466,14 +466,7 @@ bool CoreChecks::PreCallValidateGetTensorOpaqueCaptureDescriptorDataARM(VkDevice
                              string_VkTensorCreateFlagsARM(tensor_state->create_info.flags).c_str());
         }
     }
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetTensorOpaqueCaptureDescriptorDataARM-device-09704", pInfo->tensor, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(pInfo->tensor, error_obj.location);
     return skip;
 }
 
@@ -496,14 +489,7 @@ bool CoreChecks::PreCallValidateGetTensorViewOpaqueCaptureDescriptorDataARM(VkDe
                              string_VkTensorViewCreateFlagsARM(tensor_view_state->create_info.flags).c_str());
         }
     }
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetTensorViewOpaqueCaptureDescriptorDataARM-device-09708", pInfo->tensorView, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(pInfo->tensorView, error_obj.location);
     return skip;
 }
 
