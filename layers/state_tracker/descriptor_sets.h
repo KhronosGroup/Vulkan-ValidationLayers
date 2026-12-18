@@ -468,11 +468,6 @@ inline bool IsDynamicDescriptor(VkDescriptorType type) {
     return ((type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) || (type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC));
 }
 
-inline bool IsBufferDescriptor(VkDescriptorType type) {
-    return ((type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC) || (type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC) ||
-            (type == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER) || (type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER));
-}
-
 class SamplerDescriptor : public Descriptor {
   public:
     SamplerDescriptor() = default;
@@ -643,8 +638,6 @@ class AccelerationStructureDescriptor : public Descriptor {
     void CopyUpdate(DescriptorSet &set_state, const DeviceState &dev_data, const Descriptor &, bool is_bindless,
                     VkDescriptorType type) override;
     bool IsKHR() const { return is_khr_; }
-    bool IsPartitionedNV() const { return is_partition_nv_; }
-    VkDeviceAddress GetPartitionedAccelerationStructureNV() const { return acc_partition_nv_; }
 
     bool AddParent(StateObject *state_object) override;
     void RemoveParent(StateObject *state_object) override;
@@ -655,7 +648,6 @@ class AccelerationStructureDescriptor : public Descriptor {
     bool is_partition_nv_{false};
     VkAccelerationStructureKHR acc_{VK_NULL_HANDLE};
     std::shared_ptr<vvl::AccelerationStructureKHR> acc_state_;
-    VkDeviceAddress acc_partition_nv_{0};
 };
 
 class MutableDescriptor : public Descriptor {
@@ -677,7 +669,6 @@ class MutableDescriptor : public Descriptor {
     VkDeviceSize GetOffset() const { return offset_; }
     VkDeviceSize GetRange() const { return range_; }
     VkDeviceSize GetEffectiveRange() const;
-    std::shared_ptr<vvl::Tensor> GetSharedTensor() const;
     std::shared_ptr<vvl::BufferView> GetSharedBufferViewState() const { return buffer_view_state_; }
     std::shared_ptr<vvl::TensorView> GetSharedTensorView() const { return tensor_view_state_; }
     VkAccelerationStructureKHR GetAccelerationStructureKHR() const { return acc_; }
@@ -1076,9 +1067,6 @@ class DescriptorSet : public StateObject, public SubStateManager<DescriptorSetSu
         DescriptorBinding &CurrentBinding() {
             assert(iter_ != end_);
             return **iter_;
-        }
-        uint32_t CurrentIndex() const {
-            return index_;
         }
 
         const Descriptor *operator->() const {

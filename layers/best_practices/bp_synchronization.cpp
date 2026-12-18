@@ -24,7 +24,7 @@
 #include "state_tracker/buffer_state.h"
 #include "utils/sync_utils.h"
 
-bool BestPractices::CheckDependencyInfo(const LogObjectList& objlist, const Location& dep_loc, const VkDependencyInfo& dep_info,
+bool BestPractices::CheckDependencyInfo(const Location& dep_loc, const VkDependencyInfo& dep_info,
                                         VkCommandBuffer commandBuffer) const {
     bool skip = false;
     for (uint32_t i = 0; i < dep_info.imageMemoryBarrierCount; ++i) {
@@ -82,7 +82,7 @@ bool BestPractices::PreCallValidateCmdSetEvent2KHR(VkCommandBuffer commandBuffer
 bool BestPractices::PreCallValidateCmdSetEvent2(VkCommandBuffer commandBuffer, VkEvent event,
                                                 const VkDependencyInfo* pDependencyInfo, const ErrorObject& error_obj) const {
     bool skip = false;
-    skip |= CheckDependencyInfo(commandBuffer, error_obj.location.dot(Field::pDependencyInfo), *pDependencyInfo, commandBuffer);
+    skip |= CheckDependencyInfo(error_obj.location.dot(Field::pDependencyInfo), *pDependencyInfo, commandBuffer);
     auto cb_state = Get<vvl::CommandBuffer>(commandBuffer);
     auto& sub_state = bp_state::SubState(*cb_state);
     skip |= CheckEventSignalingState(sub_state, event, error_obj.location.dot(Field::commandBuffer));
@@ -104,8 +104,7 @@ bool BestPractices::PreCallValidateCmdWaitEvents2(VkCommandBuffer commandBuffer,
                                                   const VkDependencyInfo* pDependencyInfos, const ErrorObject& error_obj) const {
     bool skip = false;
     for (uint32_t i = 0; i < eventCount; i++) {
-        skip |= CheckDependencyInfo(commandBuffer, error_obj.location.dot(Field::pDependencyInfos, i), pDependencyInfos[i],
-                                    commandBuffer);
+        skip |= CheckDependencyInfo(error_obj.location.dot(Field::pDependencyInfos, i), pDependencyInfos[i], commandBuffer);
     }
 
     return skip;
@@ -459,7 +458,7 @@ bool BestPractices::PreCallValidateCmdPipelineBarrier2(VkCommandBuffer commandBu
     bool skip = false;
 
     const Location dep_info_loc = error_obj.location.dot(Field::pDependencyInfo);
-    skip |= CheckDependencyInfo(commandBuffer, dep_info_loc, *pDependencyInfo, commandBuffer);
+    skip |= CheckDependencyInfo(dep_info_loc, *pDependencyInfo, commandBuffer);
 
     for (uint32_t i = 0; i < pDependencyInfo->imageMemoryBarrierCount; ++i) {
         skip |= ValidateCmdPipelineBarrierImageBarrier(commandBuffer, pDependencyInfo->pImageMemoryBarriers[i],

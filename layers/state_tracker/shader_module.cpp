@@ -2505,8 +2505,7 @@ std::vector<InterfaceSlot> StageInterfaceVariable::GetInterfaceSlots(StageInterf
     return slots;
 }
 
-std::vector<spv::BuiltIn> StageInterfaceVariable::GetBuiltInBlock(const StageInterfaceVariable& variable,
-                                                                  const Module& module_state) {
+std::vector<spv::BuiltIn> StageInterfaceVariable::GetBuiltInBlock(const StageInterfaceVariable& variable) {
     // Built-in Location slot will always be [zero, size]
     std::vector<spv::BuiltIn> built_ins;
     // Only check block built-ins - many builtin are non-block and not used between shaders
@@ -2551,7 +2550,7 @@ StageInterfaceVariable::StageInterfaceVariable(const Module& module_state, const
       base_type(FindBaseType(*this, module_state)),
       is_built_in(IsBuiltIn(*this, module_state)),
       interface_slots(GetInterfaceSlots(*this, module_state)),
-      built_in_block(GetBuiltInBlock(*this, module_state)),
+      built_in_block(GetBuiltInBlock(*this)),
       total_built_in_components(GetBuiltInComponents(*this, module_state)) {}
 
 bool ResourceInterfaceVariable::IsImageAtIndexStaticallyAccessed(uint32_t index) const {

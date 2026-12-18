@@ -412,8 +412,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                 uint32_t src_queue_family, uint32_t dst_queue_family) const;
 
     bool ValidateDynamicRenderingBarriersCommon(const LogObjectList& objlist, const Location& outer_loc,
-                                                VkDependencyFlags dependency_flags, uint32_t buffer_barrier_count,
-                                                uint32_t image_barrier_count) const;
+                                                uint32_t buffer_barrier_count, uint32_t image_barrier_count) const;
 
     bool ValidatePipelineStageFeatureEnables(const LogObjectList& objlist, const Location& stage_mask_loc,
                                              VkPipelineStageFlags2 stage_mask) const;
@@ -431,8 +430,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                const SyncMemoryBarrier& barrier,
                                OwnershipTransferOp ownership_transfer_op = OwnershipTransferOp::none,
                                VkDependencyFlags dependency_flags = 0) const;
-    bool ValidateTensorBarrier(const LogObjectList& objlist, const Location& barrier_loc, const vvl::CommandBuffer& cb_state,
-                               const TensorBarrier& barrier) const;
+    bool ValidateTensorBarrier(const LogObjectList& objlist, const Location& barrier_loc, const TensorBarrier& barrier) const;
 
     bool ValidateSubpassDependency(const Location& loc, const VkSubpassDependency2& barrier) const;
 
@@ -452,7 +450,6 @@ class CoreChecks : public vvl::DeviceProxy {
                                                  const std::vector<VkPresentModeKHR>& present_modes,
                                                  const vvl::Surface* surface_state) const;
     bool ValidateSwapchainPresentScalingCreateInfo(VkPresentModeKHR present_mode, const Location& create_info_loc,
-                                                   const VkSurfaceCapabilitiesKHR& capabilities,
                                                    const VkSwapchainCreateInfoKHR& create_info,
                                                    const vvl::Surface* surface_state) const;
     bool ValidateCreateSwapchain(const VkSwapchainCreateInfoKHR& create_info, const vvl::Surface* surface_state,
@@ -521,8 +518,6 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateCmdNextSubpass(VkCommandBuffer commandBuffer, const ErrorObject& error_obj) const;
     bool ValidateInsertMemoryRange(const VulkanTypedHandle& typed_handle, const vvl::DeviceMemory& mem_info,
                                    VkDeviceSize memoryOffset, const Location& loc) const;
-    bool ValidateInsertImageMemoryRange(VkImage image, const vvl::DeviceMemory& mem_info, VkDeviceSize mem_offset,
-                                        const Location& loc) const;
 
     bool ValidateMemoryTypes(const vvl::DeviceMemory& mem_info, const uint32_t memory_type_bits, const Location& resource_loc,
                              const char* vuid) const;
@@ -530,8 +525,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                     const char* vuid) const;
     bool ValidateCommandBufferSimultaneousUse(const Location& loc, const vvl::CommandBuffer& cb_state,
                                               int current_submit_count) const;
-    bool ValidateAttachmentReference(VkAttachmentReference2 reference, const VkFormat attachment_format, bool input,
-                                     const Location& loc) const;
+    bool ValidateAttachmentReference(VkAttachmentReference2 reference, const Location& loc) const;
     bool ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2& create_info, const Location& create_info_loc) const;
     bool AddAttachmentUse(std::vector<uint8_t>& attachment_uses, std::vector<VkImageLayout>& attachment_layouts,
                           uint32_t attachment, uint8_t new_use, VkImageLayout new_layout, const Location& loc) const;
@@ -546,8 +540,8 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateRenderPassBarriers(const Location& loc, const vvl::CommandBuffer& cb_state, VkPipelineStageFlags src_stage_mask,
                                     VkPipelineStageFlags dst_stage_mask, VkDependencyFlags dependency_flags,
                                     uint32_t mem_barrier_count, const VkMemoryBarrier* mem_barriers,
-                                    uint32_t buffer_mem_barrier_count, const VkBufferMemoryBarrier* buffer_mem_barriers,
-                                    uint32_t image_mem_barrier_count, const VkImageMemoryBarrier* image_barriers) const;
+                                    uint32_t buffer_mem_barrier_count, uint32_t image_mem_barrier_count,
+                                    const VkImageMemoryBarrier* image_barriers) const;
     bool ValidateRenderPassBarriers(const Location& loc, const vvl::CommandBuffer& cb_state,
                                     const VkDependencyInfo& dep_info) const;
 
@@ -615,7 +609,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                const Location& loc) const;
     bool ValidateVideoEncodeRateControlLayerInfo(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                 const void* pNext, VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
+                                                 VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                  const Location& rc_info_loc) const;
     template <typename RateControlLayerInfo>
     bool ValidateVideoEncodeRateControlH26xQp(VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
@@ -632,29 +626,26 @@ class CoreChecks : public vvl::DeviceProxy {
                                                  const char* max_q_index_per_rc_group_vuid, bool q_index_per_rc_group,
                                                  const char* min_max_q_index_compare_vuid, const Location& loc) const;
     bool ValidateVideoEncodeRateControlLayerInfoH264(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                     const void* pNext, VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
+                                                     VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                      const Location& rc_layer_info_loc) const;
     bool ValidateVideoEncodeRateControlLayerInfoH265(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                     const void* pNext, VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
+                                                     VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                      const Location& rc_layer_info_loc) const;
     bool ValidateVideoEncodeRateControlLayerInfoAV1(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                    const void* pNext, VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
+                                                    VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                     const Location& rc_layer_info_loc) const;
     bool ValidateVideoPictureResource(const vvl::VideoPictureResource& picture_resource, VkCommandBuffer cmdbuf,
                                       const vvl::VideoSession& vs_state, const Location& loc,
                                       const char* coded_offset_vuid = nullptr, const char* coded_extent_vuid = nullptr) const;
-    bool ValidateDecodeH264ParametersAddInfo(const vvl::VideoSession& vs_state,
-                                             const VkVideoDecodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
+    bool ValidateDecodeH264ParametersAddInfo(const VkVideoDecodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
                                              const Location& loc,
                                              const VkVideoDecodeH264SessionParametersCreateInfoKHR* create_info = nullptr,
                                              const vvl::VideoSessionParameters* template_state = nullptr) const;
-    bool ValidateDecodeH265ParametersAddInfo(const vvl::VideoSession& vs_state,
-                                             const VkVideoDecodeH265SessionParametersAddInfoKHR* add_info, VkDevice device,
+    bool ValidateDecodeH265ParametersAddInfo(const VkVideoDecodeH265SessionParametersAddInfoKHR* add_info, VkDevice device,
                                              const Location& loc,
                                              const VkVideoDecodeH265SessionParametersCreateInfoKHR* create_info = nullptr,
                                              const vvl::VideoSessionParameters* template_state = nullptr) const;
-    bool ValidateEncodeH264ParametersAddInfo(const vvl::VideoSession& vs_state,
-                                             const VkVideoEncodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
+    bool ValidateEncodeH264ParametersAddInfo(const VkVideoEncodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
                                              const Location& loc,
                                              const VkVideoEncodeH264SessionParametersCreateInfoKHR* create_info = nullptr,
                                              const vvl::VideoSessionParameters* template_state = nullptr) const;
@@ -748,10 +739,10 @@ class CoreChecks : public vvl::DeviceProxy {
                                            const Location& loc) const;
     bool ValidateQueuedQFOTransfers(const vvl::CommandBuffer& cb_state, const Location& loc) const;
 
-    void RecordBarrierValidationInfo(const Location& loc, vvl::CommandBuffer& cb_state, const BufferBarrier& barrier,
+    void RecordBarrierValidationInfo(vvl::CommandBuffer& cb_state, const BufferBarrier& barrier,
                                      QFOTransferBarrierSets<QFOBufferTransferBarrier>& barrier_sets);
-    void RecordBarrierValidationInfo(const Location& loc, vvl::CommandBuffer& cb_state, const ImageBarrier& barrier,
-                                     const vvl::Image& image_state, QFOTransferBarrierSets<QFOImageTransferBarrier>& barrier_sets);
+    void RecordBarrierValidationInfo(vvl::CommandBuffer& cb_state, const ImageBarrier& barrier, const vvl::Image& image_state,
+                                     QFOTransferBarrierSets<QFOImageTransferBarrier>& barrier_sets);
 
     bool ValidatePrimaryCommandBufferState(const Location& loc, const vvl::CommandBuffer& cb_state,
                                            uint32_t current_submit_count) const;
@@ -759,10 +750,10 @@ class CoreChecks : public vvl::DeviceProxy {
                                         const vvl::RenderPass& rp_state, const Location& loc) const;
     bool ValidateDrawPipelineDynamicRenderpass(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
                                                const vvl::RenderPass& rp_state, const Location& loc) const;
-    bool ValidateDrawPipelineDynamicRenderpassNonInherited(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
-                                                           const vvl::RenderPass& rp_state, const Location& loc) const;
+    bool ValidateDrawPipelineDynamicRenderpassNonInherited(const LastBound& last_bound_state, const vvl::RenderPass& rp_state,
+                                                           const Location& loc) const;
     bool ValidateDrawPipelineDynamicRenderpassSampleCount(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
-                                                          const vvl::RenderPass& rp_state, const Location& loc) const;
+                                                          const Location& loc) const;
     bool ValidateDrawPipelineDynamicRenderpassLegacyDithering(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
                                                               const vvl::RenderPass& rp_state, const Location& loc) const;
     bool ValidateDrawPipelineDynamicRenderpassUnusedAttachments(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
@@ -922,8 +913,7 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidatePipelineAttachmentSampleCountInfo(const vvl::Pipeline& pipeline,
                                                    const VkAttachmentSampleCountInfoAMD& attachment_sample_count_info,
                                                    const Location& create_info_loc) const;
-    bool ValidatePipelineRobustnessCreateInfo(const vvl::Pipeline& pipeline,
-                                              const VkPipelineRobustnessCreateInfo& pipeline_robustness_info,
+    bool ValidatePipelineRobustnessCreateInfo(const VkPipelineRobustnessCreateInfo& pipeline_robustness_info,
                                               const Location& loc) const;
     uint32_t CalcShaderStageCount(const vvl::Pipeline& pipeline, VkShaderStageFlagBits stageBit) const;
     bool GroupHasValidIndex(const vvl::Pipeline& pipeline, uint32_t group, uint32_t stage) const;
@@ -968,7 +958,7 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidatePointSizeShaderState(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                       const vvl::Pipeline* pipeline, VkShaderStageFlagBits stage, const Location& loc) const;
     bool ValidatePrimitiveRateShaderState(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                          const vvl::Pipeline& pipeline, VkShaderStageFlagBits stage, const Location& loc) const;
+                                          const vvl::Pipeline& pipeline, const Location& loc) const;
 
     bool ValidateShaderStageMaxResources(VkShaderStageFlagBits stage, const vvl::Pipeline& pipeline, const Location& loc) const;
     bool ValidateCooperativeMatrix(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
@@ -994,7 +984,7 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateShaderTileImage(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                  const vvl::Pipeline& pipeline, const Location& loc) const;
     bool ValidateShaderExecutionModes(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                      VkShaderStageFlagBits stage, const vvl::Pipeline* pipeline, const Location& loc) const;
+                                      const vvl::Pipeline* pipeline, const Location& loc) const;
     bool ValidateInterfaceVertexInput(const vvl::Pipeline& pipeline, const spirv::Module& module_state,
                                       const spirv::EntryPoint& entrypoint, const Location& create_info_loc) const;
     bool ValidateInterfaceFragmentOutput(const vvl::Pipeline& pipeline, const spirv::Module& module_state,
@@ -1029,8 +1019,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                          const Location& loc) const;
     bool ValidateDataGraphResourceVariables(const spirv::Module& module_spirv, const spirv::EntryPoint& entry_point, const ShaderStageState& stage_state, const VkDataGraphPipelineCreateInfoARM& create_info, const Location& create_info_loc, const Location& module_loc) const;
     bool ValidateDataGraphConstants(const spirv::Module& module_spirv, const spirv::EntryPoint& entry_point, const VkDataGraphPipelineShaderModuleCreateInfoARM& dg_shader_ci, const Location& dg_shader_ci_loc, const Location& module_loc) const;
-    bool ValidateShaderYcbcrSampler(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                    const vvl::DescriptorSetLayout& descriptor_set_layout,
+    bool ValidateShaderYcbcrSampler(const spirv::EntryPoint& entrypoint, const vvl::DescriptorSetLayout& descriptor_set_layout,
                                     const VkDescriptorSetLayoutBinding& binding, const spirv::ResourceInterfaceVariable& variable,
                                     const LogObjectList& objlist, const Location& loc) const;
     bool ValidateShader64BitIndexing(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
@@ -1121,12 +1110,12 @@ class CoreChecks : public vvl::DeviceProxy {
                                                          const VkPhysicalDeviceDataGraphOperationSupportARM& operation,
                                                          const Location& create_info_loc) const;
     bool ValidateDataGraphPipelineCreateInfo(VkDevice device, const VkDataGraphPipelineCreateInfoARM& create_info,
-                                             const Location& create_info_loc, const vvl::Pipeline& pipeline) const;
+                                             const Location& create_info_loc) const;
     bool ValidateDataGraphPipelineShaderModuleCreateInfo(VkDevice device,
                                                          const VkDataGraphPipelineShaderModuleCreateInfoARM& dg_shader_ci,
-                                                         const Location& dg_shader_ci_loc, const vvl::Pipeline& pipeline) const;
+                                                         const Location& dg_shader_ci_loc) const;
     bool ValidateTensorSemiStructuredSparsityInfo(VkDevice device, const VkDataGraphPipelineConstantARM& constant,
-                                                  const Location& constant_loc, const vvl::Pipeline& pipeline) const;
+                                                  const Location& constant_loc) const;
     bool ValidateDataGraphPipelineShaderModuleSpirv(VkDevice device, const VkDataGraphPipelineCreateInfoARM& create_info,
                                                     const Location& create_info_loc,
                                                     const VkDataGraphPipelineShaderModuleCreateInfoARM& dg_shader_ci,
@@ -1230,7 +1219,7 @@ class CoreChecks : public vvl::DeviceProxy {
 
     bool ValidateTransferGranularityOffset(const LogObjectList& objlist, const VkOffset3D& offset, const VkExtent3D& granularity,
                                            const Location& offset_loc, const char* vuid) const;
-    VkExtent3D GetImageTransferGranularity(const vvl::CommandBuffer& cb_state, const vvl::Image& image_state) const;
+    VkExtent3D GetImageTransferGranularity(const vvl::CommandBuffer& cb_state) const;
 
     bool PreCallValidateCmdClearColorImage(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout imageLayout,
                                            const VkClearColorValue* pColor, uint32_t rangeCount,
@@ -1340,8 +1329,6 @@ class CoreChecks : public vvl::DeviceProxy {
 
     bool VerifyBoundMemoryIsValid(const vvl::DeviceMemory* memory_state, const LogObjectList& objlist,
                                   const VulkanTypedHandle& typed_handle, const Location& loc, const char* vuid) const;
-    bool VerifyBoundMemoryIsDeviceVisible(const vvl::DeviceMemory* memory_state, const LogObjectList& objlist,
-                                          const VulkanTypedHandle& typed_handle, const Location& loc, const char* vuid) const;
 
     bool ValidateLayoutVsAttachmentDescription(const VkImageLayout first_layout, const uint32_t attachment,
                                                const VkAttachmentDescription2& attachment_description,
@@ -1423,10 +1410,6 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateCmdCopyBufferBounds(VkCommandBuffer commandBuffer, const vvl::Buffer& src_buffer_state,
                                      const vvl::Buffer& dst_buffer_state, uint32_t regionCount, const RegionType* pRegions,
                                      const Location& loc) const;
-
-    template <typename HandleT>
-    bool ValidateImageBounds(const HandleT handle, const vvl::Image& image_state, VkExtent3D extent, VkOffset3D offset,
-                             VkImageSubresourceLayers subresource_layout, const Location& region_loc) const;
 
     template <typename RegionType>
     bool ValidateBufferBounds(const vvl::CommandBuffer& cb_state, const vvl::Image& image_state, const vvl::Buffer& buffer_state,
@@ -1892,7 +1875,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                                  const ErrorObject& error_obj) const override;
     bool ValidateAccelerationVertex(VkFormat vertex_format, VkDeviceOrHostAddressConstKHR vertex_data, VkDeviceSize vertex_stride,
                                     const LogObjectList& objlist, const Location& loc) const;
-    bool ValidateAccelerationStructureBuildGeometryInfoDevice(VkCommandBuffer cmd_buffer, uint32_t info_i,
+    bool ValidateAccelerationStructureBuildGeometryInfoDevice(VkCommandBuffer cmd_buffer,
                                                               const VkAccelerationStructureBuildGeometryInfoKHR& info,
                                                               const VkAccelerationStructureBuildRangeInfoKHR* geometry_build_ranges,
                                                               const Location& info_loc) const;
@@ -2628,7 +2611,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                                   const uint32_t* const* ppMaxPrimitiveCounts,
                                                                   const ErrorObject& error_obj) const override;
     bool ValidateCopyAccelerationStructureInfoKHR(const VkCopyAccelerationStructureInfoKHR& as_info,
-                                                  const VulkanTypedHandle& handle, const Location& info_loc) const;
+                                                  const Location& info_loc) const;
     bool ValidateCopyMemoryToAccelerationStructureInfoKHR(const vvl::AccelerationStructureKHR& dst_as_state,
                                                           const Location& dst_as_loc) const;
     bool ValidateCopyAccelerationStructureToMemoryInfoKHR(const vvl::AccelerationStructureKHR& src_as_state,
@@ -3036,8 +3019,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                              const Location& loc) const;
     bool ValidateGeneratedCommandsInfo(const vvl::CommandBuffer& cb_state, const vvl::CommandBuffer& state_cb_state,
                                        const vvl::IndirectCommandsLayout& indirect_commands_layout,
-                                       const VkGeneratedCommandsInfoEXT& generated_commands_info, bool preprocessed,
-                                       const Location& info_loc) const;
+                                       const VkGeneratedCommandsInfoEXT& generated_commands_info, const Location& info_loc) const;
 
     bool ValidateRenderingAttachmentLocations(const VkRenderingAttachmentLocationInfo& location_info, const LogObjectList objlist,
                                               const Location& loc_info) const;

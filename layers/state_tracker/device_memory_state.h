@@ -79,7 +79,6 @@ class DeviceMemory : public StateObject {
     VkTensorARM GetDedicatedTensor() const {
         return (dedicated.type == kVulkanObjectTypeTensorARM) ? dedicated.Cast<VkTensorARM>() : VK_NULL_HANDLE;
     }
-    bool IsDedicatedTensor() const { return GetDedicatedTensor() != VK_NULL_HANDLE; }
 
     VkDeviceMemory VkHandle() const { return handle_.Cast<VkDeviceMemory>(); }
 };

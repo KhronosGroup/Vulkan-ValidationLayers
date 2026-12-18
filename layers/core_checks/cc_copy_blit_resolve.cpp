@@ -179,7 +179,7 @@ static inline bool IsExtentAligned(const VkExtent3D& extent, const VkExtent3D& g
     return valid;
 }
 
-VkExtent3D CoreChecks::GetImageTransferGranularity(const vvl::CommandBuffer& cb_state, const vvl::Image& image_state) const {
+VkExtent3D CoreChecks::GetImageTransferGranularity(const vvl::CommandBuffer& cb_state) const {
     return physical_device_state->queue_family_properties[cb_state.command_pool.queueFamilyIndex].minImageTransferGranularity;
 }
 
@@ -994,7 +994,7 @@ bool CoreChecks::ValidateCopyBufferImageTransferGranularityRequirements(const vv
                                                                         const Location& region_loc) const {
     bool skip = false;
     std::string vuid = GetCopyBufferImageDeviceVUID(region_loc, vvl::CopyError::TransferGranularity_07747);
-    const VkExtent3D granularity = GetImageTransferGranularity(cb_state, image_state);
+    const VkExtent3D granularity = GetImageTransferGranularity(cb_state);
     skip |= ValidateTransferGranularityOffset(objlist, region.imageOffset, granularity, region_loc.dot(Field::imageOffset),
                                               vuid.c_str());
     VkExtent3D subresource_extent = image_state.GetMipExtentWithArrayLayers(region.imageSubresource);
@@ -1067,7 +1067,7 @@ bool CoreChecks::ValidateCopyImageTransferGranularityRequirements(const vvl::Com
 
     {
         // Source image checks
-        const VkExtent3D granularity = GetImageTransferGranularity(cb_state, region.src_state);
+        const VkExtent3D granularity = GetImageTransferGranularity(cb_state);
         vuid = is_2 ? "VUID-VkCopyImageInfo2-srcOffset-01783" : "VUID-vkCmdCopyImage-srcOffset-01783";
         skip |= ValidateTransferGranularityOffset(region.objlist, region.src_offset, granularity, region_loc.dot(Field::srcOffset),
                                                   vuid);
@@ -1078,7 +1078,7 @@ bool CoreChecks::ValidateCopyImageTransferGranularityRequirements(const vvl::Com
 
     {
         // Destination image checks
-        const VkExtent3D granularity = GetImageTransferGranularity(cb_state, region.dst_state);
+        const VkExtent3D granularity = GetImageTransferGranularity(cb_state);
         vuid = is_2 ? "VUID-VkCopyImageInfo2-dstOffset-01784" : "VUID-vkCmdCopyImage-dstOffset-01784";
         skip |= ValidateTransferGranularityOffset(region.objlist, region.dst_offset, granularity, region_loc.dot(Field::dstOffset),
                                                   vuid);
@@ -4489,7 +4489,7 @@ bool CoreChecks::ValidateCmdCopyMemoryToImage(const vvl::CommandBuffer& cb_state
         {
             const char* vuid = is_memory_to_image ? "VUID-vkCmdCopyMemoryToImageKHR-imageOffset-13105"
                                                   : "VUID-vkCmdCopyImageToMemoryKHR-imageOffset-13105";
-            const VkExtent3D granularity = GetImageTransferGranularity(cb_state, *image_state);
+            const VkExtent3D granularity = GetImageTransferGranularity(cb_state);
             skip |= ValidateTransferGranularityOffset(objlist, region.imageOffset, granularity, region_loc.dot(Field::imageOffset),
                                                       vuid);
             VkExtent3D subresource_extent = image_state->GetMipExtentWithArrayLayers(region.imageSubresource);

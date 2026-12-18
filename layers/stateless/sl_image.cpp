@@ -177,9 +177,9 @@ bool Device::manual_PreCallValidateCreateImage(VkDevice device, const VkImageCre
                          string_VkImageType(pCreateInfo->imageType));
     }
 
-    skip |= ValidateCreateImageSparse(*pCreateInfo, create_info_loc, create_flags, create_flags_loc, usage, usage_loc);
-    skip |= ValidateCreateImageFragmentShadingRate(*pCreateInfo, create_info_loc, usage, usage_loc);
-    skip |= ValidateCreateImageCornerSampled(*pCreateInfo, create_info_loc, create_flags, create_flags_loc);
+    skip |= ValidateCreateImageSparse(*pCreateInfo, create_flags, create_flags_loc, usage, usage_loc);
+    skip |= ValidateCreateImageFragmentShadingRate(*pCreateInfo, usage, usage_loc);
+    skip |= ValidateCreateImageCornerSampled(*pCreateInfo, create_flags, create_flags_loc);
     skip |= ValidateCreateImageStencilUsage(*pCreateInfo, create_info_loc, usage, usage_loc);
     skip |= ValidateCreateImageCompressionControl(context, *pCreateInfo, create_info_loc);
     skip |= ValidateCreateImageSwapchain(*pCreateInfo, create_info_loc, create_flags);
@@ -391,9 +391,9 @@ bool Device::manual_PreCallValidateCreateImage(VkDevice device, const VkImageCre
     return skip;
 }
 
-bool Device::ValidateCreateImageSparse(const VkImageCreateInfo& create_info, const Location& create_info_loc,
-                                       const VkImageCreateFlags2KHR create_flags, const Location& create_flags_loc,
-                                       const VkImageUsageFlags2KHR usage, const Location& usage_loc) const {
+bool Device::ValidateCreateImageSparse(const VkImageCreateInfo& create_info, const VkImageCreateFlags2KHR create_flags,
+                                       const Location& create_flags_loc, const VkImageUsageFlags2KHR usage,
+                                       const Location& usage_loc) const {
     bool skip = false;
     const VkImageCreateFlags sparse_flags =
         VK_IMAGE_CREATE_SPARSE_BINDING_BIT | VK_IMAGE_CREATE_SPARSE_RESIDENCY_BIT | VK_IMAGE_CREATE_SPARSE_ALIASED_BIT;
@@ -483,8 +483,8 @@ bool Device::ValidateCreateImageSparse(const VkImageCreateInfo& create_info, con
     return skip;
 }
 
-bool Device::ValidateCreateImageFragmentShadingRate(const VkImageCreateInfo& create_info, const Location& create_info_loc,
-                                                    const VkImageUsageFlags2KHR usage, const Location& usage_loc) const {
+bool Device::ValidateCreateImageFragmentShadingRate(const VkImageCreateInfo& create_info, const VkImageUsageFlags2KHR usage,
+                                                    const Location& usage_loc) const {
     bool skip = false;
     // alias VK_IMAGE_USAGE_SHADING_RATE_IMAGE_BIT_NV
     if ((usage & VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR) == 0) return skip;
@@ -511,8 +511,8 @@ bool Device::ValidateCreateImageFragmentShadingRate(const VkImageCreateInfo& cre
     return skip;
 }
 
-bool Device::ValidateCreateImageCornerSampled(const VkImageCreateInfo& create_info, const Location& create_info_loc,
-                                              const VkImageCreateFlags2KHR create_flags, const Location& create_flags_loc) const {
+bool Device::ValidateCreateImageCornerSampled(const VkImageCreateInfo& create_info, const VkImageCreateFlags2KHR create_flags,
+                                              const Location& create_flags_loc) const {
     bool skip = false;
     if ((create_flags & VK_IMAGE_CREATE_CORNER_SAMPLED_BIT_NV) == 0) {
         return skip;

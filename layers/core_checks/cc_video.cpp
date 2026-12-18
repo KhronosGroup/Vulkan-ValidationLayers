@@ -273,7 +273,7 @@ bool CoreChecks::ValidateVideoEncodeRateControlInfo(const VkVideoEncodeRateContr
         rc_info.rateControlMode == VK_VIDEO_ENCODE_RATE_CONTROL_MODE_VBR_BIT_KHR) {
         if (rc_info.layerCount != 0) {
             for (uint32_t layer_idx = 0; layer_idx < rc_info.layerCount; ++layer_idx) {
-                skip |= ValidateVideoEncodeRateControlLayerInfo(layer_idx, rc_info, pNext, cmdbuf, vs_state, rc_info_loc);
+                skip |= ValidateVideoEncodeRateControlLayerInfo(layer_idx, rc_info, cmdbuf, vs_state, rc_info_loc);
             }
         } else {
             skip |= LogError("VUID-VkVideoEncodeRateControlInfoKHR-rateControlMode-08275", cmdbuf,
@@ -540,8 +540,8 @@ bool CoreChecks::ValidateVideoEncodeRateControlInfoAV1(const VkVideoEncodeRateCo
 }
 
 bool CoreChecks::ValidateVideoEncodeRateControlLayerInfo(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                         const void* pNext, VkCommandBuffer cmdbuf,
-                                                         const vvl::VideoSession& vs_state, const Location& rc_info_loc) const {
+                                                         VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
+                                                         const Location& rc_info_loc) const {
     bool skip = false;
 
     const auto& rc_layer_info = rc_info.pLayers[layer_index];
@@ -598,15 +598,15 @@ bool CoreChecks::ValidateVideoEncodeRateControlLayerInfo(uint32_t layer_index, c
 
     switch (vs_state.GetCodecOp()) {
         case VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR:
-            skip |= ValidateVideoEncodeRateControlLayerInfoH264(layer_index, rc_info, pNext, cmdbuf, vs_state, rc_layer_info_loc);
+            skip |= ValidateVideoEncodeRateControlLayerInfoH264(layer_index, rc_info, cmdbuf, vs_state, rc_layer_info_loc);
             break;
 
         case VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR:
-            skip |= ValidateVideoEncodeRateControlLayerInfoH265(layer_index, rc_info, pNext, cmdbuf, vs_state, rc_layer_info_loc);
+            skip |= ValidateVideoEncodeRateControlLayerInfoH265(layer_index, rc_info, cmdbuf, vs_state, rc_layer_info_loc);
             break;
 
         case VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR:
-            skip |= ValidateVideoEncodeRateControlLayerInfoAV1(layer_index, rc_info, pNext, cmdbuf, vs_state, rc_layer_info_loc);
+            skip |= ValidateVideoEncodeRateControlLayerInfoAV1(layer_index, rc_info, cmdbuf, vs_state, rc_layer_info_loc);
             break;
 
         default:
@@ -810,8 +810,7 @@ bool CoreChecks::ValidateVideoEncodeRateControlAV1QIndex(VkCommandBuffer cmdbuf,
 }
 
 bool CoreChecks::ValidateVideoEncodeRateControlLayerInfoH264(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                             const void* pNext, VkCommandBuffer cmdbuf,
-                                                             const vvl::VideoSession& vs_state,
+                                                             VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                              const Location& rc_layer_info_loc) const {
     bool skip = false;
 
@@ -835,8 +834,7 @@ bool CoreChecks::ValidateVideoEncodeRateControlLayerInfoH264(uint32_t layer_inde
 }
 
 bool CoreChecks::ValidateVideoEncodeRateControlLayerInfoH265(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                             const void* pNext, VkCommandBuffer cmdbuf,
-                                                             const vvl::VideoSession& vs_state,
+                                                             VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                              const Location& rc_layer_info_loc) const {
     bool skip = false;
 
@@ -860,8 +858,7 @@ bool CoreChecks::ValidateVideoEncodeRateControlLayerInfoH265(uint32_t layer_inde
 }
 
 bool CoreChecks::ValidateVideoEncodeRateControlLayerInfoAV1(uint32_t layer_index, const VkVideoEncodeRateControlInfoKHR& rc_info,
-                                                            const void* pNext, VkCommandBuffer cmdbuf,
-                                                            const vvl::VideoSession& vs_state,
+                                                            VkCommandBuffer cmdbuf, const vvl::VideoSession& vs_state,
                                                             const Location& rc_layer_info_loc) const {
     bool skip = false;
 
@@ -1185,8 +1182,7 @@ template bool core::ValidateVideoProfileListInfo<CoreChecks>(const CoreChecks& s
                                                              bool expect_encode_profile,
                                                              const char* missing_encode_profile_msg_code);
 
-bool CoreChecks::ValidateDecodeH264ParametersAddInfo(const vvl::VideoSession& vs_state,
-                                                     const VkVideoDecodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
+bool CoreChecks::ValidateDecodeH264ParametersAddInfo(const VkVideoDecodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
                                                      const Location& loc,
                                                      const VkVideoDecodeH264SessionParametersCreateInfoKHR* create_info,
                                                      const vvl::VideoSessionParameters* template_state) const {
@@ -1254,8 +1250,7 @@ bool CoreChecks::ValidateDecodeH264ParametersAddInfo(const vvl::VideoSession& vs
     return skip;
 }
 
-bool CoreChecks::ValidateDecodeH265ParametersAddInfo(const vvl::VideoSession& vs_state,
-                                                     const VkVideoDecodeH265SessionParametersAddInfoKHR* add_info, VkDevice device,
+bool CoreChecks::ValidateDecodeH265ParametersAddInfo(const VkVideoDecodeH265SessionParametersAddInfoKHR* add_info, VkDevice device,
                                                      const Location& loc,
                                                      const VkVideoDecodeH265SessionParametersCreateInfoKHR* create_info,
                                                      const vvl::VideoSessionParameters* template_state) const {
@@ -1352,8 +1347,7 @@ bool CoreChecks::ValidateDecodeH265ParametersAddInfo(const vvl::VideoSession& vs
     return skip;
 }
 
-bool CoreChecks::ValidateEncodeH264ParametersAddInfo(const vvl::VideoSession& vs_state,
-                                                     const VkVideoEncodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
+bool CoreChecks::ValidateEncodeH264ParametersAddInfo(const VkVideoEncodeH264SessionParametersAddInfoKHR* add_info, VkDevice device,
                                                      const Location& loc,
                                                      const VkVideoEncodeH264SessionParametersCreateInfoKHR* create_info,
                                                      const vvl::VideoSessionParameters* template_state) const {
@@ -4509,7 +4503,7 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
             auto codec_info = vku::FindStructInPNextChain<VkVideoDecodeH264SessionParametersCreateInfoKHR>(pCreateInfo->pNext);
             if (codec_info) {
                 skip |= ValidateDecodeH264ParametersAddInfo(
-                    *vs_state, codec_info->pParametersAddInfo, device,
+                    codec_info->pParametersAddInfo, device,
                     create_info_loc.pNext(Struct::VkVideoDecodeH264SessionParametersCreateInfoKHR, Field::pParametersAddInfo),
                     codec_info, template_state.get());
             } else {
@@ -4524,7 +4518,7 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
             auto codec_info = vku::FindStructInPNextChain<VkVideoDecodeH265SessionParametersCreateInfoKHR>(pCreateInfo->pNext);
             if (codec_info) {
                 skip |= ValidateDecodeH265ParametersAddInfo(
-                    *vs_state, codec_info->pParametersAddInfo, device,
+                    codec_info->pParametersAddInfo, device,
                     create_info_loc.pNext(Struct::VkVideoDecodeH265SessionParametersCreateInfoKHR, Field::pParametersAddInfo),
                     codec_info, template_state.get());
             } else {
@@ -4562,7 +4556,7 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
             auto codec_info = vku::FindStructInPNextChain<VkVideoEncodeH264SessionParametersCreateInfoKHR>(pCreateInfo->pNext);
             if (codec_info) {
                 skip |= ValidateEncodeH264ParametersAddInfo(
-                    *vs_state, codec_info->pParametersAddInfo, device,
+                    codec_info->pParametersAddInfo, device,
                     create_info_loc.pNext(Struct::VkVideoEncodeH264SessionParametersCreateInfoKHR, Field::pParametersAddInfo),
                     codec_info, template_state.get());
             } else {
@@ -4729,8 +4723,7 @@ bool CoreChecks::PreCallValidateUpdateVideoSessionParametersKHR(VkDevice device,
             auto add_info = vku::FindStructInPNextChain<VkVideoDecodeH264SessionParametersAddInfoKHR>(pUpdateInfo->pNext);
             if (add_info) {
                 skip |= ValidateDecodeH264ParametersAddInfo(
-                    *vsp_state->vs_state, add_info, device,
-                    update_info_loc.pNext(Struct::VkVideoDecodeH264SessionParametersAddInfoKHR));
+                    add_info, device, update_info_loc.pNext(Struct::VkVideoDecodeH264SessionParametersAddInfoKHR));
 
                 for (uint32_t i = 0; i < add_info->stdSPSCount; ++i) {
                     if (vsp_data.GetH264SPS(add_info->pStdSPSs[i].seq_parameter_set_id)) {
@@ -4783,8 +4776,7 @@ bool CoreChecks::PreCallValidateUpdateVideoSessionParametersKHR(VkDevice device,
             auto add_info = vku::FindStructInPNextChain<VkVideoDecodeH265SessionParametersAddInfoKHR>(pUpdateInfo->pNext);
             if (add_info) {
                 skip |= ValidateDecodeH265ParametersAddInfo(
-                    *vsp_state->vs_state, add_info, device,
-                    update_info_loc.pNext(Struct::VkVideoDecodeH265SessionParametersAddInfoKHR));
+                    add_info, device, update_info_loc.pNext(Struct::VkVideoDecodeH265SessionParametersAddInfoKHR));
 
                 for (uint32_t i = 0; i < add_info->stdVPSCount; ++i) {
                     if (vsp_data.GetH265VPS(add_info->pStdVPSs[i].vps_video_parameter_set_id)) {
@@ -4876,8 +4868,7 @@ bool CoreChecks::PreCallValidateUpdateVideoSessionParametersKHR(VkDevice device,
             auto add_info = vku::FindStructInPNextChain<VkVideoEncodeH264SessionParametersAddInfoKHR>(pUpdateInfo->pNext);
             if (add_info) {
                 skip |= ValidateEncodeH264ParametersAddInfo(
-                    *vsp_state->vs_state, add_info, device,
-                    update_info_loc.pNext(Struct::VkVideoEncodeH264SessionParametersAddInfoKHR));
+                    add_info, device, update_info_loc.pNext(Struct::VkVideoEncodeH264SessionParametersAddInfoKHR));
 
                 for (uint32_t i = 0; i < add_info->stdSPSCount; ++i) {
                     if (vsp_data.GetH264SPS(add_info->pStdSPSs[i].seq_parameter_set_id)) {

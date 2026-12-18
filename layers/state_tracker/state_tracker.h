@@ -212,9 +212,6 @@ class InstanceState : public vvl::BaseInstance {
     virtual std::shared_ptr<vvl::PhysicalDevice> CreatePhysicalDeviceState(VkPhysicalDevice handle);
     void PostCallRecordCreateInstance(const VkInstanceCreateInfo* pCreateInfo, const VkAllocationCallbacks* pAllocator,
                                       VkInstance* pInstance, const RecordObject& record_obj) override;
-    void RecordEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCounters(VkPhysicalDevice physicalDevice,
-                                                                          uint32_t queueFamilyIndex, uint32_t* pCounterCount,
-                                                                          VkPerformanceCounterKHR* pCounters);
     void PostCallRecordGetPhysicalDeviceFeatures(VkPhysicalDevice physicalDevice, VkPhysicalDeviceFeatures* pFeatures,
                                                  const RecordObject& record_obj) override;
     void PostCallRecordGetPhysicalDeviceFeatures2(VkPhysicalDevice physicalDevice, VkPhysicalDeviceFeatures2* pFeatures,
@@ -362,14 +359,6 @@ class InstanceState : public vvl::BaseInstance {
         const auto& map = GetStateMap<State>();
         for (const auto& entry : map.snapshot()) {
             fn(entry.second);
-        }
-    }
-
-    template <typename State>
-    void ForEach(std::function<void(const State& s)> fn) const {
-        const auto& map = GetStateMap<State>();
-        for (const auto& entry : map.snapshot()) {
-            fn(*entry.second);
         }
     }
 
@@ -587,14 +576,6 @@ class DeviceState : public vvl::BaseDevice {
         const auto& map = GetStateMap<State>();
         for (const auto& entry : map.snapshot()) {
             fn(entry.second);
-        }
-    }
-
-    template <typename State>
-    void ForEach(std::function<void(const State& s)> fn) const {
-        const auto& map = GetStateMap<State>();
-        for (const auto& entry : map.snapshot()) {
-            fn(*entry.second);
         }
     }
 
@@ -1722,8 +1703,8 @@ class DeviceState : public vvl::BaseDevice {
     VkFormatFeatureFlags2 GetImageFormatFeatures(VkImage image, VkFormat format, VkImageTiling tiling) const;
     void PerformUpdateDescriptorSetsWithTemplateKHR(VkDescriptorSet descriptorSet,
                                                     const vvl::DescriptorUpdateTemplate& template_state, const void* pData);
-    void RecordAcquireNextImageState(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore,
-                                     VkFence fence, uint32_t* pImageIndex, const RecordObject& record_obj);
+    void RecordAcquireNextImageState(VkDevice device, VkSwapchainKHR swapchain, VkSemaphore semaphore, VkFence fence,
+                                     uint32_t* pImageIndex, const RecordObject& record_obj);
     void RecordFullScreenExclusiveModeLost(VkSwapchainKHR swapchain);
     virtual std::shared_ptr<vvl::Swapchain> CreateSwapchainState(const VkSwapchainCreateInfoKHR* create_info,
                                                                  VkSwapchainKHR handle);

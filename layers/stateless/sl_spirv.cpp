@@ -127,13 +127,13 @@ bool SpirvValidator::Validate(const spirv::Module& module_state, const spirv::St
         const spirv::EntryPoint entry_point = *entry_point_ptr;
         skip |= ValidateShaderStageGroupNonUniform(module_state, stateless_data, entry_point, loc);
         skip |= ValidateShaderStageInputOutputLimits(module_state, entry_point, stateless_data, loc);
-        skip |= ValidateShaderStageInterfaceVariables(module_state, entry_point, stateless_data, loc);
+        skip |= ValidateShaderStageInterfaceVariables(module_state, entry_point, loc);
         skip |= ValidateShaderFloatControl(module_state, entry_point, stateless_data, loc);
         skip |= ValidateExecutionModes(module_state, entry_point, stateless_data, loc);
         skip |= ValidateConservativeRasterization(module_state, entry_point, stateless_data, loc);
         skip |= ValidateTransformFeedbackEmitStreams(module_state, entry_point, stateless_data, loc);
         skip |= ValidateShaderTensor(module_state, entry_point, stateless_data, loc);
-        skip |= ValidateTileShadingCapability(module_state, entry_point, stateless_data, loc);
+        skip |= ValidateTileShadingCapability(module_state, entry_point, loc);
     }
 
     if (enabled_features.shaderMultipleWaitQueues && module_state.HasCapability(spv::CapabilityMultipleWaitQueuesQCOM)) {
@@ -1342,7 +1342,7 @@ bool SpirvValidator::ValidateShaderStageInputOutputLimits(const spirv::Module& m
 }
 
 bool SpirvValidator::ValidateShaderStageInterfaceVariables(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                                           const spirv::StatelessData& stateless_data, const Location& loc) const {
+                                                           const Location& loc) const {
     bool skip = false;
 
     if (entrypoint.stage == VK_SHADER_STAGE_MESH_BIT_EXT && !enabled_features.primitiveFragmentShadingRateMeshShader &&
@@ -1693,7 +1693,7 @@ bool SpirvValidator::ValidateShaderTensor(const spirv::Module& module_state, con
 }
 
 bool SpirvValidator::ValidateTileShadingCapability(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                                   const spirv::StatelessData& stateless_data, const Location& loc) const {
+                                                   const Location& loc) const {
     bool skip = false;
     const bool has_tile_shading_capability = module_state.HasCapability(spv::CapabilityTileShadingQCOM);
 
@@ -1734,7 +1734,6 @@ bool SpirvValidator::ValidateTileShadingCapability(const spirv::Module& module_s
 
     return skip;
 }
-
 
 bool SpirvValidator::ValidateTileShadingAtomicAccess(const spirv::Module& module_state, const spirv::StatelessData& stateless_data,
                                                      const Location &loc) const {

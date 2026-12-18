@@ -33,7 +33,7 @@ const std::string &GetBadFeatureVUID(const Location &loc, VkPipelineStageFlags2 
 
 const std::string &GetBadAccessFlagsVUID(const Location &loc, VkAccessFlags2 bit);
 
-const std::string &GetStageQueueCapVUID(const Location &loc, VkPipelineStageFlags2 bit);
+const std::string& GetStageQueueCapVUID(const Location& loc);
 
 enum class QueueError {
     kSrcNoExternalExt = 0,
@@ -77,7 +77,6 @@ enum class ImageError {
     kNotColorAspectSinglePlane,
     kNotColorAspectNonDisjoint,
     kBadMultiplanarAspect,
-    kBadPlaneCount,
     kNotDepthOrStencilAspect,
     kNotDepthAndStencilAspect,
     kNotDepthOnlyAspect,
@@ -132,6 +131,6 @@ enum class DynamicRenderingBarrierError {
 
 const std::string &GetDynamicRenderingBarrierVUID(const Location &loc, DynamicRenderingBarrierError error);
 
-const std::string &GetAccessMaskRayQueryVUIDSelector(const Location &loc, const DeviceExtensions &device_extensions);
+const std::string& GetAccessMaskRayQueryVUIDSelector(const Location& loc);
 
 }  // namespace vvl

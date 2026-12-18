@@ -88,7 +88,7 @@ class SpirvValidator : public Logger {
     bool ValidateShaderStageInputOutputLimits(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                               const spirv::StatelessData& stateless_data, const Location& loc) const;
     bool ValidateShaderStageInterfaceVariables(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                               const spirv::StatelessData& stateless_data, const Location& loc) const;
+                                               const Location& loc) const;
     bool ValidateShaderFloatControl(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                     const spirv::StatelessData& stateless_data, const Location& loc) const;
     bool ValidateExecutionModes(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
@@ -96,8 +96,8 @@ class SpirvValidator : public Logger {
     bool ValidateConservativeRasterization(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                            const spirv::StatelessData& stateless_data, const Location& loc) const;
     bool ValidateShaderTensor(const spirv::Module &module_state, const spirv::EntryPoint &entrypoint, const spirv::StatelessData &stateless_data, const Location& loc) const;
-    bool ValidateTileShadingCapability(const spirv::Module &module_state, const spirv::EntryPoint &entrypoint,
-                                       const spirv::StatelessData &stateless_data, const Location &loc) const;
+    bool ValidateTileShadingCapability(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
+                                       const Location& loc) const;
     bool ValidateTileShadingAtomicAccess(const spirv::Module &module_state, const spirv::StatelessData &stateless_data, const Location &loc) const;
     bool ValidateShaderMultipleWaitQueues(const spirv::Module &module_state, const spirv::StatelessData &stateless_data, const Location &loc) const;
     bool ValidateAbortMessageSize(const spirv::Module& module_state, const spirv::StatelessData& stateless_data,

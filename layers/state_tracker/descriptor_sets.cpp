@@ -1243,7 +1243,6 @@ void vvl::AccelerationStructureDescriptor::WriteUpdate(DescriptorSet& set_state,
     if (acc_info_partition_nv) {
         // Partitioned AS are referenced by VkDeviceAddress, not by a handle, so there is no state object to track.
         is_partition_nv_ = true;
-        acc_partition_nv_ = acc_info_partition_nv->pAccelerationStructures[index];
         return;
     }
     is_partition_nv_ = false;
@@ -1269,7 +1268,6 @@ void vvl::AccelerationStructureDescriptor::CopyUpdate(DescriptorSet& set_state, 
     auto acc_desc = static_cast<const AccelerationStructureDescriptor&>(src);
     is_partition_nv_ = acc_desc.is_partition_nv_;
     if (is_partition_nv_) {
-        acc_partition_nv_ = acc_desc.acc_partition_nv_;
         return;
     }
     is_khr_ = acc_desc.is_khr_;
@@ -1521,8 +1519,6 @@ VkDeviceSize vvl::MutableDescriptor::GetEffectiveRange() const {
         return range_;
     }
 }
-
-std::shared_ptr<vvl::Tensor> vvl::MutableDescriptor::GetSharedTensor() const { return tensor_view_state_->tensor_state; }
 
 void vvl::MutableDescriptor::UpdateImageLayoutDrawState(vvl::CommandBuffer& cb_state) {
     const vvl::DescriptorClass active_class = ActiveClass();

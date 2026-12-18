@@ -529,7 +529,7 @@ bool CoreChecks::ValidateAccelerationVertex(VkFormat vertex_format, VkDeviceOrHo
 }
 
 bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
-    VkCommandBuffer cmd_buffer, uint32_t info_i, const VkAccelerationStructureBuildGeometryInfoKHR& info,
+    VkCommandBuffer cmd_buffer, const VkAccelerationStructureBuildGeometryInfoKHR& info,
     const VkAccelerationStructureBuildRangeInfoKHR* geometry_build_ranges, const Location& info_loc) const {
     bool skip = false;
 
@@ -1081,8 +1081,7 @@ bool CoreChecks::PreCallValidateCmdBuildAccelerationStructuresKHR(
             }
         }
 
-        skip |=
-            ValidateAccelerationStructureBuildGeometryInfoDevice(commandBuffer, info_i, info, ppBuildRangeInfos[info_i], info_loc);
+        skip |= ValidateAccelerationStructureBuildGeometryInfoDevice(commandBuffer, info, ppBuildRangeInfos[info_i], info_loc);
         skip |= ValidateAccelerationStructureBuildScratch(commandBuffer, info, ppBuildRangeInfos[info_i], info_loc);
     }
 
@@ -1409,7 +1408,7 @@ bool CoreChecks::PreCallValidateCmdBuildAccelerationStructuresIndirectKHR(VkComm
 
         skip |= ValidateAccelerationStructuresMemoryAlisasing(commandBuffer, infoCount, pInfos, info_i, error_obj);
 
-        skip |= ValidateAccelerationStructureBuildGeometryInfoDevice(commandBuffer, info_i, info, nullptr, info_loc);
+        skip |= ValidateAccelerationStructureBuildGeometryInfoDevice(commandBuffer, info, nullptr, info_loc);
         skip |= ValidateAccelerationStructureBuildScratch(commandBuffer, info, nullptr, info_loc);
     }
     return skip;
@@ -1525,7 +1524,7 @@ bool CoreChecks::PreCallValidateCmdWriteAccelerationStructuresPropertiesKHR(
 }
 
 bool CoreChecks::ValidateCopyAccelerationStructureInfoKHR(const VkCopyAccelerationStructureInfoKHR& as_info,
-                                                          const VulkanTypedHandle& handle, const Location& info_loc) const {
+                                                          const Location& info_loc) const {
     bool skip = false;
 
     auto src_as_state = Get<vvl::AccelerationStructureKHR>(as_info.src);
@@ -1609,7 +1608,7 @@ bool CoreChecks::PreCallValidateCmdCopyAccelerationStructureKHR(VkCommandBuffer 
     skip |= ValidateCmd(*cb_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateCopyAccelerationStructureInfoKHR(*pInfo, error_obj.handle, info_loc);
+    skip |= ValidateCopyAccelerationStructureInfoKHR(*pInfo, info_loc);
 
     return skip;
 }
@@ -1631,7 +1630,7 @@ bool CoreChecks::PreCallValidateCopyAccelerationStructureKHR(VkDevice device, Vk
                                       "VUID-vkCopyAccelerationStructureKHR-deferredOperation-03678");
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateCopyAccelerationStructureInfoKHR(*pInfo, error_obj.handle, info_loc);
+    skip |= ValidateCopyAccelerationStructureInfoKHR(*pInfo, info_loc);
 
     if (auto src_as_state = Get<vvl::AccelerationStructureKHR>(pInfo->src)) {
         const Location src_as_loc = info_loc.dot(Field::src);

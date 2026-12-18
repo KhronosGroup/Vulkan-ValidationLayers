@@ -536,7 +536,6 @@ class VideoSessionDeviceState {
     }
 
     uint32_t GetEncodeQualityLevel() const { return encode_.quality_level; }
-    const VideoEncodeRateControlState &GetRateControlState() const { return encode_.rate_control_state; }
 
     void Reset();
     void Activate(int32_t slot_index, const VideoPictureID &picture_id, const VideoPictureResource &res);

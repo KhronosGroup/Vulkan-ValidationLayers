@@ -97,9 +97,6 @@ struct VertexInputState : public PipelineLibraryState {
 
     // key is binding number
     vvl::unordered_map<uint32_t, VertexBindingState> bindings;
-
-    std::shared_ptr<VertexInputState> FromCreateInfo(const vvl::DeviceState &state,
-                                                     const vku::safe_VkGraphicsPipelineCreateInfo &create_info);
 };
 
 struct PreRasterState : public PipelineLibraryState {

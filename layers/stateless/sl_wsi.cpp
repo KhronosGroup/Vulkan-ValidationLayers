@@ -257,11 +257,6 @@ bool Device::manual_PreCallValidateReleaseSwapchainImagesKHR(VkDevice device, co
     return skip;
 }
 
-bool Device::manual_PreCallValidateReleaseSwapchainImagesEXT(VkDevice device, const VkReleaseSwapchainImagesInfoEXT* pReleaseInfo,
-                                                             const Context& context) const {
-    return manual_PreCallValidateReleaseSwapchainImagesKHR(device, pReleaseInfo, context);
-}
-
 bool Device::manual_PreCallValidateCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfoKHR* pCreateInfo,
                                                       const VkAllocationCallbacks* pAllocator, VkSwapchainKHR* pSwapchain,
                                                       const Context& context) const {
@@ -728,14 +723,6 @@ bool Device::manual_PreCallValidateGetCalibratedTimestampsKHR(VkDevice device, u
     }
 
     return skip;
-}
-
-bool Device::manual_PreCallValidateGetCalibratedTimestampsEXT(VkDevice device, uint32_t timestampCount,
-                                                              const VkCalibratedTimestampInfoKHR* pTimestampInfos,
-                                                              uint64_t* pTimestamps, uint64_t* pMaxDeviation,
-                                                              const Context& context) const {
-    return manual_PreCallValidateGetCalibratedTimestampsKHR(device, timestampCount, pTimestampInfos, pTimestamps, pMaxDeviation,
-                                                            context);
 }
 
 }  // namespace stateless

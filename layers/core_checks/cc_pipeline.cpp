@@ -45,8 +45,7 @@ bool CoreChecks::IsBeforeCtsVersion(uint32_t major, uint32_t minor, uint32_t sub
 }
 
 // This can be chained in the vkCreate*Pipelines() function or the VkPipelineShaderStageCreateInfo
-bool CoreChecks::ValidatePipelineRobustnessCreateInfo(const vvl::Pipeline& pipeline,
-                                                      const VkPipelineRobustnessCreateInfo& pipeline_robustness_info,
+bool CoreChecks::ValidatePipelineRobustnessCreateInfo(const VkPipelineRobustnessCreateInfo& pipeline_robustness_info,
                                                       const Location& loc) const {
     bool skip = false;
 
