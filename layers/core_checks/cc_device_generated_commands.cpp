@@ -509,7 +509,7 @@ bool CoreChecks::ValidateGeneratedCommandsShaderInfo(const LogObjectList objlist
 // |state_cb_state| is stateCommandBuffer for vkCmdPreprocessGeneratedCommandsEXT
 bool CoreChecks::ValidateGeneratedCommandsInfo(const vvl::CommandBuffer& cb_state, const vvl::CommandBuffer& state_cb_state,
                                                const vvl::IndirectCommandsLayout& indirect_commands_layout,
-                                               const VkGeneratedCommandsInfoEXT& generated_commands_info, bool preprocessed,
+                                               const VkGeneratedCommandsInfoEXT& generated_commands_info,
                                                const Location& info_loc) const {
     bool skip = false;
 
@@ -813,8 +813,7 @@ bool CoreChecks::PreCallValidateCmdExecuteGeneratedCommandsEXT(VkCommandBuffer c
         }
     }
 
-    skip |= ValidateGeneratedCommandsInfo(cb_state, cb_state, *indirect_commands_layout, *pGeneratedCommandsInfo, isPreprocessed,
-                                          info_loc);
+    skip |= ValidateGeneratedCommandsInfo(cb_state, cb_state, *indirect_commands_layout, *pGeneratedCommandsInfo, info_loc);
 
     // You can only have 1 "action token" so we know there is only a draw or dispatch or traceRay
     // If a VkIndirectExecutionSetEXT is not used, we can guarantee the pipeline/shaderObject being used.
@@ -928,8 +927,7 @@ bool CoreChecks::PreCallValidateCmdPreprocessGeneratedCommandsEXT(VkCommandBuffe
     skip |= ValidatePreprocessGeneratedCommandsStateCommandBuffer(cb_state, *state_cb_state, *indirect_commands_layout,
                                                                   *pGeneratedCommandsInfo, error_obj.location);
 
-    skip |= ValidateGeneratedCommandsInfo(cb_state, *state_cb_state, *indirect_commands_layout, *pGeneratedCommandsInfo, false,
-                                          info_loc);
+    skip |= ValidateGeneratedCommandsInfo(cb_state, *state_cb_state, *indirect_commands_layout, *pGeneratedCommandsInfo, info_loc);
 
     return skip;
 }

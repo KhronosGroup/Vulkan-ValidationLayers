@@ -3006,7 +3006,7 @@ bool CoreChecks::PreCallValidateCmdBindVertexBuffers3KHR(VkCommandBuffer command
             enabled_features.vertexAddressBindingUnrestricted);
 
         skip |= ValidateDeviceAddressCommands(commandBuffer, info.addressRange.address, info.addressRange.size, info.addressFlags,
-                                              error_obj.location.dot(Field::addressRange));
+                                              binding_info_loc.dot(Field::addressRange));
     }
     return skip;
 }

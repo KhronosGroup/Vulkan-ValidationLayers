@@ -448,7 +448,7 @@ struct StageInterfaceVariable : public VariableBase {
     static const Instruction &FindBaseType(StageInterfaceVariable &variable, const Module &module_state);
     static bool IsBuiltIn(const StageInterfaceVariable &variable, const Module &module_state);
     static std::vector<InterfaceSlot> GetInterfaceSlots(StageInterfaceVariable &variable, const Module &module_state);
-    static std::vector<spv::BuiltIn> GetBuiltInBlock(const StageInterfaceVariable &variable, const Module &module_state);
+    static std::vector<spv::BuiltIn> GetBuiltInBlock(const StageInterfaceVariable& variable);
     static uint32_t GetBuiltInComponents(const StageInterfaceVariable &variable, const Module &module_state);
 };
 
@@ -887,8 +887,7 @@ struct Module {
     uint32_t GetTypeBytesSize(const Instruction *insn) const;
     uint32_t GetBaseType(const Instruction *insn) const;
     const Instruction* GetBaseTypeInstruction(const Instruction* insn) const;
-    const Instruction *GetVariablePointerType(const spirv::Instruction &var_insn) const;
-    const Instruction *GetVariableDataType(const spirv::Instruction &var_insn) const;
+    const Instruction* GetVariablePointerType(const spirv::Instruction& var_insn) const;
     uint32_t GetTypeId(uint32_t id) const;
     uint32_t GetTexelComponentCount(const Instruction &insn) const;
     uint32_t GetFlattenArraySize(const Instruction &insn) const;

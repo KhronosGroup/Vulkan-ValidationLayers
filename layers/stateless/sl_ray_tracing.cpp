@@ -1118,9 +1118,7 @@ bool Device::ValidateAccelerationStructureGeometry(const Context& context, const
     return skip;
 }
 
-bool Device::ValidateAccelerationStructureGeometryHost(const Context& context,
-                                                       const VkAccelerationStructureBuildGeometryInfoKHR& info,
-                                                       const VkAccelerationStructureGeometryKHR& geom,
+bool Device::ValidateAccelerationStructureGeometryHost(const Context& context, const VkAccelerationStructureGeometryKHR& geom,
                                                        const Location& geometry_ptr_loc) const {
     bool skip = false;
     const Location geometry_loc = geometry_ptr_loc.dot(Field::geometry);
@@ -1721,7 +1719,7 @@ bool Device::manual_PreCallValidateBuildAccelerationStructuresKHR(
             const VkAccelerationStructureGeometryKHR& geometry = rt::GetGeometry(info, geom_i);
             const Location geometry_ptr_loc = info_loc.dot(info.pGeometries ? Field::pGeometries : Field::ppGeometries, geom_i);
             skip |= ValidateAccelerationStructureGeometry(context, info, geometry, geometry_ptr_loc);
-            skip |= ValidateAccelerationStructureGeometryHost(context, info, geometry, geometry_ptr_loc);
+            skip |= ValidateAccelerationStructureGeometryHost(context, geometry, geometry_ptr_loc);
         }
     }
     return skip;

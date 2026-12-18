@@ -58,20 +58,6 @@ bool CoreChecks::VerifyBoundMemoryIsValid(const vvl::DeviceMemory* memory_state,
     return skip;
 }
 
-bool CoreChecks::VerifyBoundMemoryIsDeviceVisible(const vvl::DeviceMemory* memory_state, const LogObjectList& objlist,
-                                                  const VulkanTypedHandle& typed_handle, const Location& loc,
-                                                  const char* vuid) const {
-    bool result = false;
-    if (memory_state) {
-        if ((phys_dev_mem_props.memoryTypes[memory_state->allocate_info.memoryTypeIndex].propertyFlags &
-             VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) == 0) {
-            result |= LogError(vuid, objlist, loc, "(%s) used with memory that is not device visible.",
-                               FormatHandle(typed_handle).c_str());
-        }
-    }
-    return result;
-}
-
 // Check to see if memory was ever bound to this image
 bool CoreChecks::ValidateMemoryIsBoundToImage(const LogObjectList& objlist, const vvl::Image& image_state, const Location& loc,
                                               const char* vuid) const {

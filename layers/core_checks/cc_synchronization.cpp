@@ -1278,8 +1278,7 @@ bool CoreChecks::ValidateRenderPassBarriers(const Location& outer_loc, const vvl
                                             VkPipelineStageFlags src_stage_mask, VkPipelineStageFlags dst_stage_mask,
                                             VkDependencyFlags dependency_flags, uint32_t mem_barrier_count,
                                             const VkMemoryBarrier* mem_barriers, uint32_t buffer_mem_barrier_count,
-                                            const VkBufferMemoryBarrier* buffer_mem_barriers, uint32_t image_mem_barrier_count,
-                                            const VkImageMemoryBarrier* image_barriers) const {
+                                            uint32_t image_mem_barrier_count, const VkImageMemoryBarrier* image_barriers) const {
     bool skip = false;
     const vvl::RenderPass* rp_state = cb_state.active_render_pass.get();
     ASSERT_AND_RETURN_SKIP(rp_state);
@@ -1418,7 +1417,7 @@ bool CoreChecks::ValidateStageMasksAgainstQueueCapabilities(const LogObjectList&
 
     for (const auto& entry : metaFlags) {
         if (((entry.first & stage_mask) != 0) && ((entry.second & queue_flags) == 0)) {
-            const auto& vuid = vvl::GetStageQueueCapVUID(stage_mask_loc, entry.first);
+            const auto& vuid = vvl::GetStageQueueCapVUID(stage_mask_loc);
             skip |= LogError(vuid, objlist, stage_mask_loc,
                              "(%s) is not compatible with the queue family properties (%s) of this command buffer.",
                              sync_utils::StringPipelineStageFlags(entry.first).c_str(), string_VkQueueFlags(queue_flags).c_str());
@@ -1437,7 +1436,7 @@ bool CoreChecks::ValidateStageMasksAgainstQueueCapabilities(const LogObjectList&
     for (size_t i = 0; i < sizeof(bad_flags) * 8; i++) {
         VkPipelineStageFlags2KHR bit = (1ULL << i) & bad_flags;
         if (bit) {
-            const auto& vuid = vvl::GetStageQueueCapVUID(stage_mask_loc, bit);
+            const auto& vuid = vvl::GetStageQueueCapVUID(stage_mask_loc);
             skip |= LogError(vuid, objlist, stage_mask_loc,
                              "(%s) is not compatible with the queue family properties (%s) of this command buffer.",
                              sync_utils::StringPipelineStageFlags(bit).c_str(), string_VkQueueFlags(queue_flags).c_str());
@@ -1502,8 +1501,7 @@ bool CoreChecks::ValidateAccessMask(const LogObjectList& objlist, const Location
             must_include_stages |= VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_COPY_BIT_KHR;
         }
         if ((stage_mask & must_include_stages) == 0) {
-            // Select right vuid based on enabled extensions
-            const auto& vuid = vvl::GetAccessMaskRayQueryVUIDSelector(access_mask_loc, extensions);
+            const auto& vuid = vvl::GetAccessMaskRayQueryVUIDSelector(access_mask_loc);
             skip |= LogError(vuid, objlist, stage_mask_loc,
                              "(%s) is missing a required stage for VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR in %s.",
                              sync_utils::StringPipelineStageFlags(stage_mask).c_str(), access_mask_loc.Fields().c_str());
@@ -1766,8 +1764,8 @@ bool CoreChecks::PreCallValidateCmdPipelineBarrier(
     skip |= ValidateCmd(*cb_state, error_obj.location);
     if (cb_state->active_render_pass && !cb_state->active_render_pass->UsesDynamicRendering()) {
         skip |= ValidateRenderPassBarriers(error_obj.location, *cb_state, srcStageMask, dstStageMask, dependencyFlags,
-                                           memoryBarrierCount, pMemoryBarriers, bufferMemoryBarrierCount, pBufferMemoryBarriers,
-                                           imageMemoryBarrierCount, pImageMemoryBarriers);
+                                           memoryBarrierCount, pMemoryBarriers, bufferMemoryBarrierCount, imageMemoryBarrierCount,
+                                           pImageMemoryBarriers);
         if (skip) return true;  // Early return to avoid redundant errors from below calls
     } else {
         if (dependencyFlags & VK_DEPENDENCY_VIEW_LOCAL_BIT) {
@@ -2476,8 +2474,7 @@ bool CoreChecks::ValidateHostStage(const LogObjectList& objlist, const Location&
     return skip;
 }
 
-void CoreChecks::RecordBarrierValidationInfo(const Location& barrier_loc, vvl::CommandBuffer& cb_state,
-                                             const BufferBarrier& barrier,
+void CoreChecks::RecordBarrierValidationInfo(vvl::CommandBuffer& cb_state, const BufferBarrier& barrier,
                                              QFOTransferBarrierSets<QFOBufferTransferBarrier>& barrier_sets) {
     if (IsOwnershipTransfer(barrier)) {
         BufferBarrier adjusted_barrier = barrier;
@@ -2499,7 +2496,7 @@ void CoreChecks::RecordBarrierValidationInfo(const Location& barrier_loc, vvl::C
     }
 }
 
-void CoreChecks::RecordBarrierValidationInfo(const Location& barrier_loc, vvl::CommandBuffer& cb_state, const ImageBarrier& barrier,
+void CoreChecks::RecordBarrierValidationInfo(vvl::CommandBuffer& cb_state, const ImageBarrier& barrier,
                                              const vvl::Image& image_state,
                                              QFOTransferBarrierSets<QFOImageTransferBarrier>& barrier_sets) {
     if (IsOwnershipTransfer(barrier)) {
@@ -2887,7 +2884,7 @@ bool CoreChecks::ValidateDependencyInfo(const LogObjectList& objects, const Loca
         for (uint32_t i = 0; i < tensor_barrier_dep_info->tensorMemoryBarrierCount; ++i) {
             const Location barrier_loc = tensor_dep_info_loc.dot(Struct::VkTensorMemoryBarrierARM, Field::pTensorMemoryBarriers, i);
             const TensorBarrier barrier(tensor_barrier_dep_info->pTensorMemoryBarriers[i]);
-            skip |= ValidateTensorBarrier(objects, barrier_loc, cb_state, barrier);
+            skip |= ValidateTensorBarrier(objects, barrier_loc, barrier);
         }
     }
 
@@ -3008,7 +3005,7 @@ bool CoreChecks::IsDynamicRenderingImageUsageValid(VkImageUsageFlags2KHR image_u
 bool CoreChecks::ValidateDynamicRenderingBarriers(const LogObjectList& objlist, const Location& outer_loc,
                                                   const VkDependencyInfo& dep_info) const {
     bool skip = false;
-    skip |= ValidateDynamicRenderingBarriersCommon(objlist, outer_loc, dep_info.dependencyFlags, dep_info.bufferMemoryBarrierCount,
+    skip |= ValidateDynamicRenderingBarriersCommon(objlist, outer_loc, dep_info.bufferMemoryBarrierCount,
                                                    dep_info.imageMemoryBarrierCount);
 
     for (uint32_t i = 0; i < dep_info.memoryBarrierCount; ++i) {
@@ -3053,7 +3050,7 @@ bool CoreChecks::ValidateDynamicRenderingBarriers(const LogObjectList& objlist, 
                                                   uint32_t image_barrier_count, const VkImageMemoryBarrier* image_barriers,
                                                   VkPipelineStageFlags src_stage_mask, VkPipelineStageFlags dst_stage_mask) const {
     bool skip = false;
-    skip |= ValidateDynamicRenderingBarriersCommon(objlist, outer_loc, dependency_flags, buffer_barrier_count, image_barrier_count);
+    skip |= ValidateDynamicRenderingBarriersCommon(objlist, outer_loc, buffer_barrier_count, image_barrier_count);
     skip |= ValidateDynamicRenderingPipelineStage(objlist, outer_loc.dot(Field::srcStageMask), src_stage_mask, dependency_flags);
     skip |= ValidateDynamicRenderingPipelineStage(objlist, outer_loc.dot(Field::dstStageMask), dst_stage_mask, dependency_flags);
 
@@ -3097,8 +3094,7 @@ bool CoreChecks::ValidateRenderPassBarrierQueueFamilies(const LogObjectList& obj
 }
 
 bool CoreChecks::ValidateDynamicRenderingBarriersCommon(const LogObjectList& objlist, const Location& outer_loc,
-                                                        VkDependencyFlags dependency_flags, uint32_t buffer_barrier_count,
-                                                        uint32_t image_barrier_count) const {
+                                                        uint32_t buffer_barrier_count, uint32_t image_barrier_count) const {
     bool skip = false;
 
     // Check shader tile image features
@@ -3203,7 +3199,7 @@ bool CoreChecks::ValidateTensorQueueFamilyIndex(uint32_t src_q, uint32_t dst_q, 
 }
 
 bool CoreChecks::ValidateTensorBarrier(const LogObjectList& objlist, const Location& barrier_loc,
-                                       const vvl::CommandBuffer& cb_state, const TensorBarrier& barrier) const {
+                                       const TensorBarrier& barrier) const {
     bool skip = false;
     auto tensor_state_ptr = Get<vvl::Tensor>(barrier.tensor);
     ASSERT_AND_RETURN_SKIP(tensor_state_ptr);

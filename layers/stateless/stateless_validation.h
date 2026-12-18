@@ -283,8 +283,8 @@ class Context {
 
     // helper to implement validation of both 32 bit and 64 bit flags.
     template <typename FlagTypedef>
-    bool ValidateFlagsImplementation(const Location &loc, vvl::FlagBitmask flag_bitmask, FlagTypedef all_flags, FlagTypedef value,
-                                     const FlagType flag_type, const char *vuid, const char *flags_zero_vuid = nullptr) const;
+    bool ValidateFlagsImplementation(const Location& loc, vvl::FlagBitmask flag_bitmask, FlagTypedef value,
+                                     const FlagType flag_type, const char* vuid, const char* flags_zero_vuid = nullptr) const;
 
     bool ValidateFlags(const Location &loc, vvl::FlagBitmask flag_bitmask, VkFlags all_flags, VkFlags value,
                        const FlagType flag_type, const char *vuid, const char *flags_zero_vuid = nullptr,
@@ -542,13 +542,13 @@ class Device : public vvl::BaseDevice {
 
     bool manual_PreCallValidateCreateImage(VkDevice device, const VkImageCreateInfo* pCreateInfo,
                                            const VkAllocationCallbacks* pAllocator, VkImage* pImage, const Context& context) const;
-    bool ValidateCreateImageSparse(const VkImageCreateInfo& create_info, const Location& create_info_loc,
-                                   const VkImageCreateFlags2KHR create_flags, const Location& create_flags_loc,
-                                   const VkImageCreateFlags2KHR usage, const Location& usage_loc) const;
-    bool ValidateCreateImageFragmentShadingRate(const VkImageCreateInfo& create_info, const Location& create_info_loc,
-                                                const VkImageUsageFlags2KHR usage, const Location& usage_loc) const;
-    bool ValidateCreateImageCornerSampled(const VkImageCreateInfo& create_info, const Location& create_info_loc,
-                                          const VkImageCreateFlags2KHR create_flags, const Location& create_flags_loc) const;
+    bool ValidateCreateImageSparse(const VkImageCreateInfo& create_info, const VkImageCreateFlags2KHR create_flags,
+                                   const Location& create_flags_loc, const VkImageCreateFlags2KHR usage,
+                                   const Location& usage_loc) const;
+    bool ValidateCreateImageFragmentShadingRate(const VkImageCreateInfo& create_info, const VkImageUsageFlags2KHR usage,
+                                                const Location& usage_loc) const;
+    bool ValidateCreateImageCornerSampled(const VkImageCreateInfo& create_info, const VkImageCreateFlags2KHR create_flags,
+                                          const Location& create_flags_loc) const;
     bool ValidateCreateImageStencilUsage(const VkImageCreateInfo& create_info, const Location& create_info_loc,
                                          const VkImageUsageFlags2KHR usage, const Location& usage_loc) const;
     bool ValidateCreateImageCompressionControl(const Context& context, const VkImageCreateInfo& create_info,
@@ -799,10 +799,8 @@ class Device : public vvl::BaseDevice {
     bool manual_PreCallValidateCreateSwapchainKHR(VkDevice device, const VkSwapchainCreateInfoKHR *pCreateInfo,
                                                   const VkAllocationCallbacks *pAllocator, VkSwapchainKHR *pSwapchain,
                                                   const Context &context) const;
-    bool manual_PreCallValidateReleaseSwapchainImagesKHR(VkDevice device, const VkReleaseSwapchainImagesInfoKHR *pReleaseInfo,
-                                                         const Context &context) const;
-    bool manual_PreCallValidateReleaseSwapchainImagesEXT(VkDevice device, const VkReleaseSwapchainImagesInfoEXT *pReleaseInfo,
-                                                         const Context &context) const;
+    bool manual_PreCallValidateReleaseSwapchainImagesKHR(VkDevice device, const VkReleaseSwapchainImagesInfoKHR* pReleaseInfo,
+                                                         const Context& context) const;
     bool manual_PreCallValidateCreateSharedSwapchainsKHR(VkDevice device, uint32_t swapchainCount,
                                                          const VkSwapchainCreateInfoKHR *pCreateInfos,
                                                          const VkAllocationCallbacks *pAllocator, VkSwapchainKHR *pSwapchains,
@@ -916,13 +914,8 @@ class Device : public vvl::BaseDevice {
                                                              const Context& context) const;
 
     bool manual_PreCallValidateCmdEndTransformFeedbackEXT(VkCommandBuffer commandBuffer, uint32_t firstCounterBuffer,
-                                                          uint32_t counterBufferCount, const VkBuffer *pCounterBuffers,
-                                                          const VkDeviceSize *pCounterBufferOffsets, const Context &context) const;
-
-    bool manual_PreCallValidateCmdDrawIndirectByteCountEXT(VkCommandBuffer commandBuffer, uint32_t instanceCount,
-                                                           uint32_t firstInstance, VkBuffer counterBuffer,
-                                                           VkDeviceSize counterBufferOffset, uint32_t counterOffset,
-                                                           uint32_t vertexStride, const Context &context) const;
+                                                          uint32_t counterBufferCount, const VkBuffer* pCounterBuffers,
+                                                          const VkDeviceSize* pCounterBufferOffsets, const Context& context) const;
     bool ValidateDrawIndirect2Info(VkCommandBuffer commandBuffer, const VkDrawIndirect2InfoKHR& info, const Location& info_loc,
                                    const Context& context) const;
     bool manual_PreCallValidateCmdDrawIndirect2KHR(VkCommandBuffer commandBuffer, const VkDrawIndirect2InfoKHR* pInfo,
@@ -1109,8 +1102,7 @@ class Device : public vvl::BaseDevice {
     bool ValidateAccelerationStructureGeometry(const Context& context, const VkAccelerationStructureBuildGeometryInfoKHR& info,
                                                const VkAccelerationStructureGeometryKHR& geom,
                                                const Location& geometry_ptr_loc) const;
-    bool ValidateAccelerationStructureGeometryHost(const Context& context, const VkAccelerationStructureBuildGeometryInfoKHR& info,
-                                                   const VkAccelerationStructureGeometryKHR& geom,
+    bool ValidateAccelerationStructureGeometryHost(const Context& context, const VkAccelerationStructureGeometryKHR& geom,
                                                    const Location& geometry_ptr_loc) const;
     bool ValidateAccelerationStructureGeometryDevice(const Context& context, const VkAccelerationStructureGeometryKHR& geom,
                                                      const Location& geometry_ptr_loc) const;
@@ -1408,13 +1400,9 @@ class Device : public vvl::BaseDevice {
         const Context &context) const;
 
     bool manual_PreCallValidateGetCalibratedTimestampsKHR(VkDevice device, uint32_t timestampCount,
-                                                          const VkCalibratedTimestampInfoKHR *pTimestampInfos,
-                                                          uint64_t *pTimestamps, uint64_t *pMaxDeviation,
-                                                          const Context &context) const;
-    bool manual_PreCallValidateGetCalibratedTimestampsEXT(VkDevice device, uint32_t timestampCount,
-                                                          const VkCalibratedTimestampInfoKHR *pTimestampInfos,
-                                                          uint64_t *pTimestamps, uint64_t *pMaxDeviation,
-                                                          const Context &context) const;
+                                                          const VkCalibratedTimestampInfoKHR* pTimestampInfos,
+                                                          uint64_t* pTimestamps, uint64_t* pMaxDeviation,
+                                                          const Context& context) const;
     bool manual_PreCallValidateCreatePrivateDataSlot(VkDevice device, const VkPrivateDataSlotCreateInfo* pCreateInfo,
                                                      const VkAllocationCallbacks* pAllocator, VkPrivateDataSlot* pPrivateDataSlot,
                                                      const Context& context) const;

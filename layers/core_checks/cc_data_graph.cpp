@@ -129,8 +129,7 @@ bool CoreChecks::ValidateDataGraphPipelineBuiltinModelCreateInfo(const VkDataGra
 
 bool CoreChecks::ValidateDataGraphPipelineShaderModuleCreateInfo(VkDevice device,
                                                                  const VkDataGraphPipelineShaderModuleCreateInfoARM& dg_shader_ci,
-                                                                 const Location& dg_shader_ci_loc,
-                                                                 const vvl::Pipeline& pipeline) const {
+                                                                 const Location& dg_shader_ci_loc) const {
     bool skip = false;
 
     if (auto module_state = Get<vvl::ShaderModule>(dg_shader_ci.module)) {
@@ -146,14 +145,14 @@ bool CoreChecks::ValidateDataGraphPipelineShaderModuleCreateInfo(VkDevice device
 
     for (uint32_t j = 0; j < dg_shader_ci.constantCount; j++) {
         skip |= ValidateTensorSemiStructuredSparsityInfo(device, dg_shader_ci.pConstants[j],
-                                                         dg_shader_ci_loc.dot(Field::pConstants, j), pipeline);
+                                                         dg_shader_ci_loc.dot(Field::pConstants, j));
     }
 
     return skip;
 }
 
 bool CoreChecks::ValidateDataGraphPipelineCreateInfo(VkDevice device, const VkDataGraphPipelineCreateInfoARM& create_info,
-                                                     const Location& create_info_loc, const vvl::Pipeline& pipeline) const {
+                                                     const Location& create_info_loc) const {
     bool skip = false;
 
     if (const auto* pipeline_feedback = vku::FindStructInPNextChain<VkPipelineCreationFeedbackCreateInfo>(create_info.pNext)) {
@@ -200,7 +199,7 @@ bool CoreChecks::ValidateDataGraphPipelineCreateInfo(VkDevice device, const VkDa
 }
 
 bool CoreChecks::ValidateTensorSemiStructuredSparsityInfo(VkDevice device, const VkDataGraphPipelineConstantARM& constant,
-                                                          const Location& constant_loc, const vvl::Pipeline& pipeline) const {
+                                                          const Location& constant_loc) const {
     bool skip = false;
 
     const auto* sparsity =
@@ -639,7 +638,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelinesARM(VkDevice device, VkD
             }
 
             // remaining checks for shader module: create info and spirv
-            skip |= ValidateDataGraphPipelineShaderModuleCreateInfo(device, *dg_shader_ci, dg_shader_ci_loc, *pipeline);
+            skip |= ValidateDataGraphPipelineShaderModuleCreateInfo(device, *dg_shader_ci, dg_shader_ci_loc);
             skip |= ValidateDataGraphPipelineShaderModuleSpirv(device, create_info, create_info_loc, *dg_shader_ci, *pipeline);
         } else if (dg_pipeline_identifier_ci) {
             // TODO: add here validation for datagraph defined as cache object
@@ -666,7 +665,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelinesARM(VkDevice device, VkD
             }
         }
         // common checks
-        skip |= ValidateDataGraphPipelineCreateInfo(device, create_info, create_info_loc, *pipeline);
+        skip |= ValidateDataGraphPipelineCreateInfo(device, create_info, create_info_loc);
 
         if ((create_info.flags & VK_PIPELINE_CREATE_2_PROTECTED_ACCESS_ONLY_BIT_EXT) &&
             vku::FindStructInPNextChain<VkDataGraphPipelineNeuralStatisticsCreateInfoARM>(create_info.pNext)) {

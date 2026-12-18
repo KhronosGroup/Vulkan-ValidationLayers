@@ -1079,7 +1079,7 @@ static const auto& GetLocation2VUIDMap() {
     return Location2VUID;
 }
 
-const std::string& GetAccessMaskRayQueryVUIDSelector(const Location& loc, const DeviceExtensions& device_extensions) {
+const std::string& GetAccessMaskRayQueryVUIDSelector(const Location& loc) {
     // At first try exact match: VUID for specific parameter (struct + field) of specific function
     const Key key_full(loc.function, loc.structure, loc.field);
     if (auto it = GetLocation2VUIDMap().find(key_full); it != GetLocation2VUIDMap().end()) {
@@ -1132,8 +1132,7 @@ const std::vector<Entry>& GetQueueCapErrors() {
     return kQueueCapErrors;
 }
 
-const std::string& GetStageQueueCapVUID(const Location& loc, VkPipelineStageFlags2 bit) {
-    // no per-bit lookups needed
+const std::string& GetStageQueueCapVUID(const Location& loc) {
     const auto& result = FindVUID(loc, GetQueueCapErrors());
     if (result.empty()) {
         static const std::string unhandled("UNASSIGNED-CoreChecks-unhandled-queue-capabilities");

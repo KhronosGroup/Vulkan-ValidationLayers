@@ -213,8 +213,7 @@ class BestPractices : public vvl::DeviceProxy {
     bool ValidateComputeShaderAmd(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
                                   const Location& loc) const;
 
-    bool CheckDependencyInfo(const LogObjectList& objlist, const Location& dep_loc, const VkDependencyInfo& dep_info,
-                             VkCommandBuffer commandBuffer) const;
+    bool CheckDependencyInfo(const Location& dep_loc, const VkDependencyInfo& dep_info, VkCommandBuffer commandBuffer) const;
     bool PreCallValidateQueueSubmit(VkQueue queue, uint32_t submitCount, const VkSubmitInfo* pSubmits, VkFence fence,
                                     const ErrorObject& error_obj) const override;
     bool PreCallValidateQueueSubmit2KHR(VkQueue queue, uint32_t submitCount, const VkSubmitInfo2KHR* pSubmits, VkFence fence,

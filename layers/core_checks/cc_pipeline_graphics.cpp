@@ -169,7 +169,7 @@ bool CoreChecks::ValidateGraphicsPipeline(const vvl::Pipeline& pipeline, const v
     }
 
     if (const auto* pipeline_robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pipeline_pnext)) {
-        skip |= ValidatePipelineRobustnessCreateInfo(pipeline, *pipeline_robustness_info, create_info_loc);
+        skip |= ValidatePipelineRobustnessCreateInfo(*pipeline_robustness_info, create_info_loc);
     }
 
     if (const auto* fragment_shading_rate_state =
@@ -3664,9 +3664,9 @@ bool CoreChecks::ValidateDrawPipelineDynamicRenderpass(const LastBound& last_bou
                                                                        loc);
     }
 
-    skip |= ValidateDrawPipelineDynamicRenderpassNonInherited(last_bound_state, pipeline, rp_state, loc);
+    skip |= ValidateDrawPipelineDynamicRenderpassNonInherited(last_bound_state, rp_state, loc);
     skip |= ValidateDrawPipelineDynamicRenderpassLegacyDithering(last_bound_state, pipeline, rp_state, loc);
-    skip |= ValidateDrawPipelineDynamicRenderpassSampleCount(last_bound_state, pipeline, rp_state, loc);
+    skip |= ValidateDrawPipelineDynamicRenderpassSampleCount(last_bound_state, pipeline, loc);
     // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/11644
     // skip |= ValidateDrawPipelineDynamicRenderingAttachmentFlags(last_bound_state, pipeline, rp_state, loc);
     return skip;
@@ -3770,7 +3770,7 @@ bool CoreChecks::ValidateDrawPipelineDynamicRenderpassDepthStencil(const LastBou
     return skip;
 }
 
-bool CoreChecks::ValidateDrawPipelineDynamicRenderpassNonInherited(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
+bool CoreChecks::ValidateDrawPipelineDynamicRenderpassNonInherited(const LastBound& last_bound_state,
                                                                    const vvl::RenderPass& rp_state, const Location& loc) const {
     bool skip = false;
     // See https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/10761
@@ -4156,7 +4156,7 @@ bool CoreChecks::ValidateDrawPipelineDynamicRenderpassLegacyDithering(const Last
 }
 
 bool CoreChecks::ValidateDrawPipelineDynamicRenderpassSampleCount(const LastBound& last_bound_state, const vvl::Pipeline& pipeline,
-                                                                  const vvl::RenderPass& rp_state, const Location& loc) const {
+                                                                  const Location& loc) const {
     bool skip = false;
     const vvl::CommandBuffer& cb_state = last_bound_state.cb_state;
     auto& cb_sub_state = core::SubState(cb_state);

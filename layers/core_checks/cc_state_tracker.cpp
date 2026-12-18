@@ -746,9 +746,8 @@ void CommandBufferSubState::RecordBarriers(uint32_t buffer_barrier_count, const 
                                            VkPipelineStageFlags src_stage_mask, VkPipelineStageFlags dst_stage_mask,
                                            const Location& loc) {
     for (uint32_t i = 0; i < buffer_barrier_count; i++) {
-        Location barrier_loc(loc.function, vvl::Struct::VkBufferMemoryBarrier, vvl::Field::pBufferMemoryBarriers, i);
         const BufferBarrier barrier(buffer_barriers[i], src_stage_mask, dst_stage_mask);
-        validator.RecordBarrierValidationInfo(barrier_loc, base, barrier, qfo_transfer_buffer_barriers);
+        validator.RecordBarrierValidationInfo(base, barrier, qfo_transfer_buffer_barriers);
     }
     for (uint32_t i = 0; i < image_barrier_count; i++) {
         auto image_state = base.dev_data.Get<vvl::Image>(image_barriers[i].image);
@@ -756,7 +755,7 @@ void CommandBufferSubState::RecordBarriers(uint32_t buffer_barrier_count, const 
 
         Location barrier_loc(loc.function, vvl::Struct::VkImageMemoryBarrier, vvl::Field::pImageMemoryBarriers, i);
         const ImageBarrier img_barrier(image_barriers[i], src_stage_mask, dst_stage_mask);
-        validator.RecordBarrierValidationInfo(barrier_loc, base, img_barrier, *image_state, qfo_transfer_image_barriers);
+        validator.RecordBarrierValidationInfo(base, img_barrier, *image_state, qfo_transfer_image_barriers);
         validator.RecordTransitionImageLayout(base, img_barrier, *image_state);
         validator.EnqueueValidateImageBarrierAttachment(barrier_loc, *this, img_barrier);
     }
@@ -772,9 +771,8 @@ void CommandBufferSubState::RecordBarriers(uint32_t buffer_barrier_count, const 
 
 void CommandBufferSubState::RecordBarriers2(const VkDependencyInfo& dep_info, const Location& loc) {
     for (uint32_t i = 0; i < dep_info.bufferMemoryBarrierCount; i++) {
-        Location barrier_loc(loc.function, vvl::Struct::VkBufferMemoryBarrier2, vvl::Field::pBufferMemoryBarriers, i);
         const BufferBarrier barrier(dep_info.pBufferMemoryBarriers[i]);
-        validator.RecordBarrierValidationInfo(barrier_loc, base, barrier, qfo_transfer_buffer_barriers);
+        validator.RecordBarrierValidationInfo(base, barrier, qfo_transfer_buffer_barriers);
     }
     for (uint32_t i = 0; i < dep_info.imageMemoryBarrierCount; i++) {
         auto image_state = base.dev_data.Get<vvl::Image>(dep_info.pImageMemoryBarriers[i].image);
@@ -782,7 +780,7 @@ void CommandBufferSubState::RecordBarriers2(const VkDependencyInfo& dep_info, co
 
         Location barrier_loc(loc.function, vvl::Struct::VkImageMemoryBarrier2, vvl::Field::pImageMemoryBarriers, i);
         const ImageBarrier img_barrier(dep_info.pImageMemoryBarriers[i]);
-        validator.RecordBarrierValidationInfo(barrier_loc, base, img_barrier, *image_state, qfo_transfer_image_barriers);
+        validator.RecordBarrierValidationInfo(base, img_barrier, *image_state, qfo_transfer_image_barriers);
         validator.RecordTransitionImageLayout(base, img_barrier, *image_state);
         validator.EnqueueValidateImageBarrierAttachment(barrier_loc, *this, img_barrier);
     }

@@ -366,8 +366,7 @@ bool Device::ValidateAnonymousObject(uint64_t object, VkObjectType core_object_t
     return tracker.CheckObjectValidity(typed_handle, true, invalid_handle_vuid, wrong_parent_vuid, loc);
 }
 
-void Device::AllocateCommandBuffer(const VkCommandPool command_pool, const VkCommandBuffer command_buffer,
-                                   VkCommandBufferLevel level, const Location& loc) {
+void Device::AllocateCommandBuffer(const VkCommandPool command_pool, const VkCommandBuffer command_buffer, const Location& loc) {
     tracker.CreateObject(command_buffer, kVulkanObjectTypeCommandBuffer, nullptr, loc, command_pool);
 }
 
@@ -1069,8 +1068,7 @@ void Device::PostCallRecordAllocateCommandBuffers(VkDevice device, const VkComma
         return;
     }
     for (uint32_t i = 0; i < pAllocateInfo->commandBufferCount; i++) {
-        AllocateCommandBuffer(pAllocateInfo->commandPool, pCommandBuffers[i], pAllocateInfo->level,
-                              record_obj.location.dot(Field::pCommandBuffers, i));
+        AllocateCommandBuffer(pAllocateInfo->commandPool, pCommandBuffers[i], record_obj.location.dot(Field::pCommandBuffers, i));
     }
 }
 

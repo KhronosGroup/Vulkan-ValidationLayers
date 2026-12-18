@@ -1051,7 +1051,7 @@ void DeviceState::PostCallRecordCmdCopyMemoryKHR(VkCommandBuffer commandBuffer, 
     }
 
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    cb_state->RecordCopyMemory(pCopyMemoryInfo->regionCount, pCopyMemoryInfo->pRegions, record_obj.location);
+    cb_state->RecordCopyMemory(record_obj.location);
     for (uint32_t i = 0; i < pCopyMemoryInfo->regionCount; ++i) {
         TrackDeviceAddressRange(*cb_state, pCopyMemoryInfo->pRegions[i].srcRange.address,
                                 pCopyMemoryInfo->pRegions[i].srcRange.size, VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT);
@@ -2315,8 +2315,7 @@ std::shared_ptr<Pipeline> DeviceState::CreateGraphicsPipelineState(const VkGraph
                                                                    std::shared_ptr<const RenderPass>&& render_pass,
                                                                    std::shared_ptr<const PipelineLayout>&& layout,
                                                                    std::vector<spirv::StatelessData>& stateless_data) const {
-    return std::make_shared<Pipeline>(*this, create_info, std::move(pipeline_cache), std::move(render_pass), std::move(layout),
-                                      &stateless_data);
+    return std::make_shared<Pipeline>(*this, create_info, std::move(pipeline_cache), std::move(render_pass), &stateless_data);
 }
 
 // PreCallValidate used here to have a single global spot to build the vvl::Pipeline object so we can use it right away
@@ -3473,7 +3472,6 @@ void DeviceState::PostCallRecordCmdBindVertexBuffers(VkCommandBuffer commandBuff
                                                      const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
     cb_state->RecordCommand(record_obj.location);
-    cb_state->bind_vertex_buffer_3_used = false;
 
     for (uint32_t i = 0; i < bindingCount; ++i) {
         auto buffer_state = Get<Buffer>(pBuffers[i]);
@@ -3671,8 +3669,7 @@ void DeviceState::PostCallRecordCmdCopyQueryPoolResultsToMemoryKHR(VkCommandBuff
                                                                    VkQueryResultFlags queryResultFlags,
                                                                    const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    cb_state->RecordCopyQueryPoolResultsToMemory(queryPool, firstQuery, queryCount, pDstRange, dstFlags, queryResultFlags,
-                                                 record_obj.location);
+    cb_state->RecordCopyQueryPoolResultsToMemory(queryPool, firstQuery, queryCount, queryResultFlags, record_obj.location);
     TrackDeviceAddressRange(*cb_state, pDstRange->address, pDstRange->size, VK_BUFFER_USAGE_2_TRANSFER_DST_BIT);
 }
 
@@ -4766,8 +4763,8 @@ void DeviceState::PostCallRecordCreateSharedSwapchainsKHR(VkDevice device, uint3
     }
 }
 
-void DeviceState::RecordAcquireNextImageState(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore,
-                                              VkFence fence, uint32_t* pImageIndex, const RecordObject& record_obj) {
+void DeviceState::RecordAcquireNextImageState(VkDevice device, VkSwapchainKHR swapchain, VkSemaphore semaphore, VkFence fence,
+                                              uint32_t* pImageIndex, const RecordObject& record_obj) {
     auto fence_state = Get<Fence>(fence);
     if (fence_state) {
         // Treat as inflight since it is valid to wait on this fence, even in cases where it is technically a temporary
@@ -4805,7 +4802,7 @@ void DeviceState::PostCallRecordAcquireNextImageKHR(VkDevice device, VkSwapchain
     if ((VK_SUCCESS != record_obj.result) && (VK_SUBOPTIMAL_KHR != record_obj.result)) {
         return;
     }
-    RecordAcquireNextImageState(device, swapchain, timeout, semaphore, fence, pImageIndex, record_obj);
+    RecordAcquireNextImageState(device, swapchain, semaphore, fence, pImageIndex, record_obj);
 }
 
 void DeviceState::PostCallRecordAcquireNextImage2KHR(VkDevice device, const VkAcquireNextImageInfoKHR* pAcquireInfo,
@@ -4816,8 +4813,8 @@ void DeviceState::PostCallRecordAcquireNextImage2KHR(VkDevice device, const VkAc
     if ((VK_SUCCESS != record_obj.result) && (VK_SUBOPTIMAL_KHR != record_obj.result)) {
         return;
     }
-    RecordAcquireNextImageState(device, pAcquireInfo->swapchain, pAcquireInfo->timeout, pAcquireInfo->semaphore,
-                                pAcquireInfo->fence, pImageIndex, record_obj);
+    RecordAcquireNextImageState(device, pAcquireInfo->swapchain, pAcquireInfo->semaphore, pAcquireInfo->fence, pImageIndex,
+                                record_obj);
 }
 
 void DeviceState::RecordWaitForPresent(VkDevice device, VkSwapchainKHR swapchain, uint64_t present_id, const Location& location) {
@@ -6138,7 +6135,6 @@ void DeviceState::PostCallRecordCmdBindVertexBuffers2(VkCommandBuffer commandBuf
         cb_state->RecordStateCmd(CB_DYNAMIC_STATE_VERTEX_INPUT_BINDING_STRIDE);
         cb_state->stride_set_with_bind_vertex_buffer_3 = false;
     }
-    cb_state->bind_vertex_buffer_3_used = false;
 
     for (uint32_t i = 0; i < bindingCount; ++i) {
         auto buffer_state = Get<vvl::Buffer>(pBuffers[i]);
@@ -6159,7 +6155,6 @@ void DeviceState::PostCallRecordCmdBindVertexBuffers3KHR(VkCommandBuffer command
                                                          uint32_t bindingCount, const VkBindVertexBuffer3InfoKHR* pBindingInfos,
                                                          const RecordObject& record_obj) {
     auto cb_state = GetWrite<CommandBuffer>(commandBuffer);
-    cb_state->bind_vertex_buffer_3_used = true;
 
     for (uint32_t i = 0; i < bindingCount; ++i) {
         const VkBindVertexBuffer3InfoKHR& binding_info = pBindingInfos[i];

@@ -69,8 +69,6 @@ enum class CopyError {
     DstImageContiguous_07966,
     SrcImageSubsampled_07969,
     DstImageSubsampled_07969,
-    SrcSubresourceLayerCount_07968,
-    DstSubresourceLayerCount_07968,
     SrcOffset_07278,
     SrcOffset_07279,
     SrcOffset_07280,

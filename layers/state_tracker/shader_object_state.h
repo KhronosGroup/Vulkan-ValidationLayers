@@ -82,7 +82,6 @@ class ShaderObjectSubState {
     ShaderObjectSubState &operator=(const ShaderObjectSubState &) = delete;
     virtual ~ShaderObjectSubState() {}
     virtual void Destroy() {}
-    virtual void NotifyInvalidate(const StateObject::NodeList &invalid_nodes, bool unlink) {}
 
     ShaderObject &base;
 };

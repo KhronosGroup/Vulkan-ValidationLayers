@@ -1452,8 +1452,7 @@ bool CoreChecks::AddAttachmentUse(std::vector<uint8_t>& attachment_uses, std::ve
 
 // Handles attachment references regardless of type (input, color, depth, etc)
 // Input attachments have extra VUs associated with them
-bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, const VkFormat attachment_format, bool input,
-                                             const Location& loc) const {
+bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, const Location& loc) const {
     bool skip = false;
     const bool use_rp2 = loc.function != Func::vkCreateRenderPass;
     const char* vuid;
@@ -1632,7 +1631,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
             if (attachment_index < create_info.attachmentCount) {
                 const VkAttachmentDescription2& attachment_description = create_info.pAttachments[attachment_index];
                 const VkFormat attachment_format = attachment_description.format;
-                skip |= ValidateAttachmentReference(attachment_ref, attachment_format, true, input_loc);
+                skip |= ValidateAttachmentReference(attachment_ref, input_loc);
 
                 skip |= AddAttachmentUse(attachment_uses, attachment_layouts, attachment_index, ATTACHMENT_INPUT,
                                          attachment_ref.layout, input_loc);
@@ -1796,7 +1795,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
             // safe to dereference pCreateInfo->pAttachments[]
             if (attachment_ref.attachment < create_info.attachmentCount) {
                 const VkFormat attachment_format = create_info.pAttachments[attachment_ref.attachment].format;
-                skip |= ValidateAttachmentReference(attachment_ref, attachment_format, false, resolve_loc);
+                skip |= ValidateAttachmentReference(attachment_ref, resolve_loc);
                 skip |= AddAttachmentUse(attachment_uses, attachment_layouts, attachment_ref.attachment, ATTACHMENT_RESOLVE,
                                          attachment_ref.layout, resolve_loc);
 
@@ -1883,7 +1882,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
             if (attachment < create_info.attachmentCount) {
                 const auto& depth_stencil_attachment = create_info.pAttachments[attachment];
                 const VkFormat attachment_format = depth_stencil_attachment.format;
-                skip |= ValidateAttachmentReference(*subpass.pDepthStencilAttachment, attachment_format, false, ds_loc);
+                skip |= ValidateAttachmentReference(*subpass.pDepthStencilAttachment, ds_loc);
                 skip |= AddAttachmentUse(attachment_uses, attachment_layouts, attachment, ATTACHMENT_DEPTH, image_layout, ds_loc);
 
                 if (attach_first_use[attachment]) {
@@ -2081,7 +2080,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                 if (attachment_index < create_info.attachmentCount) {
                     const VkAttachmentDescription2& attachment_description = create_info.pAttachments[attachment_index];
                     const VkFormat attachment_format = attachment_description.format;
-                    skip |= ValidateAttachmentReference(attachment_ref, attachment_format, false, color_loc);
+                    skip |= ValidateAttachmentReference(attachment_ref, color_loc);
                     skip |= AddAttachmentUse(attachment_uses, attachment_layouts, attachment_index, ATTACHMENT_COLOR,
                                              attachment_ref.layout, color_loc);
 

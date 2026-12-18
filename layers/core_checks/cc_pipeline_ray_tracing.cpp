@@ -70,7 +70,7 @@ bool CoreChecks::ValidateRayTracingPipeline(const vvl::Pipeline& pipeline,
     }
 
     if (const auto* pipeline_robustness_info = vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(create_info.pNext)) {
-        skip |= ValidatePipelineRobustnessCreateInfo(pipeline, *pipeline_robustness_info, create_info_loc);
+        skip |= ValidatePipelineRobustnessCreateInfo(*pipeline_robustness_info, create_info_loc);
     }
 
     if ((create_flags & VK_PIPELINE_CREATE_LIBRARY_BIT_KHR) == 0) {

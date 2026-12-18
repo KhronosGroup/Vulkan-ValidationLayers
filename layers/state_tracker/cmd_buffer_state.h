@@ -527,7 +527,6 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
     bool conditional_rendering_inside_render_pass{false};
 
     // vkCmdBindVertexBuffers3KHR
-    bool bind_vertex_buffer_3_used{false};
     bool stride_set_with_bind_vertex_buffer_3{false};
 
     bool performance_lock_acquired = false;
@@ -668,7 +667,6 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
     void RecordCopyQueryPoolResults(VkQueryPool queryPool, VkBuffer dstBuffer, uint32_t firstQuery, uint32_t queryCount,
                                     VkDeviceSize dstOffset, VkDeviceSize stride, VkQueryResultFlags flags, const Location &loc);
     void RecordCopyQueryPoolResultsToMemory(VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount,
-                                            const VkStridedDeviceAddressRangeKHR* pDstRange, VkAddressCommandFlagsKHR dstFlags,
                                             VkQueryResultFlags queryResultFlags, const Location& loc);
     void RecordWriteAccelerationStructuresProperties(VkQueryPool queryPool, uint32_t firstQuery,
                                                      uint32_t accelerationStructureCount, const Location &loc);
@@ -748,7 +746,7 @@ class CommandBuffer : public RefcountedStateObject, public SubStateManager<Comma
                                  const Location& loc);
     void RecordCopyMemoryToImage(vvl::Image& dst_image_state, uint32_t region_count, const VkDeviceMemoryImageCopyKHR* regions,
                                  const Location& loc);
-    void RecordCopyMemory(uint32_t region_count, const VkDeviceMemoryCopyKHR* regions, const Location& loc);
+    void RecordCopyMemory(const Location& loc);
     void RecordCopyMemoryIndirect(const VkCopyMemoryIndirectInfoKHR& info, const Location& loc);
     void RecordCopyMemoryToImageIndirect(const VkCopyMemoryToImageIndirectInfoKHR& info, const Location& loc);
     void RecordBlitImage(vvl::Image &src_image_state, vvl::Image &dst_image_state, VkImageLayout src_image_layout,
@@ -999,8 +997,7 @@ class CommandBufferSubState {
                                                     VkQueryResultFlags flags, const Location& loc) {}
     virtual void RecordWriteAccelerationStructuresProperties(VkQueryPool queryPool, uint32_t firstQuery,
                                                              uint32_t accelerationStructureCount, const Location &loc) {}
-    virtual void RecordVideoInlineQueries(const VkVideoInlineQueryInfoKHR &query_info) {}
-    virtual void RecordVideoEncodeQuantizationMap(const VkVideoEncodeQuantizationMapInfoKHR &quant_map_info) {}
+    virtual void RecordVideoInlineQueries(const VkVideoInlineQueryInfoKHR& query_info) {}
 
     virtual void RecordBeginVideoCoding(vvl::VideoSession &vs_state, const VkVideoBeginCodingInfoKHR &begin_info,
                                         const Location &loc) {}

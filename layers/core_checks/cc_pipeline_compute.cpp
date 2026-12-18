@@ -47,7 +47,7 @@ bool CoreChecks::PreCallValidateCreateComputePipelines(VkDevice device, VkPipeli
 
         if (const auto* pipeline_robustness_info =
                 vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(pCreateInfos[i].pNext)) {
-            skip |= ValidatePipelineRobustnessCreateInfo(*pipeline, *pipeline_robustness_info, create_info_loc);
+            skip |= ValidatePipelineRobustnessCreateInfo(*pipeline_robustness_info, create_info_loc);
         }
 
         if (chassis_state.stateless_data[i].pipeline_pnext_module) {

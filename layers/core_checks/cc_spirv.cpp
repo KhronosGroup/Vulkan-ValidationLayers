@@ -314,8 +314,7 @@ bool CoreChecks::ValidateSubpassCustomeResolve(const spirv::Module& module_state
 }
 
 bool CoreChecks::ValidateShaderExecutionModes(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                              VkShaderStageFlagBits stage, const vvl::Pipeline* pipeline,
-                                              const Location& loc) const {
+                                              const vvl::Pipeline* pipeline, const Location& loc) const {
     bool skip = false;
 
     if (entrypoint.stage == VK_SHADER_STAGE_GEOMETRY_BIT) {
@@ -422,8 +421,7 @@ bool CoreChecks::ValidatePointSizeShaderState(const spirv::Module& module_state,
 }
 
 bool CoreChecks::ValidatePrimitiveRateShaderState(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
-                                                  const vvl::Pipeline& pipeline, VkShaderStageFlagBits stage,
-                                                  const Location& loc) const {
+                                                  const vvl::Pipeline& pipeline, const Location& loc) const {
     bool skip = false;
 
     const auto viewport_state = pipeline.ViewportState();
@@ -776,13 +774,13 @@ bool CoreChecks::ValidateShaderInterfaceVariableDSL(const spirv::Module& module_
                          binding->descriptorCount, print_dsl_info().c_str());
     }
 
-    skip |= ValidateShaderYcbcrSampler(module_state, entrypoint, *descriptor_set_layout, *binding, variable, objlist, loc);
+    skip |= ValidateShaderYcbcrSampler(entrypoint, *descriptor_set_layout, *binding, variable, objlist, loc);
 
     return skip;
 }
 
 // "friends don't let friends validate YCbCr in SPIR-V" ~Spencer
-bool CoreChecks::ValidateShaderYcbcrSampler(const spirv::Module& module_state, const spirv::EntryPoint& entrypoint,
+bool CoreChecks::ValidateShaderYcbcrSampler(const spirv::EntryPoint& entrypoint,
                                             const vvl::DescriptorSetLayout& descriptor_set_layout,
                                             const VkDescriptorSetLayoutBinding& binding,
                                             const spirv::ResourceInterfaceVariable& variable, const LogObjectList& objlist,
@@ -1080,7 +1078,7 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
         skip |= ValidateShaderStageMaxResources(stage, *pipeline, loc);
         if (const auto* pipeline_robustness_info =
                 vku::FindStructInPNextChain<VkPipelineRobustnessCreateInfo>(stage_state.GetPNext())) {
-            skip |= ValidatePipelineRobustnessCreateInfo(*pipeline, *pipeline_robustness_info, loc);
+            skip |= ValidatePipelineRobustnessCreateInfo(*pipeline_robustness_info, loc);
         }
     }
 
@@ -1385,7 +1383,7 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
     const uint64_t invocations = uint64_t(local_size.x) * local_size.y * local_size.z;
 
     skip |= ValidateImageWrite(module_state, entrypoint, loc);
-    skip |= ValidateShaderExecutionModes(module_state, entrypoint, stage, pipeline, loc);
+    skip |= ValidateShaderExecutionModes(module_state, entrypoint, pipeline, loc);
     skip |= ValidateBuiltInLimits(module_state, entrypoint, pipeline, loc);
     skip |= ValidatePushConstantUsage(module_state, entrypoint, pipeline, stage_state, loc);
     if (enabled_features.cooperativeMatrix) {
@@ -1409,7 +1407,7 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
             skip |= ValidateTransformFeedbackPipeline(module_state, entrypoint, *pipeline, loc);
         }
         if (enabled_features.primitiveFragmentShadingRate) {
-            skip |= ValidatePrimitiveRateShaderState(module_state, entrypoint, *pipeline, stage, loc);
+            skip |= ValidatePrimitiveRateShaderState(module_state, entrypoint, *pipeline, loc);
         }
         if (enabled_features.customResolve || IsExtEnabled(extensions.vk_qcom_render_pass_shader_resolve)) {
             skip |= ValidateSubpassCustomeResolve(module_state, entrypoint, stage, *pipeline, loc);

@@ -414,7 +414,6 @@ void CommandBuffer::ResetCBState() {
     // |performance_lock_acquired| is cleared at vkBeginCommandBuffer
     performance_lock_released = false;
 
-    bind_vertex_buffer_3_used = false;
     stride_set_with_bind_vertex_buffer_3 = false;
 
     // Need to reset on initialization
@@ -707,9 +706,7 @@ void CommandBuffer::RecordCopyQueryPoolResults(VkQueryPool queryPool, VkBuffer d
 }
 
 void CommandBuffer::RecordCopyQueryPoolResultsToMemory(VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount,
-                                                       const VkStridedDeviceAddressRangeKHR* pDstRange,
-                                                       VkAddressCommandFlagsKHR dstFlags, VkQueryResultFlags queryResultFlags,
-                                                       const Location& loc) {
+                                                       VkQueryResultFlags queryResultFlags, const Location& loc) {
     RecordCommand(loc);
     if (dev_data.disabled[query_validation]) {
         return;
@@ -1301,11 +1298,7 @@ void vvl::CommandBuffer::RecordVideoInlineQueries(const VkVideoInlineQueryInfoKH
     }
 }
 
-void vvl::CommandBuffer::RecordVideoEncodeQuantizationMap(const VkVideoEncodeQuantizationMapInfoKHR &quant_map_info) {
-    for (auto& item : sub_states_) {
-        item.second->RecordVideoEncodeQuantizationMap(quant_map_info);
-    }
-
+void vvl::CommandBuffer::RecordVideoEncodeQuantizationMap(const VkVideoEncodeQuantizationMapInfoKHR& quant_map_info) {
     // Connect the quantization map image view to cmdBuffer
     if (!dev_data.disabled[command_buffer_state]) {
         if (auto quant_map_image_view_state = dev_data.Get<vvl::ImageView>(quant_map_info.quantizationMap)) {
@@ -2240,9 +2233,7 @@ void CommandBuffer::RecordCopyMemoryToImage(vvl::Image& dst_image_state, uint32_
     }
 }
 
-void CommandBuffer::RecordCopyMemory(uint32_t region_count, const VkDeviceMemoryCopyKHR* regions, const Location& loc) {
-    RecordCommand(loc);
-}
+void CommandBuffer::RecordCopyMemory(const Location& loc) { RecordCommand(loc); }
 
 void CommandBuffer::RecordBlitImage(vvl::Image& src_image_state, vvl::Image& dst_image_state, VkImageLayout src_image_layout,
                                     VkImageLayout dst_image_layout, uint32_t region_count, const VkImageBlit* regions,

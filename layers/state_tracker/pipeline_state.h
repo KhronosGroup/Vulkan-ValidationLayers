@@ -149,9 +149,9 @@ class Pipeline : public StateObject, public SubStateManager<PipelineSubState> {
 
     const std::vector<size_t> descriptor_heap_embedded_sampler_hashes;
 
-    Pipeline(const DeviceState &state_data, const VkGraphicsPipelineCreateInfo *pCreateInfo,
-             std::shared_ptr<const vvl::PipelineCache> pipe_cache, std::shared_ptr<const vvl::RenderPass> &&rpstate,
-             std::shared_ptr<const vvl::PipelineLayout> &&layout, std::vector<spirv::StatelessData> *stateless_data);
+    Pipeline(const DeviceState& state_data, const VkGraphicsPipelineCreateInfo* pCreateInfo,
+             std::shared_ptr<const vvl::PipelineCache> pipe_cache, std::shared_ptr<const vvl::RenderPass>&& rpstate,
+             std::vector<spirv::StatelessData>* stateless_data);
 
     Pipeline(const DeviceState &state_data, const VkComputePipelineCreateInfo *pCreateInfo,
              std::shared_ptr<const vvl::PipelineCache> &&pipe_cache, std::shared_ptr<const vvl::PipelineLayout> &&layout,

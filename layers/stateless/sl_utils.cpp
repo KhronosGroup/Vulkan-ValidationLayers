@@ -371,9 +371,8 @@ bool Context::ValidateReservedFlags(const Location& loc, VkFlags64 value, const 
 
 // helper to implement validation of both 32 bit and 64 bit flags.
 template <typename FlagTypedef>
-bool Context::ValidateFlagsImplementation(const Location& loc, vvl::FlagBitmask flag_bitmask, FlagTypedef all_flags,
-                                          FlagTypedef value, const FlagType flag_type, const char* vuid,
-                                          const char* flags_zero_vuid) const {
+bool Context::ValidateFlagsImplementation(const Location& loc, vvl::FlagBitmask flag_bitmask, FlagTypedef value,
+                                          const FlagType flag_type, const char* vuid, const char* flags_zero_vuid) const {
     bool skip = false;
 
     const bool required = flag_type == kRequiredFlags || flag_type == kRequiredSingleBit;
@@ -402,7 +401,7 @@ bool Context::ValidateFlagsImplementation(const Location& loc, vvl::FlagBitmask 
 bool Context::ValidateFlags(const Location& loc, vvl::FlagBitmask flag_bitmask, VkFlags all_flags, VkFlags value,
                             const FlagType flag_type, const char* vuid, const char* flags_zero_vuid, bool instance_function) const {
     bool skip = false;
-    skip |= ValidateFlagsImplementation<VkFlags>(loc, flag_bitmask, all_flags, value, flag_type, vuid, flags_zero_vuid);
+    skip |= ValidateFlagsImplementation<VkFlags>(loc, flag_bitmask, value, flag_type, vuid, flags_zero_vuid);
 
     if (ignore_unknown_enums) {
         return skip;
@@ -435,7 +434,7 @@ bool Context::ValidateFlags(const Location& loc, vvl::FlagBitmask flag_bitmask, 
 bool Context::ValidateFlags(const Location& loc, vvl::FlagBitmask flag_bitmask, VkFlags64 all_flags, VkFlags64 value,
                             const FlagType flag_type, const char* vuid, const char* flags_zero_vuid, bool instance_function) const {
     bool skip = false;
-    skip |= ValidateFlagsImplementation<VkFlags64>(loc, flag_bitmask, all_flags, value, flag_type, vuid, flags_zero_vuid);
+    skip |= ValidateFlagsImplementation<VkFlags64>(loc, flag_bitmask, value, flag_type, vuid, flags_zero_vuid);
 
     if (ignore_unknown_enums) {
         return skip;
