@@ -39,7 +39,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Store) {
          }
     )glsl";
 
-    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Load) {
@@ -64,7 +64,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Load) {
          }
     )glsl";
 
-    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 1024, "VUID-vkCmdDispatch-storageBuffers-06936");
+    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 1024, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Function) {
@@ -93,7 +93,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Function) {
          }
     )glsl";
 
-    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, MidStruct) {
@@ -121,7 +121,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, MidStruct) {
          }
     )glsl";
 
-    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 128, "VUID-vkCmdDispatch-storageBuffers-06936");
+    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 128, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, ElementSize) {
@@ -146,7 +146,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, ElementSize) {
          }
     )glsl";
 
-    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 768, "VUID-vkCmdDispatch-storageBuffers-06936");
+    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 768, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Mix) {
@@ -204,7 +204,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Mix) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -232,7 +232,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, Robustness) {
          }
     )glsl";
 
-    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    BasicComputeTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, DynamicStride) {
@@ -283,7 +283,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, DynamicStride) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // VUID-vkCmdDispatch-storageBuffers-06936
+    // VUID-vkCmdDispatch-None-06935
     // 4 (offset of payload) + 15 * 144 + 64 - 1
     m_errorMonitor->SetDesiredError("highest out of bounds access was at [2227] bytes");
     m_default_queue->SubmitAndWait(m_command_buffer);
@@ -338,7 +338,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, DynamicElement) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // VUID-vkCmdDispatch-storageBuffers-06936
+    // VUID-vkCmdDispatch-None-06935
     // 4 (offset of payload) + 2048 + 15 * 16 + 64 - 1
     m_errorMonitor->SetDesiredError("highest out of bounds access was at [2355] bytes");
     m_default_queue->SubmitAndWait(m_command_buffer);
@@ -430,7 +430,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBufferCoopMat, DynamicStride64) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // VUID-vkCmdDispatch-storageBuffers-06936
+    // VUID-vkCmdDispatch-None-06935
     // 16 (offset of payload) + 15 * 144 + 64 - 1
     m_errorMonitor->SetDesiredError("highest out of bounds access was at [2239] bytes");
     m_default_queue->SubmitAndWait(m_command_buffer);

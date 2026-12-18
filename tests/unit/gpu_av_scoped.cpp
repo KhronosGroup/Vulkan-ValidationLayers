@@ -73,7 +73,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShaders) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -143,7 +143,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShadersComputePipeline) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936", 3);  // one for each pipeline
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935", 3);  // one for each pipeline
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -225,7 +225,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShadersGraphicsPipeline) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);  // one for each pipeline
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);  // one for each pipeline
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -294,7 +294,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShadersRegex) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -345,7 +345,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedComputePipelineRegex) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDispatch-storageBuffers-06936", "pipeline_foo");
+    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDispatch-None-06935", "pipeline_foo");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -396,7 +396,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedComputeShaderObjectRegex) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDispatch-None-08613", "shader_object_foo");
+    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDispatch-None-06935", "shader_object_foo");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -621,7 +621,7 @@ Device:
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDispatch-storageBuffers-06936", "my pipeline");
+    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDispatch-None-06935", "my pipeline");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -718,7 +718,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedPipelineLibrariesRegex) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-storageBuffers-06936", "pipeline_foo", 3);
+    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-None-06935", "pipeline_foo", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -779,7 +779,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedGraphicsPipelineRegex) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-storageBuffers-06936", "pipeline_foo", 3);
+    m_errorMonitor->SetDesiredErrorRegex("VUID-vkCmdDraw-None-06935", "pipeline_foo", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -850,7 +850,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShadersRegexDestroyedShaders) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -913,7 +913,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShadersShaderObject) {
     m_command_buffer.End();
 
     // Should get a warning since shader was instrumented
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-08613", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1005,7 +1005,7 @@ TEST_F(NegativeGpuAVScoped, SelectInstrumentedShadersShaderObjectDrawIndexedIndi
     m_command_buffer.End();
 
     // Should get a warning since shader was instrumented
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawIndexedIndirect2KHR-None-08613", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawIndexedIndirect2KHR-None-06935", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1102,7 +1102,7 @@ TEST_F(NegativeGpuAVScoped, GPLWriteSelectPipeline) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -1205,7 +1205,7 @@ TEST_F(NegativeGpuAVScoped, GPLWriteSelectShaders) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();

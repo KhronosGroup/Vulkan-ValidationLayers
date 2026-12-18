@@ -300,7 +300,7 @@ TEST_F(NegativeGpuAV, UseAllDescriptorSlotsPipelineLayout) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // normally would produce a VUID-vkCmdDispatch-storageBuffers-06936 warning, but we didn't instrument the shader in the end
+    // normally would produce a VUID-vkCmdDispatch-None-06935 warning, but we didn't instrument the shader in the end
     m_default_queue->SubmitAndWait(m_command_buffer);
 }
 
@@ -517,7 +517,7 @@ TEST_F(NegativeGpuAV, ShaderAbortNotSupported) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }

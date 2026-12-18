@@ -62,6 +62,14 @@ small_vector<const ShaderStageState*, 5> LastBound::GetStages() const {
     return stages;
 }
 
+const ShaderStageState* LastBound::GetStageState(VkShaderStageFlagBits stage) const {
+    if (pipeline_state) {
+        return pipeline_state->GetShaderStageState(stage);
+    }
+    const vvl::ShaderObject* shader_object = GetShaderObjectState(VkShaderStageToShaderObjectStage(stage));
+    return shader_object ? &shader_object->stage : nullptr;
+}
+
 void LastBound::BindPipeline(vvl::Pipeline* pipe_state) {
     pipeline_state = pipe_state;
 
@@ -1024,35 +1032,18 @@ std::string LastBound::DescribeNonCompatibleSet(uint32_t set, const vvl::ShaderO
 }
 
 const spirv::EntryPoint* LastBound::GetVertexEntryPoint() const {
-    if (pipeline_state) {
-        const ShaderStageState* stage_state = pipeline_state->GetShaderStageState(VK_SHADER_STAGE_VERTEX_BIT);
-        if (stage_state) {
-            return stage_state->entrypoint.get();
-        }
-    } else if (const auto* shader_object = GetShaderObjectState(ShaderObjectStage::VERTEX)) {
-        return shader_object->stage.entrypoint.get();
-    }
-    return nullptr;
+    const ShaderStageState* stage_state = GetStageState(VK_SHADER_STAGE_VERTEX_BIT);
+    return stage_state ? stage_state->entrypoint.get() : nullptr;
 }
 
 const spirv::EntryPoint* LastBound::GetFragmentEntryPoint() const {
-    if (pipeline_state && pipeline_state->fragment_shader_state) {
-        return pipeline_state->fragment_shader_state->fragment_entry_point.get();
-    } else if (const auto* shader_object = GetShaderObjectState(ShaderObjectStage::FRAGMENT)) {
-        return shader_object->stage.entrypoint.get();
-    }
-    return nullptr;
+    const ShaderStageState* stage_state = GetStageState(VK_SHADER_STAGE_FRAGMENT_BIT);
+    return stage_state ? stage_state->entrypoint.get() : nullptr;
 }
 
 const spirv::Module* LastBound::GetFragmentSpirvModule() const {
-    if (pipeline_state && pipeline_state->fragment_shader_state) {
-        if (const auto& fragment_shader = pipeline_state->fragment_shader_state->fragment_shader) {
-            return fragment_shader->spirv.get();
-        }
-    } else if (const auto* shader_object = GetShaderObjectState(ShaderObjectStage::FRAGMENT)) {
-        return shader_object->stage.spirv_state.get();
-    }
-    return nullptr;
+    const ShaderStageState* stage_state = GetStageState(VK_SHADER_STAGE_FRAGMENT_BIT);
+    return stage_state ? stage_state->spirv_state.get() : nullptr;
 }
 
 vvl::DescriptorMode LastBound::GetActionDescriptorMode() const {
@@ -1071,18 +1062,9 @@ vvl::DescriptorMode LastBound::GetActionDescriptorMode() const {
         if (GetFirstShader() && GetFirstShader()->descriptor_heap_mode) {
             return vvl::DescriptorModeHeap;
         }
-        if (desc_set_pipeline_layout) {
-            if (desc_set_pipeline_layout->has_descriptor_buffer) {
-                return vvl::DescriptorModeBuffer;
-            } else {
-                return vvl::DescriptorModeClassic;
-            }
-        } else if (push_constant_pipeline_layout) {
-            if (push_constant_pipeline_layout->has_descriptor_buffer) {
-                return vvl::DescriptorModeBuffer;
-            } else {
-                return vvl::DescriptorModeClassic;
-            }
+        const auto& layout = desc_set_pipeline_layout ? desc_set_pipeline_layout : push_constant_pipeline_layout;
+        if (layout) {
+            return layout->has_descriptor_buffer ? vvl::DescriptorModeBuffer : vvl::DescriptorModeClassic;
         }
     }
 

@@ -59,7 +59,8 @@ bool CoreChecks::PreCallValidateCreateGraphicsPipelines(VkDevice device, VkPipel
     for (uint32_t i = 0; i < count; i++) {
         const Location create_info_loc = error_obj.location.dot(Field::pCreateInfos, i);
         skip |= ValidateGraphicsPipeline(*pipeline_states[i].get(), pCreateInfos[i].pNext, create_info_loc);
-        skip |= ValidateGraphicsPipelineDerivatives(pipeline_states, i, create_info_loc);
+        skip |= ValidatePipelineDerivatives(pipeline_states, i, pCreateInfos[i].basePipelineHandle,
+                                            pCreateInfos[i].basePipelineIndex, create_info_loc);
 
         const std::vector<spirv::StatelessData>& stateless_data = chassis_state.stateless_data[i];
         for (uint32_t stage = 0; stage < stateless_data.size(); stage++) {
@@ -4282,21 +4283,21 @@ bool CoreChecks::ValidatePipelineVertexDivisors(const vvl::Pipeline& pipeline, c
     return skip;
 }
 
-bool CoreChecks::ValidateGraphicsPipelineDerivatives(PipelineStates& pipeline_states, uint32_t pipe_index,
-                                                     const Location& loc) const {
+bool CoreChecks::ValidatePipelineDerivatives(PipelineStates& pipeline_states, uint32_t pipe_index, VkPipeline base_handle,
+                                             int32_t base_index, const Location& loc) const {
     bool skip = false;
     const auto& pipeline = *pipeline_states[pipe_index].get();
+    const bool is_compute = pipeline.pipeline_type == VK_PIPELINE_BIND_POINT_COMPUTE;
     // If create derivative bit is set, check that we've specified a base
     // pipeline correctly, and that the base pipeline was created to allow
     // derivatives.
     if (pipeline.create_flags & VK_PIPELINE_CREATE_2_DERIVATIVE_BIT) {
         std::shared_ptr<const vvl::Pipeline> base_pipeline;
-        const auto& pipeline_ci = pipeline.GraphicsCreateInfo();
-        const VkPipeline base_handle = pipeline_ci.basePipelineHandle;
-        const int32_t base_index = pipeline_ci.basePipelineIndex;
         if (base_index != -1 && base_index < static_cast<int32_t>(pipeline_states.size())) {
             if (static_cast<uint32_t>(base_index) >= pipe_index) {
-                skip |= LogError("VUID-vkCreateGraphicsPipelines-flags-00720", base_handle, loc,
+                const char* vuid =
+                    is_compute ? "VUID-vkCreateComputePipelines-flags-00695" : "VUID-vkCreateGraphicsPipelines-flags-00720";
+                skip |= LogError(vuid, base_handle, loc,
                                  "base pipeline (index %" PRId32
                                  ") must occur earlier in array than derivative pipeline (index %" PRIu32 ").",
                                  base_index, pipe_index);
@@ -4308,8 +4309,9 @@ bool CoreChecks::ValidateGraphicsPipelineDerivatives(PipelineStates& pipeline_st
         }
 
         if (base_pipeline && !(base_pipeline->create_flags & VK_PIPELINE_CREATE_2_ALLOW_DERIVATIVES_BIT)) {
-            skip |= LogError("VUID-vkCreateGraphicsPipelines-flags-00721", base_pipeline->Handle(), loc,
-                             "base pipeline does not allow derivatives.");
+            const char* vuid =
+                is_compute ? "VUID-vkCreateComputePipelines-flags-00696" : "VUID-vkCreateGraphicsPipelines-flags-00721";
+            skip |= LogError(vuid, base_pipeline->Handle(), loc, "base pipeline does not allow derivatives.");
         }
     }
     return skip;

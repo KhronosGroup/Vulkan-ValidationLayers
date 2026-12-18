@@ -710,14 +710,8 @@ std::string CreateActionVuid(Func function, const ActionVUID id) {
         // ### VUID-vkCmdTraceRaysKHR-commandBuffer-03635
         case ActionVUID::RAY_QUERY_PROTECT_03635: suffix = "commandBuffer-03635"; break;
 
-        // ### VUID-vkCmdDraw-uniformBuffers-06935
-        case ActionVUID::UNIFORM_ACCESS_OOB_06935: suffix = "uniformBuffers-06935"; break;
-        // ### VUID-vkCmdDraw-storageBuffers-06936
-        case ActionVUID::STORAGE_ACCESS_OOB_06936: suffix = "storageBuffers-06936"; break;
-        // ### VUID-vkCmdDraw-None-08612
-        case ActionVUID::UNIFORM_ACCESS_OOB_08612: suffix = "None-08612"; break;
-        // ### VUID-vkCmdDraw-None-08613
-        case ActionVUID::STORAGE_ACCESS_OOB_08613: suffix = "None-08613"; break;
+        // ### VUID-vkCmdDraw-None-06935
+        case ActionVUID::ROBUST_BUFFER_OOB_06935: suffix = "None-06935"; break;
         // ### VUID-vkCmdDraw-None-10068
         case ActionVUID::DESCRIPTOR_INDEX_OOB_10068: suffix = "None-10068"; break;
         // ### VUID-vkCmdDraw-None-08116

@@ -1070,7 +1070,7 @@ void main() {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // VUID-vkCmdDispatch-storageBuffers-06936
+    // VUID-vkCmdDispatch-None-06935
     m_errorMonitor->SetDesiredError("5:     data.Store(0, uint(int(data.Load(68))));");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -2296,7 +2296,7 @@ TEST_F(NegativeGpuAVShaderDebugInfo, ShaderInternalId) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // VUID-vkCmdDispatch-uniformBuffers-06935
+    // VUID-vkCmdDispatch-None-06935
     m_errorMonitor->SetDesiredError("(internal ID 17)");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -2670,7 +2670,7 @@ TEST_F(NegativeGpuAVShaderDebugInfo, ReachMaxActionsCommandValidationLimitUnknow
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    // VUID-vkCmdDispatch-storageBuffers-06936
+    // VUID-vkCmdDispatch-None-06935
     m_errorMonitor->SetDesiredError("Compute Dispatch Index Unknown");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();

@@ -794,7 +794,7 @@ TEST_F(NegativeImage, BlitRemainingArrayLayers) {
 
     m_command_buffer.Begin();
 
-    m_errorMonitor->SetDesiredError("VUID-VkImageBlit-layerCount-08801");
+    m_errorMonitor->SetDesiredError("VUID-VkImageBlit-layerCount-08800");
     vk::CmdBlitImage(m_command_buffer, image, VK_IMAGE_LAYOUT_GENERAL, image, VK_IMAGE_LAYOUT_GENERAL, 1, &blit_region,
                      VK_FILTER_NEAREST);
     m_errorMonitor->VerifyFound();
@@ -826,7 +826,7 @@ TEST_F(NegativeImage, BlitBothRemainingArrayLayers) {
 
     m_command_buffer.Begin();
 
-    m_errorMonitor->SetDesiredError("VUID-VkImageBlit-layerCount-08801");
+    m_errorMonitor->SetDesiredError("VUID-VkImageBlit-layerCount-08800");
     vk::CmdBlitImage(m_command_buffer, image, VK_IMAGE_LAYOUT_GENERAL, image, VK_IMAGE_LAYOUT_GENERAL, 1, &blit_region,
                      VK_FILTER_NEAREST);
     m_errorMonitor->VerifyFound();
@@ -916,7 +916,7 @@ TEST_F(NegativeImage, BlitWithoutMaintenance8) {
     m_errorMonitor->VerifyFound();
 
     blit_region.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_REMAINING_ARRAY_LAYERS};
-    m_errorMonitor->SetDesiredError("VUID-VkImageBlit-layerCount-08801");
+    m_errorMonitor->SetDesiredError("VUID-VkImageBlit-layerCount-08800");
     m_errorMonitor->SetDesiredError("VUID-vkCmdBlitImage-srcImage-00240");
     vk::CmdBlitImage(m_command_buffer, image_2d, VK_IMAGE_LAYOUT_GENERAL, image_3d, VK_IMAGE_LAYOUT_GENERAL, 1, &blit_region,
                      VK_FILTER_NEAREST);

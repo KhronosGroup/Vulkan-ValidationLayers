@@ -886,12 +886,12 @@ TEST_F(NegativeDescriptorHeapEXT, TexelBufferRange) {
     VkHostAddressRangeEXT descriptors = {&data[0], data.size()};
 
     texel_buffer_info.addressRange.size = texel_size + 1;
-    m_errorMonitor->SetDesiredError("UNASSIGNED-VkResourceDescriptorInfoEXT-type-TexelBufferRangeMultiple");
+    m_errorMonitor->SetDesiredError("VUID-VkResourceDescriptorInfoEXT-type-12648");
     vk::WriteResourceDescriptorsEXT(device(), 1u, &desc_info, &descriptors);
     m_errorMonitor->VerifyFound();
 
     texel_buffer_info.addressRange.size = (max_elements + 1) * texel_size;
-    m_errorMonitor->SetDesiredError("UNASSIGNED-VkResourceDescriptorInfoEXT-type-TexelBufferMaxElements");
+    m_errorMonitor->SetDesiredError("VUID-VkResourceDescriptorInfoEXT-type-12649");
     vk::WriteResourceDescriptorsEXT(device(), 1u, &desc_info, &descriptors);
     m_errorMonitor->VerifyFound();
 }

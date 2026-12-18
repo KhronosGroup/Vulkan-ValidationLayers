@@ -100,7 +100,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ReachMaxActionsCommandValidati
     uint32_t* data = (uint32_t*)offset_buffer.Memory().Map();
     *data = 8;
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", std::max(gpuav::shader::kMaxErrorsPerCmd, 10u));
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", std::max(gpuav::shader::kMaxErrorsPerCmd, 10u));
     m_errorMonitor->SetDesiredError("GPUAV-Overflow-Unknown", 2);  // 2 descriptor accesses
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -222,7 +222,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, PipelineRobustnessUniformOnly)
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    // normally VUID-vkCmdDraw-storageBuffers-06936
+    // normally VUID-vkCmdDraw-None-06935
     m_errorMonitor->SetDesiredWarning(
         "size is 16 bytes, 16 bytes were bound, and the highest out of bounds access was at [35] bytes", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
@@ -279,7 +279,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, PipelineRobustnessDisabled) {
 
     uint32_t* data = (uint32_t*)uniform_buffer.Memory().Map();
     *data = 0;
-    // normally VUID-vkCmdDraw-storageBuffers-06936
+    // normally VUID-vkCmdDraw-None-06935
     m_errorMonitor->SetDesiredWarning(
         "size is 16 bytes, 16 bytes were bound, and the highest out of bounds access was at [35] bytes", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
@@ -330,7 +330,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Basic) {
     uint32_t* data = (uint32_t*)offset_buffer.Memory().Map();
     *data = 8;
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -475,7 +475,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, UniformBufferTooSmall) {
            x = vec4(bar.x, bar.y, 0, 1);
         }
         )glsl";
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-uniformBuffers-06935");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-06935");
     ShaderBufferSizeTest(4,  // buffer size
                          0,  // binding offset
                          4,  // binding range
@@ -496,7 +496,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, UniformBufferTooSmall2) {
            x = vec4(bar.x, bar.y, 0, 1);
         }
         )glsl";
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-uniformBuffers-06935");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-06935");
     ShaderBufferSizeTest(8,  // buffer size
                          0,  // binding offset
                          4,  // binding range
@@ -516,7 +516,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StorageBufferTooSmall) {
         }
         )glsl";
 
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-storageBuffers-06936");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-06935");
     ShaderBufferSizeTest(4,  // buffer size
                          0,  // binding offset
                          4,  // binding range
@@ -541,7 +541,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, UniformBufferTooSmallArray) {
         }
         )glsl";
 
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-uniformBuffers-06935");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-06935");
     ShaderBufferSizeTest(64,  // buffer size
                          0,   // binding offset
                          64,  // binding range
@@ -567,7 +567,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, UniformBufferTooSmallNestedStr
         }
         )glsl";
 
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-uniformBuffers-06935");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-06935");
     ShaderBufferSizeTest(8,  // buffer size
                          0,  // binding offset
                          8,  // binding range
@@ -586,7 +586,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ObjectUniformBufferTooSmall) {
         }
         )glsl";
 
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-08612");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDraw-None-06935");
     ShaderBufferSizeTest(4,  // buffer size
                          0,  // binding offset
                          4,  // binding range
@@ -635,7 +635,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLWrite) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -681,7 +681,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLRead) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-uniformBuffers-06935", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -789,7 +789,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLReadWriteIndependentSets) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-uniformBuffers-06935", 3);  // read
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);  // read
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -869,7 +869,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLNonInlined) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -968,7 +968,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLIndependentSetsUnusedSets) 
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1035,7 +1035,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StorageBuffer) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1056,7 +1056,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Vector) {
             in_buffer.b.y = 0.0;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 20, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 20, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Matrix) {
@@ -1075,7 +1075,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Matrix) {
             in_buffer.b[2][1] = 0.0;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 30, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 30, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Geometry) {
@@ -1125,10 +1125,10 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Geometry) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935");
     // On Windows Arm, it re-runs the geometry shader 3 times on same primitive
-    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-storageBuffers-06936");
-    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-storageBuffers-06936");
+    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-None-06935");
+    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1186,9 +1186,9 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, TessellationControl) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936");
-    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-storageBuffers-06936");
-    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935");
+    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-None-06935");
+    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1244,9 +1244,9 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, TessellationEvaluation) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936");
-    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-storageBuffers-06936");
-    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935");
+    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-None-06935");
+    m_errorMonitor->SetAllowedFailureMsg("VUID-vkCmdDraw-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1387,8 +1387,8 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, VertexFragmentMultiEntrypoint)
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-uniformBuffers-06935", 3);  // vertex
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);  // fragment
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);  // vertex
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);  // fragment
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -1441,7 +1441,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, PartialBoundDescriptorCopy) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1512,7 +1512,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, DeviceGeneratedCommandsCompute
     vk::CmdExecuteGeneratedCommandsEXT(m_command_buffer, false, &generated_commands_info);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdExecuteGeneratedCommandsEXT-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdExecuteGeneratedCommandsEXT-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1554,7 +1554,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, SpecConstant) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1599,7 +1599,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, PartialBoundDescriptorSSBO) {
     descriptor_set.WriteDescriptorBufferInfo(0, buffer, 0, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
     descriptor_set.UpdateDescriptorSets();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1614,7 +1614,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, VectorArray) {
             a[3].y = 44; // write at byte[52:56]
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 48, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 48, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopyGLSL) {
@@ -1632,7 +1632,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopyGLSL) {
             b = d;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopySlang) {
@@ -1657,7 +1657,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopySlang) {
           foo[0].b = d;
         }
     )slang";
-    ComputeStorageBufferTest(slang_shader, SPV_SOURCE_SLANG, 32, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(slang_shader, SPV_SOURCE_SLANG, 32, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopyTwoBindingsGLSL) {
@@ -1704,7 +1704,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopyTwoBindingsGLSL) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1761,7 +1761,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ArrayCopyTwoBindingsSlang) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -1788,7 +1788,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopyGLSL) {
             b = new_bar;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopyGLSL2) {
@@ -1811,7 +1811,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopyGLSL2) {
             b = new_bar;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopyGLSL3) {
@@ -1838,7 +1838,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopyGLSL3) {
             b = new_bar;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 32, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopySlang) {
@@ -1866,7 +1866,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StructCopySlang) {
         }
     )slang";
 
-    ComputeStorageBufferTest(slang_shader, SPV_SOURCE_SLANG, 72, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(slang_shader, SPV_SOURCE_SLANG, 72, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ChainOfAccessChains) {
@@ -1889,7 +1889,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ChainOfAccessChains) {
         }
     )slang";
 
-    ComputeStorageBufferTest(slang_shader, SPV_SOURCE_SLANG, 32, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(slang_shader, SPV_SOURCE_SLANG, 32, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicStore) {
@@ -1905,7 +1905,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicStore) {
             atomicStore(b, 0u, gl_ScopeDevice, gl_StorageSemanticsBuffer, gl_SemanticsRelease);
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicLoad) {
@@ -1921,7 +1921,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicLoad) {
             a.x = atomicLoad(b.x, gl_ScopeDevice, gl_StorageSemanticsBuffer, gl_SemanticsAcquire);
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicExchange) {
@@ -1937,7 +1937,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicExchange) {
             atomicExchange(b, a.x);
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicAdd) {
@@ -1953,7 +1953,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicAdd) {
             atomicAdd(b, 1u);
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 16, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicsDescriptorIndex) {
@@ -1992,7 +1992,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, AtomicsDescriptorIndex) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2038,7 +2038,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, DescriptorIndexSlang) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2061,7 +2061,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, Loops) {
             result = x;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsNested) {
@@ -2084,7 +2084,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsNested) {
             result = x;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsHoistable) {
@@ -2105,7 +2105,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsHoistable) {
             result = x;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsNestedHoistable) {
@@ -2128,7 +2128,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsNestedHoistable) {
             result = x;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsWithBranch) {
@@ -2153,7 +2153,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, LoopsWithBranch) {
             result = x;
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 256, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ComplexCalculate) {
@@ -2180,7 +2180,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ComplexCalculate) {
             meshlet_decode2(444, 15, 6);
         }
     )glsl";
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 1800, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_GLSL, 1800, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, TaskShader) {
@@ -2237,7 +2237,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, TaskShader) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawMeshTasksEXT-uniformBuffers-06935");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawMeshTasksEXT-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2344,7 +2344,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, MeshTaskIndirect) {
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawMeshTasksIndirectEXT-uniformBuffers-06935");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawMeshTasksIndirectEXT-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2426,7 +2426,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLOneLibraryTwoLinkedPipeline
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -2512,7 +2512,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLOneLibraryTwoLinkedPipeline
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-storageBuffers-06936", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDraw-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -2530,7 +2530,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ObjectUniformBufferTooSmallDra
         }
         )glsl";
 
-    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDrawIndirect2KHR-None-08612");
+    std::vector<const char*> expected_errors(gpuav::shader::kMaxErrorsPerCmd, "VUID-vkCmdDrawIndirect2KHR-None-06935");
     ShaderBufferSizeTest(4,  // buffer size
                          0,  // binding offset
                          4,  // binding range
@@ -2612,7 +2612,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, StorageBufferDeviceAddressComm
     vk::CmdDispatchIndirect2KHR(m_command_buffer, &dispatch_info);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatchIndirect2KHR-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatchIndirect2KHR-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2678,7 +2678,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, GPLReadDeviceAddressCommands) 
     m_command_buffer.EndRenderPass();
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawIndirectCount2KHR-uniformBuffers-06935", 3);
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDrawIndirectCount2KHR-None-06935", 3);
 
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
@@ -2781,7 +2781,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, BloomDownsampleSlangPushDescri
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
 
     m_command_buffer.End();
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2821,7 +2821,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, SecondaryCommandBuffer) {
     vk::CmdExecuteCommands(m_command_buffer, 1, &secondary.handle());
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_default_queue->SubmitAndWait(m_command_buffer);
     m_errorMonitor->VerifyFound();
 }
@@ -2862,7 +2862,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, UntypedPointer) {
         OpFunctionEnd
     )asm";
 
-    ComputeStorageBufferTest(cs_source, SPV_SOURCE_ASM, 8, "VUID-vkCmdDispatch-storageBuffers-06936");
+    ComputeStorageBufferTest(cs_source, SPV_SOURCE_ASM, 8, "VUID-vkCmdDispatch-None-06935");
 }
 
 TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ShaderAbort) {
@@ -2898,7 +2898,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ShaderAbort) {
     vk::CmdDispatch(m_command_buffer, 1, 1, 1);
     m_command_buffer.End();
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_device->ExpectWaitSuccess(false);
     m_default_queue->SubmitAndWait(m_command_buffer, false);
     m_errorMonitor->VerifyFound();
@@ -2956,7 +2956,7 @@ TEST_F(NegativeGpuAVDescriptorClassGeneralBuffer, ShaderAbortFirstError) {
     m_command_buffer.End();
 
     // Only the storage buffer error, a BDA error would fail the test
-    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-storageBuffers-06936");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdDispatch-None-06935");
     m_device->ExpectWaitSuccess(false);
     m_default_queue->SubmitAndWait(m_command_buffer, false);
     m_errorMonitor->VerifyFound();
