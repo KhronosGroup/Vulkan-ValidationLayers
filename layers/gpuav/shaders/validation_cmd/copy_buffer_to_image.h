@@ -23,20 +23,17 @@
 
 STRUCT_DECLARATION_BEG()
 
-// GPU equivalent (subset) of VkBufferImageCopy
+// GPU equivalent (subset) of VkBufferImageCopy, only what is needed to address the buffer
+// https://docs.vulkan.org/spec/latest/chapters/copies.html#copies-buffers-images-addressing
 struct BufferImageCopy {
-    uint src_buffer_byte_offset;
-    uint layer_count;
-    uint row_extent;
-    uint slice_extent;
-    uint layer_extent;
-    uvec4 region_extent;
+    uint buffer_offset;  // bytes
+    uint row_pitch;      // bytes
+    uint slice_pitch;    // bytes
+    uvec3 extent;        // z is imageExtent.depth * layerCount, layers are laid out like extra slices
 };
 
 STRUCT_BUFFER_BINDING_BEG(CopySrcRegions, kValPipeDescSet, kPreCopyBufferToImageBinding_CopySrcRegions)
-uint block_size;
 uint copy_regions_count;
-uint pad_[2];
 STRUCT_RUNTIME_ARRAY(BufferImageCopy, copy_regions)
 STRUCT_BUFFER_BINDING_END()
 
