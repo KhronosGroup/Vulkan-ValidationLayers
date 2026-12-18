@@ -3030,3 +3030,274 @@ TEST_F(PositiveGpuAVDescriptorIndexing, ShaderAbort) {
 
     m_default_queue->SubmitAndWait(m_command_buffer);
 }
+
+TEST_F(PositiveGpuAVDescriptorIndexing, ImageBlockMatch) {
+    TEST_DESCRIPTION("Dispatch OpImageBlockMatchSADQCOM with a plain and a dynamically indexed texture.");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_QCOM_IMAGE_PROCESSING_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::textureBlockMatch);
+    const VkLayerSettingEXT validate_setting = {OBJECT_LAYER_NAME, "gpuav_debug_validate_instrumented_shaders",
+                                                VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &kVkTrue};
+    RETURN_IF_SKIP(InitGpuAvFramework({validate_setting}));
+    RETURN_IF_SKIP(InitState());
+
+    VkFormat sampled_format = VK_FORMAT_UNDEFINED;
+    for (VkFormat format : {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8_UNORM, VK_FORMAT_R16_UNORM}) {
+        if ((m_device->FormatFeaturesOptimal(format) & VK_FORMAT_FEATURE_2_BLOCK_MATCHING_BIT_QCOM) != 0) {
+            sampled_format = format;
+            break;
+        }
+    }
+    if (sampled_format == VK_FORMAT_UNDEFINED) {
+        GTEST_SKIP() << "No format supports VK_FORMAT_FEATURE_2_BLOCK_MATCHING_BIT_QCOM, skipping test.";
+    }
+
+    VkSamplerCreateInfo sampler_ci = SafeSaneSamplerCreateInfo();
+    sampler_ci.flags = VK_SAMPLER_CREATE_IMAGE_PROCESSING_BIT_QCOM;
+    sampler_ci.minLod = 0.0f;
+    sampler_ci.maxLod = 0.0f;
+    sampler_ci.unnormalizedCoordinates = VK_TRUE;
+    sampler_ci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+    sampler_ci.addressModeV = sampler_ci.addressModeU;
+    sampler_ci.addressModeW = sampler_ci.addressModeU;
+    sampler_ci.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+    vkt::Sampler sampler{*m_device, sampler_ci};
+
+    const auto image_ci = vkt::Image::ImageCreateInfo2D(16, 16, 1, 1, sampled_format,
+                                                        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_SAMPLE_BLOCK_MATCH_BIT_QCOM);
+    vkt::Image image{*m_device, image_ci};
+    image.SetLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    vkt::ImageView image_view = image.CreateView();
+
+    const char* cs_source = R"glsl(
+        #version 460
+        #extension GL_QCOM_image_processing : require
+        layout(push_constant) uniform PushConstants { uint ref_index; };
+        layout(set = 0, binding = 0) uniform texture2D target_tex;
+        layout(set = 0, binding = 1) uniform texture2D ref_tex[2];
+        layout(set = 0, binding = 2) uniform sampler processing_sampler;
+        layout(set = 0, binding = 3) buffer Output { vec4 result; };
+
+        void main() {
+            result = textureBlockMatchSADQCOM(sampler2D(target_tex, processing_sampler), uvec2(0),
+                                              sampler2D(ref_tex[ref_index], processing_sampler), uvec2(0), uvec2(1));
+        }
+    )glsl";
+
+    VkPushConstantRange pc_range = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t)};
+    CreateComputePipelineHelper pipe{*this};
+    pipe.dsl_bindings_ = {{0, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {1, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM, 2, VK_SHADER_STAGE_ALL, nullptr},
+                          {2, VK_DESCRIPTOR_TYPE_SAMPLER, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr}};
+    pipe.pipeline_layout_ci_.pushConstantRangeCount = 1;
+    pipe.pipeline_layout_ci_.pPushConstantRanges = &pc_range;
+    pipe.cs_ = VkShaderObj{*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_3};
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer buffer{*m_device, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
+    pipe.descriptor_set_.WriteDescriptorImageInfo(0, image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(1, image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM,
+                                                  VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 0);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(1, image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM,
+                                                  VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, 1);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(2, VK_NULL_HANDLE, sampler, VK_DESCRIPTOR_TYPE_SAMPLER);
+    pipe.descriptor_set_.WriteDescriptorBufferInfo(3, buffer, 0, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+    pipe.descriptor_set_.UpdateDescriptorSets();
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pipeline_layout_, 0, 1,
+                              &pipe.descriptor_set_.set_, 0, nullptr);
+    const uint32_t ref_index = 1;
+    vk::CmdPushConstants(m_command_buffer, pipe.pipeline_layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t), &ref_index);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVDescriptorIndexing, ImageSampleWeighted) {
+    TEST_DESCRIPTION("Dispatch OpImageSampleWeightedQCOM with a weight texture.");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_QCOM_IMAGE_PROCESSING_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::textureSampleWeighted);
+    const VkLayerSettingEXT validate_setting = {OBJECT_LAYER_NAME, "gpuav_debug_validate_instrumented_shaders",
+                                                VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &kVkTrue};
+    RETURN_IF_SKIP(InitGpuAvFramework({validate_setting}));
+    RETURN_IF_SKIP(InitState());
+
+    VkPhysicalDeviceImageProcessingPropertiesQCOM image_processing_props = vku::InitStructHelper();
+    GetPhysicalDeviceProperties2(image_processing_props);
+
+    VkFormat sampled_format = VK_FORMAT_UNDEFINED;
+    VkFormat weight_format = VK_FORMAT_UNDEFINED;
+    for (VkFormat format : {VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8_UNORM, VK_FORMAT_R16G16_UNORM}) {
+        if ((m_device->FormatFeaturesOptimal(format) & VK_FORMAT_FEATURE_2_WEIGHT_SAMPLED_IMAGE_BIT_QCOM) != 0) {
+            sampled_format = format;
+            break;
+        }
+    }
+    for (VkFormat format : {VK_FORMAT_R16_SFLOAT, VK_FORMAT_R32_SFLOAT, VK_FORMAT_R8_UNORM}) {
+        if ((m_device->FormatFeaturesOptimal(format) & VK_FORMAT_FEATURE_2_WEIGHT_IMAGE_BIT_QCOM) != 0) {
+            weight_format = format;
+            break;
+        }
+    }
+    if (sampled_format == VK_FORMAT_UNDEFINED || weight_format == VK_FORMAT_UNDEFINED) {
+        GTEST_SKIP() << "No format supports VK_FORMAT_FEATURE_2_WEIGHT_SAMPLED_IMAGE_BIT_QCOM or "
+                        "VK_FORMAT_FEATURE_2_WEIGHT_IMAGE_BIT_QCOM, skipping test.";
+    }
+
+    VkSamplerCreateInfo sampler_ci = SafeSaneSamplerCreateInfo();
+    sampler_ci.flags = VK_SAMPLER_CREATE_IMAGE_PROCESSING_BIT_QCOM;
+    sampler_ci.minLod = 0.0f;
+    sampler_ci.maxLod = 0.0f;
+    vkt::Sampler sampler{*m_device, sampler_ci};
+
+    auto image_ci = vkt::Image::ImageCreateInfo2D(16, 16, 1, 1, sampled_format, VK_IMAGE_USAGE_SAMPLED_BIT);
+    vkt::Image sampled_image{*m_device, image_ci};
+    sampled_image.SetLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    vkt::ImageView sampled_image_view = sampled_image.CreateView();
+
+    image_ci.format = weight_format;
+    image_ci.extent = {image_processing_props.maxWeightFilterDimension.width,
+                       image_processing_props.maxWeightFilterDimension.height, 1};
+    image_ci.usage |= VK_IMAGE_USAGE_SAMPLE_WEIGHT_BIT_QCOM;
+    vkt::Image weight_image{*m_device, image_ci};
+    weight_image.SetLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    VkImageViewSampleWeightCreateInfoQCOM weight_ci = vku::InitStructHelper();
+    weight_ci.filterCenter = {0, 0};
+    weight_ci.filterSize = image_processing_props.maxWeightFilterDimension;
+    weight_ci.numPhases = 1;
+    VkImageViewCreateInfo weight_view_ci = vku::InitStructHelper(&weight_ci);
+    weight_view_ci.image = weight_image;
+    weight_view_ci.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+    weight_view_ci.format = weight_format;
+    weight_view_ci.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    vkt::ImageView weight_image_view{*m_device, weight_view_ci};
+
+    const char* cs_source = R"glsl(
+        #version 460
+        #extension GL_QCOM_image_processing : require
+        layout(set = 0, binding = 0) uniform texture2D sampled_tex;
+        layout(set = 0, binding = 1) uniform texture2DArray weight_tex;
+        layout(set = 0, binding = 2) uniform sampler processing_sampler;
+        layout(set = 0, binding = 3) buffer Output { vec4 result; };
+
+        void main() {
+            result = textureWeightedQCOM(sampler2D(sampled_tex, processing_sampler), vec2(0.5),
+                                         sampler2DArray(weight_tex, processing_sampler));
+        }
+    )glsl";
+
+    CreateComputePipelineHelper pipe{*this};
+    pipe.dsl_bindings_ = {{0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {1, VK_DESCRIPTOR_TYPE_SAMPLE_WEIGHT_IMAGE_QCOM, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {2, VK_DESCRIPTOR_TYPE_SAMPLER, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr}};
+    pipe.cs_ = VkShaderObj{*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_3};
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer buffer{*m_device, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
+    pipe.descriptor_set_.WriteDescriptorImageInfo(0, sampled_image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(1, weight_image_view, VK_NULL_HANDLE,
+                                                  VK_DESCRIPTOR_TYPE_SAMPLE_WEIGHT_IMAGE_QCOM);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(2, VK_NULL_HANDLE, sampler, VK_DESCRIPTOR_TYPE_SAMPLER);
+    pipe.descriptor_set_.WriteDescriptorBufferInfo(3, buffer, 0, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+    pipe.descriptor_set_.UpdateDescriptorSets();
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pipeline_layout_, 0, 1,
+                              &pipe.descriptor_set_.set_, 0, nullptr);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}
+
+TEST_F(PositiveGpuAVDescriptorIndexing, ImageBlockMatchWindow) {
+    TEST_DESCRIPTION("Dispatch OpImageBlockMatchWindowSADQCOM with a decorated texture and sampler.");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_QCOM_IMAGE_PROCESSING_EXTENSION_NAME);
+    AddRequiredExtensions(VK_QCOM_IMAGE_PROCESSING_2_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::textureBlockMatch);
+    AddRequiredFeature(vkt::Feature::textureBlockMatch2);
+    const VkLayerSettingEXT validate_setting = {OBJECT_LAYER_NAME, "gpuav_debug_validate_instrumented_shaders",
+                                                VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1, &kVkTrue};
+    RETURN_IF_SKIP(InitGpuAvFramework({validate_setting}));
+    RETURN_IF_SKIP(InitState());
+
+    VkPhysicalDeviceImageProcessing2PropertiesQCOM image_processing2_props = vku::InitStructHelper();
+    GetPhysicalDeviceProperties2(image_processing2_props);
+
+    VkFormat sampled_format = VK_FORMAT_UNDEFINED;
+    for (VkFormat format : {VK_FORMAT_R8_UNORM, VK_FORMAT_R16_UNORM}) {
+        if ((m_device->FormatFeaturesOptimal(format) & VK_FORMAT_FEATURE_2_BLOCK_MATCHING_BIT_QCOM) != 0) {
+            sampled_format = format;
+            break;
+        }
+    }
+    if (sampled_format == VK_FORMAT_UNDEFINED) {
+        GTEST_SKIP() << "No single component format supports VK_FORMAT_FEATURE_2_BLOCK_MATCHING_BIT_QCOM, skipping test.";
+    }
+
+    VkSamplerBlockMatchWindowCreateInfoQCOM block_match_window_ci = vku::InitStructHelper();
+    block_match_window_ci.windowExtent = image_processing2_props.maxBlockMatchWindow;
+    block_match_window_ci.windowCompareMode = VK_BLOCK_MATCH_WINDOW_COMPARE_MODE_MIN_QCOM;
+    VkSamplerCreateInfo sampler_ci = SafeSaneSamplerCreateInfo(&block_match_window_ci);
+    sampler_ci.flags = VK_SAMPLER_CREATE_IMAGE_PROCESSING_BIT_QCOM;
+    sampler_ci.minLod = 0.0f;
+    sampler_ci.maxLod = 0.0f;
+    sampler_ci.unnormalizedCoordinates = VK_TRUE;
+    sampler_ci.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+    sampler_ci.addressModeV = sampler_ci.addressModeU;
+    sampler_ci.addressModeW = sampler_ci.addressModeU;
+    sampler_ci.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
+    vkt::Sampler sampler{*m_device, sampler_ci};
+
+    const auto image_ci = vkt::Image::ImageCreateInfo2D(16, 16, 1, 1, sampled_format,
+                                                        VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_SAMPLE_BLOCK_MATCH_BIT_QCOM);
+    vkt::Image image{*m_device, image_ci};
+    image.SetLayout(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    vkt::ImageView image_view = image.CreateView();
+
+    const char* cs_source = R"glsl(
+        #version 460
+        #extension GL_QCOM_image_processing2 : require
+        layout(set = 0, binding = 0) uniform texture2D target_tex;
+        layout(set = 0, binding = 1) uniform texture2D ref_tex;
+        layout(set = 0, binding = 2) uniform sampler processing_sampler;
+        layout(set = 0, binding = 3) buffer Output { vec4 result; };
+
+        void main() {
+            result = textureBlockMatchWindowSADQCOM(sampler2D(target_tex, processing_sampler), uvec2(0),
+                                                    sampler2D(ref_tex, processing_sampler), uvec2(0), uvec2(1));
+        }
+    )glsl";
+
+    CreateComputePipelineHelper pipe{*this};
+    pipe.dsl_bindings_ = {{0, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {1, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {2, VK_DESCRIPTOR_TYPE_SAMPLER, 1, VK_SHADER_STAGE_ALL, nullptr},
+                          {3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr}};
+    pipe.cs_ = VkShaderObj{*m_device, cs_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_3};
+    pipe.CreateComputePipeline();
+
+    vkt::Buffer buffer{*m_device, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
+    pipe.descriptor_set_.WriteDescriptorImageInfo(0, image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(1, image_view, VK_NULL_HANDLE, VK_DESCRIPTOR_TYPE_BLOCK_MATCH_IMAGE_QCOM);
+    pipe.descriptor_set_.WriteDescriptorImageInfo(2, VK_NULL_HANDLE, sampler, VK_DESCRIPTOR_TYPE_SAMPLER);
+    pipe.descriptor_set_.WriteDescriptorBufferInfo(3, buffer, 0, VK_WHOLE_SIZE, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
+    pipe.descriptor_set_.UpdateDescriptorSets();
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe);
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pipeline_layout_, 0, 1,
+                              &pipe.descriptor_set_.set_, 0, nullptr);
+    vk::CmdDispatch(m_command_buffer, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_default_queue->SubmitAndWait(m_command_buffer);
+}

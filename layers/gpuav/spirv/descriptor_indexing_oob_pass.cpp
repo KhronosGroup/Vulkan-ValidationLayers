@@ -257,6 +257,13 @@ bool DescriptorIndexingOOBPass::Instrument() {
                     //
                     // https://github.com/KhronosGroup/SPIRV-Tools/issues/5830
                     if ((*inst_it)->Opcode() == spv::OpSampledImage) {
+                        // spirv-val needs WeightTextureQCOM/BlockMatchTextureQCOM textures used directly from OpSampledImage
+                        if (!module_.image_processing_decorated_ids_.empty()) {
+                            const Instruction* image_load_inst = function.FindInstruction((*inst_it)->Operand(0));
+                            if (image_load_inst && module_.image_processing_decorated_ids_.count(image_load_inst->Operand(0))) {
+                                continue;
+                            }
+                        }
                         const uint32_t result_id = (*inst_it)->ResultId();
                         const uint32_t type_id = (*inst_it)->TypeId();
                         const uint32_t copy_id = module_.TakeNextId();
