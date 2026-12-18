@@ -25,6 +25,7 @@
 #include "state_tracker/event_state.h"
 #include "state_tracker/shader_stage_state.h"
 #include "error_message/error_location.h"
+#include "external/inplace_function.h"
 
 class CoreChecks;
 
@@ -58,7 +59,9 @@ struct QueryUpdateState {
     QueryUpdateState(Mode mode, QueryMap* query_map, uint32_t perf_pass, vvl::Func func)
         : mode(mode), local_query_to_state_map(query_map), perf_query_pass(perf_pass), submit_func(func) {}
 };
-using QueryUpdate = std::function<bool(vvl::CommandBuffer& cb_state, QueryUpdateState& query_state)>;
+// One is recorded per query command, and the lambdas (capturing a QueryObject and a Location) are larger than the
+// std::function small buffer, so use inplace storage instead of a heap allocation per command.
+using QueryUpdate = stdext::inplace_function<bool(vvl::CommandBuffer& cb_state, QueryUpdateState& query_state), 128>;
 
 // CommandBuffer is over 3 times larger than the next largest state object struct, but the majority of the state is only used in
 // CoreChecks. This state object is used by everyone else (best practice, sync val, GPU-AV, etc). For this reason, we have
