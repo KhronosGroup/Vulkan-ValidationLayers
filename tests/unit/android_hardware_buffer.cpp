@@ -117,6 +117,8 @@ TEST_F(NegativeAndroidHardwareBuffer, ImageCreate) {
     ici.imageType = VK_IMAGE_TYPE_2D;
     ici.extent = {64, 64, 1};
     ici.mipLevels = 6;  // should be 7
+    // Some implementations only support a single mip level for AHB images
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkImageCreateInfo-mipLevels-02255");
     m_errorMonitor->SetDesiredError("VUID-VkImageCreateInfo-pNext-02394");
     vk::CreateImage(device(), &ici, NULL, &img);
     m_errorMonitor->VerifyFound();

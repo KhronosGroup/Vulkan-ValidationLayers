@@ -718,7 +718,8 @@ bool CoreChecks::PreCallValidateCreateImage(VkDevice device, const VkImageCreate
         // 1. vkGetPhysicalDeviceImageFormatProperties[2] only success code is VK_SUCCESS
         // 2. If call returns an error, then "imageCreateImageFormatPropertiesList" is defined to be the empty list
         // 3. All values in 02251 are undefined if "imageCreateImageFormatPropertiesList" is empty.
-        if (result != VK_SUCCESS) {
+        // A failed query with an external handle type is already reported at 00990
+        if (result != VK_SUCCESS && external_image_info.handleType == 0) {
             // External memory will always have a "imageCreateImageFormatPropertiesList" so skip
 #ifdef VK_USE_PLATFORM_ANDROID_KHR
             if (!vku::FindStructInPNextChain<VkExternalFormatANDROID>(pCreateInfo->pNext)) {
