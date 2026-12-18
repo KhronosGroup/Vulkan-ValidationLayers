@@ -62,8 +62,9 @@ struct LastBound {
     vvl::Func desc_set_bound_command = vvl::Func::Empty;  // will be something like vkCmdBindDescriptorSets
     std::shared_ptr<vvl::DescriptorSet> push_descriptor_set;
 
-    // Common worst case is using task/mesh/fragment, so chose size of 3 to start
-    small_vector<const ShaderStageState*, 3> GetStages() const;
+    // Sized for the largest graphics pipeline (vertex, tessellation control/evaluation, geometry, fragment) so tessellation
+    // pipelines do not heap allocate, this is called multiple times per draw
+    small_vector<const ShaderStageState*, 5> GetStages() const;
 
     struct DescriptorBufferBinding {
         uint32_t embedded = vvl::kNoIndex32;

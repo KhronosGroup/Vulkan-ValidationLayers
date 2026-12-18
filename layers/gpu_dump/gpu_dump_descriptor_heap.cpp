@@ -1799,7 +1799,7 @@ bool CommandBufferSubState::DumpDescriptorHeap(std::ostringstream& ss, const Las
     }
 
     ss << "- Shader descriptors:\n";
-    small_vector<const ShaderStageState*, 3> stages = last_bound.GetStages();
+    const auto stages = last_bound.GetStages();
     for (const ShaderStageState* stage : stages) {
         if (!stage->HasSpirv()) {
             ss << "  - [No SPIR-V found for " << string_VkShaderStageFlagBits(stage->GetStage())

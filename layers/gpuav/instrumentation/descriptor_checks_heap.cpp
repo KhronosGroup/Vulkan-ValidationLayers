@@ -608,7 +608,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         // If using the same vkCmdPushData, can use last snapshot
         if (cb.push_data_updated) {
             // If people are using only CONSTANT_DATA mapping or untyped, no reason to waste memory copying this
-            small_vector<const ShaderStageState*, 3> stages = last_bound.GetStages();
+            const auto stages = last_bound.GetStages();
             bool update_push_data = false;
             for (const ShaderStageState* stage : stages) {
                 update_push_data |= stage->heap.uses_push_data;

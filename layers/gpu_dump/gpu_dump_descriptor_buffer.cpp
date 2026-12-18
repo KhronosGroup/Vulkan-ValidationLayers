@@ -254,7 +254,7 @@ bool CommandBufferSubState::DumpDescriptorBuffer(std::ostringstream& ss, const L
         found_warning |= dev_data.ListBuffers(ss, address, 1);
     }
 
-    small_vector<const ShaderStageState*, 3> stages = last_bound.GetStages();
+    const auto stages = last_bound.GetStages();
 
     // Can be a push constant only shader, which is valid here
     // But if there are descriptors it is only valid if they are not accessed, which is warning territory
