@@ -70,8 +70,6 @@ class AccelerationStructureKHR : public StateObject, public SubStateManager<Acce
     // of the buffer range backing the acceleration structure
     VkDeviceAddressRangeKHR GetEffectiveDeviceAddressRange() const;
     vvl::range<VkDeviceAddress> GetVvlEffectiveDeviceAddressRange() const;
-    bool WasDeserialized() const { return was_deserialized_; }
-    void MarkAsDeserialized() { was_deserialized_ = true; }
     VkDeviceAddress GetAccelerationStructureAddress() const { return acceleration_structure_address.load(); }
     void SetAccelerationStructureAddress(VkDeviceAddress addr) { acceleration_structure_address = addr; }
 
@@ -88,7 +86,6 @@ class AccelerationStructureKHR : public StateObject, public SubStateManager<Acce
     vvl::DeviceState& device_state;
     std::variant<CreateInfo1, vku::safe_VkAccelerationStructureCreateInfo2KHR> create_info;
     mutable VkDeviceAddressRangeKHR device_address_range{};
-    bool was_deserialized_ = false;
     std::atomic<VkDeviceAddress> acceleration_structure_address = 0;
 };
 
