@@ -147,11 +147,6 @@ void SyncValidator::DebugCapture() {
     }
 }
 
-bool SyncValidator::SyncError(SyncHazard hazard, const LogObjectList& objlist, const Location& loc,
-                              const std::string& error_message) const {
-    return LogError(string_SyncHazardVUID(hazard), objlist, loc, "%s", error_message.c_str());
-}
-
 ResourceUsageRange SyncValidator::ReserveGlobalTagRange(size_t tag_count) const {
     ResourceUsageRange reserve;
     reserve.begin = tag_limit_.fetch_add(tag_count);

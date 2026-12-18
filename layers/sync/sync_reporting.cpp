@@ -56,6 +56,78 @@ static const char* string_SyncHazard(SyncHazard hazard) {
     }
 }
 
+static const char* string_SyncHazardVUID(SyncHazard hazard) {
+    switch (hazard) {
+        case SyncHazard::NONE:
+            return "SYNC-HAZARD-NONE";
+        case SyncHazard::READ_AFTER_WRITE:
+            return "SYNC-HAZARD-READ-AFTER-WRITE";
+        case SyncHazard::WRITE_AFTER_READ:
+            return "SYNC-HAZARD-WRITE-AFTER-READ";
+        case SyncHazard::WRITE_AFTER_WRITE:
+            return "SYNC-HAZARD-WRITE-AFTER-WRITE";
+        case SyncHazard::READ_RACING_WRITE:
+            return "SYNC-HAZARD-READ-RACING-WRITE";
+        case SyncHazard::WRITE_RACING_WRITE:
+            return "SYNC-HAZARD-WRITE-RACING-WRITE";
+        case SyncHazard::WRITE_RACING_READ:
+            return "SYNC-HAZARD-WRITE-RACING-READ";
+        case SyncHazard::READ_AFTER_PRESENT:
+            return "SYNC-HAZARD-READ-AFTER-PRESENT";
+        case SyncHazard::WRITE_AFTER_PRESENT:
+            return "SYNC-HAZARD-WRITE-AFTER-PRESENT";
+        case SyncHazard::PRESENT_AFTER_WRITE:
+            return "SYNC-HAZARD-PRESENT-AFTER-WRITE";
+        case SyncHazard::PRESENT_AFTER_READ:
+            return "SYNC-HAZARD-PRESENT-AFTER-READ";
+        default:
+            assert(0);
+            return "SYNC-HAZARD-INVALID";
+    }
+}
+
+struct SyncHazardInfo {
+    bool is_write = false;
+    bool is_prior_write = false;
+    bool is_racing_hazard = false;
+
+    bool IsWrite() const { return is_write; }
+    bool IsRead() const { return !is_write; }
+    bool IsPriorWrite() const { return is_prior_write; }
+    bool IsPriorRead() const { return !is_prior_write; }
+    bool IsRacingHazard() const { return is_racing_hazard; }
+};
+
+static SyncHazardInfo GetSyncHazardInfo(SyncHazard hazard) {
+    switch (hazard) {
+        case SyncHazard::NONE:
+            return SyncHazardInfo{};
+        case SyncHazard::READ_AFTER_WRITE:
+            return SyncHazardInfo{false, true};
+        case SyncHazard::WRITE_AFTER_READ:
+            return SyncHazardInfo{true, false};
+        case SyncHazard::WRITE_AFTER_WRITE:
+            return SyncHazardInfo{true, true};
+        case SyncHazard::READ_RACING_WRITE:
+            return SyncHazardInfo{false, true, true};
+        case SyncHazard::WRITE_RACING_WRITE:
+            return SyncHazardInfo{true, true, true};
+        case SyncHazard::WRITE_RACING_READ:
+            return SyncHazardInfo{true, false, true};
+        case SyncHazard::READ_AFTER_PRESENT:
+            return SyncHazardInfo{false, true};
+        case SyncHazard::WRITE_AFTER_PRESENT:
+            return SyncHazardInfo{true, true};
+        case SyncHazard::PRESENT_AFTER_WRITE:
+            return SyncHazardInfo{true, true};
+        case SyncHazard::PRESENT_AFTER_READ:
+            return SyncHazardInfo{true, false};
+        default:
+            assert(false && "Unhandled SyncHazard value");
+            return SyncHazardInfo{};
+    }
+}
+
 static bool IsHazardVsRead(SyncHazard hazard) {
     switch (hazard) {
         case SyncHazard::WRITE_AFTER_READ:
@@ -356,6 +428,11 @@ static void ReportAcquireImageSynchronizationInsight(std::ostringstream& ss) {
     ss << "\nHint: If a submit command waits on a semaphore signaled by AcquireNextImage command at specific pipeline stages, this "
           "error can occur if the layout transition barrier does not create an execution dependency with those stages (for "
           "example, by including them in the barrier's srcStageMask).";
+}
+
+bool SyncValidator::SyncError(SyncHazard hazard, const LogObjectList& objlist, const Location& loc,
+                              const std::string& error_message) const {
+    return LogError(string_SyncHazardVUID(hazard), objlist, loc, "%s", error_message.c_str());
 }
 
 LogObjectList BaseObjectList(const SyncEnvironment& env, const ErrorReporter& reporter, const VulkanTypedHandle& resource) {

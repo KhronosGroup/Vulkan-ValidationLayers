@@ -22,6 +22,22 @@ static bool IsRead(SyncAccessIndex access) { return syncAccessReadMask[access]; 
 
 namespace syncval {
 
+// At the fragment shader stage, attachment ordering applies only to input attachment reads.
+// Include these reads in the access scope and leave the stage out of the execution scope
+constexpr VkPipelineStageFlags2 kColorAttachmentExecScope = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+const SyncAccessFlags kColorAttachmentAccessScope = SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_READ_BIT |
+                                                    SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_READ_NONCOHERENT_BIT_EXT |
+                                                    SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE_BIT |
+                                                    SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ_BIT;
+constexpr VkPipelineStageFlags2 kDepthStencilAttachmentExecScope =
+    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+const SyncAccessFlags kDepthStencilAttachmentAccessScope =
+    SYNC_EARLY_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | SYNC_EARLY_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+    SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+    SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ_BIT;
+constexpr VkPipelineStageFlags2 kColorAndDepthStencilExecScope = kDepthStencilAttachmentExecScope | kColorAttachmentExecScope;
+const SyncAccessFlags kColorAndDepthStencilAccessScope = kDepthStencilAttachmentAccessScope | kColorAttachmentAccessScope;
+
 static const std::array<OrderingBarrier, static_cast<size_t>(AttachmentOrdering::kNumOrderings)> kOrderingRules = {
     {{VK_PIPELINE_STAGE_2_NONE, SyncAccessFlags()},
      {kColorAttachmentExecScope, kColorAttachmentAccessScope},
@@ -341,7 +357,7 @@ void AccessState::MergeReads(const AccessState& other) {
                     } else if (other_read.tag == my_read.tag) {
                         // The read tags match so merge the barriers
                         my_read.barriers |= other_read.barriers;
-                        my_read.sync_stages |= other_read.sync_stages;
+                        my_read.later_synced_reads |= other_read.later_synced_reads;
                     }
                     my_read.attachment_access = merged_access;
 
@@ -357,7 +373,7 @@ void AccessState::MergeReads(const AccessState& other) {
             }
         }
     }
-    read_execution_barriers |= other.read_execution_barriers;
+    read_after_write_protected_stages |= other.read_after_write_protected_stages;
 }
 
 // The logic behind resolves is the same as update, we assume that earlier hazards have be reported, and that no
@@ -396,18 +412,18 @@ void AccessState::Update(const SyncAccessInfo& usage_info, const AttachmentAcces
                     read_access.Set(usage_stage, usage_info.access_index, merged_access, tag_ex, queue_id);
                 } else if (read_access.barriers & usage_stage) {
                     // If the current access is barriered to this stage, mark it as "known to happen after"
-                    read_access.sync_stages |= usage_stage;
+                    read_access.later_synced_reads |= usage_stage;
                 } else {
                     // If the current access is *NOT* barriered to this stage it needs to be cleared.
                     // Note: this is possible because semaphores can *clear* effective barriers, so the assumption
-                    //       that sync_stages is a subset of barriers may not apply.
-                    read_access.sync_stages &= not_usage_stage;
+                    //       that later_synced_reads is a subset of barriers may not apply
+                    read_access.later_synced_reads &= not_usage_stage;
                 }
             }
         } else {
             for (auto& read_access : GetReads()) {
                 if (read_access.barriers & usage_stage) {
-                    read_access.sync_stages |= usage_stage;
+                    read_access.later_synced_reads |= usage_stage;
                 }
             }
             ReadState new_read_state;
@@ -472,7 +488,7 @@ void AccessState::ClearReadStates() {
 void AccessState::ClearRead() {
     ClearReadStates();
     last_read_stages = VK_PIPELINE_STAGE_2_NONE;
-    read_execution_barriers = VK_PIPELINE_STAGE_2_NONE;
+    read_after_write_protected_stages = VK_PIPELINE_STAGE_2_NONE;
     input_attachment_read = false;  // Denotes no outstanding input attachment read after the last write.
 }
 
@@ -509,10 +525,10 @@ bool AccessState::ApplyBarrier(const BarrierScope& barrier_scope, const SyncBarr
         }
     }
     for (ReadState& read_access : GetReads()) {
-        if ((read_access.stage | read_access.sync_stages) & stages_in_scope) {
+        if ((read_access.stage | read_access.later_synced_reads) & stages_in_scope) {
             // If this stage, or any stage known to be synchronized after it are in scope, apply the barrier to this read.
-            // NOTE: Forwarding barriers to known prior stages changes the sync_stages from shallow to deep, because the
-            // barriers used to determine sync_stages have been propagated to all known earlier stages
+            // NOTE: Forwarding barriers to known prior stages changes later_synced_reads from shallow to deep, because the
+            // barriers used to determine later_synced_reads have been propagated to all known earlier stages
             ApplyReadBarrier(read_access, barrier.dst_exec_scope.exec_scope);
             barrier_applied = true;
         }
@@ -547,10 +563,10 @@ void AccessState::CollectPendingBarriers(const BarrierScope& barrier_scope, cons
         }
     }
     for (ReadState& read_access : GetReads()) {
-        if ((read_access.stage | read_access.sync_stages) & stages_in_scope) {
+        if ((read_access.stage | read_access.later_synced_reads) & stages_in_scope) {
             // If this stage, or any stage known to be synchronized after it are in scope, apply the barrier to this read.
-            // NOTE: Forwarding barriers to known prior stages changes the sync_stages from shallow to deep, because the
-            // barriers used to determine sync_stages have been propagated to all known earlier stages
+            // NOTE: Forwarding barriers to known prior stages changes later_synced_reads from shallow to deep, because the
+            // barriers used to determine later_synced_reads have been propagated to all known earlier stages
             pending_barriers.AddReadBarrier(this, (uint32_t)(&read_access - last_reads), barrier);
         }
     }
@@ -690,7 +706,7 @@ void AccessState::ApplyReadBarrier(ReadState& read, VkPipelineStageFlags2 stages
         read.IsInputReadInSameSubpass(last_write->attachment_access, last_write->queue) && !last_write->barriers[read.access_index];
 
     if (!read_relies_on_rasterization_order) {
-        read_execution_barriers |= stages;
+        read_after_write_protected_stages |= stages;
     }
 }
 
@@ -717,20 +733,22 @@ void AccessState::ApplySemaphore(const SemaphoreScope& signal, const SemaphoreSc
             // Deflects WAR on wait queue
             read_access.barriers = wait.exec_scope;
         } else {
-            // Leave sync stages alone. Update method will clear unsynchronized stages on subsequent reads as needed.
+            // Leave later_synced_reads unchanged. Update clears stage bits as needed on subsequent reads
             read_access.barriers = VK_PIPELINE_STAGE_2_NONE;
         }
     }
     if (last_write.has_value() &&
         last_write->WriteOrDependencyChainInSourceScope(signal.queue, signal.exec_scope, signal.exec_scope_accesses)) {
         // Will deflect RAW wait queue, WAW needs a chained barrier on wait queue
-        read_execution_barriers = wait.exec_scope;
+        read_after_write_protected_stages = wait.exec_scope;
         last_write->barriers = wait.exec_scope_accesses;
     } else {
-        read_execution_barriers = VK_PIPELINE_STAGE_2_NONE;
+        read_after_write_protected_stages = VK_PIPELINE_STAGE_2_NONE;
         if (last_write.has_value()) last_write->barriers.reset();
     }
-    if (last_write.has_value()) last_write->dependency_chain = read_execution_barriers;
+    if (last_write.has_value()) {
+        last_write->dependency_chain = read_after_write_protected_stages;
+    }
 }
 
 // Copies everything except read states which need custom logic
@@ -740,7 +758,7 @@ void AccessState::CopySimpleMembers(const AccessState& other) {
     last_write = other.last_write;
 
     last_read_stages = other.last_read_stages;
-    read_execution_barriers = other.read_execution_barriers;
+    read_after_write_protected_stages = other.read_after_write_protected_stages;
 
     input_attachment_read = other.input_attachment_read;
 }
@@ -848,7 +866,7 @@ bool AccessState::IsRAWHazard(const SyncAccessInfo& usage_info) const {
     //      any reads that happen after.
     //    * the previous reads *are* hazards to last_write, have been reported, and if that hazard is fixed
     //      the current read will be also not be a hazard, thus reporting a hazard here adds no needed information.
-    return last_write.has_value() && (0 == (read_execution_barriers & usage_info.stage_mask)) &&
+    return last_write.has_value() && (0 == (read_after_write_protected_stages & usage_info.stage_mask)) &&
            last_write->IsWriteHazard(usage_info);
 }
 
@@ -900,7 +918,7 @@ void ReadState::Set(VkPipelineStageFlagBits2 stage, SyncAccessIndex access_index
     this->access_index = access_index;
     this->attachment_access = attachment_access;
     barriers = VK_PIPELINE_STAGE_2_NONE;
-    sync_stages = VK_PIPELINE_STAGE_2_NONE;
+    later_synced_reads = VK_PIPELINE_STAGE_2_NONE;
     tag = tag_ex.tag;
     handle_index = tag_ex.handle_index;
     queue = queue_id;
@@ -1052,77 +1070,6 @@ HazardResult::HazardState::HazardState(const AccessState* access_state_, const S
         } else if (hazard == SyncHazard::WRITE_AFTER_WRITE) {
             hazard = SyncHazard::PRESENT_AFTER_WRITE;
         }
-    }
-}
-
-const char* string_SyncHazardVUID(SyncHazard hazard) {
-    switch (hazard) {
-        case SyncHazard::NONE:
-            return "SYNC-HAZARD-NONE";
-            break;
-        case SyncHazard::READ_AFTER_WRITE:
-            return "SYNC-HAZARD-READ-AFTER-WRITE";
-            break;
-        case SyncHazard::WRITE_AFTER_READ:
-            return "SYNC-HAZARD-WRITE-AFTER-READ";
-            break;
-        case SyncHazard::WRITE_AFTER_WRITE:
-            return "SYNC-HAZARD-WRITE-AFTER-WRITE";
-            break;
-        case SyncHazard::READ_RACING_WRITE:
-            return "SYNC-HAZARD-READ-RACING-WRITE";
-            break;
-        case SyncHazard::WRITE_RACING_WRITE:
-            return "SYNC-HAZARD-WRITE-RACING-WRITE";
-            break;
-        case SyncHazard::WRITE_RACING_READ:
-            return "SYNC-HAZARD-WRITE-RACING-READ";
-            break;
-        case SyncHazard::READ_AFTER_PRESENT:
-            return "SYNC-HAZARD-READ-AFTER-PRESENT";
-            break;
-        case SyncHazard::WRITE_AFTER_PRESENT:
-            return "SYNC-HAZARD-WRITE-AFTER-PRESENT";
-            break;
-        case SyncHazard::PRESENT_AFTER_WRITE:
-            return "SYNC-HAZARD-PRESENT-AFTER-WRITE";
-            break;
-        case SyncHazard::PRESENT_AFTER_READ:
-            return "SYNC-HAZARD-PRESENT-AFTER-READ";
-            break;
-        default:
-            assert(0);
-    }
-    return "SYNC-HAZARD-INVALID";
-}
-
-SyncHazardInfo GetSyncHazardInfo(SyncHazard hazard) {
-    switch (hazard) {
-        case SyncHazard::NONE:
-            return SyncHazardInfo{};
-        case SyncHazard::READ_AFTER_WRITE:
-            return SyncHazardInfo{false, true};
-        case SyncHazard::WRITE_AFTER_READ:
-            return SyncHazardInfo{true, false};
-        case SyncHazard::WRITE_AFTER_WRITE:
-            return SyncHazardInfo{true, true};
-        case SyncHazard::READ_RACING_WRITE:
-            return SyncHazardInfo{false, true, true};
-        case SyncHazard::WRITE_RACING_WRITE:
-            return SyncHazardInfo{true, true, true};
-        case SyncHazard::WRITE_RACING_READ:
-            return SyncHazardInfo{true, false, true};
-        case SyncHazard::READ_AFTER_PRESENT:
-            return SyncHazardInfo{false, true};
-        case SyncHazard::WRITE_AFTER_PRESENT:
-            return SyncHazardInfo{true, true};
-        case SyncHazard::PRESENT_AFTER_WRITE:
-            return SyncHazardInfo{true, true};
-        case SyncHazard::PRESENT_AFTER_READ:
-            return SyncHazardInfo{true, false};
-        default:
-            assert(false && "Unhandled SyncHazard value");
-            return SyncHazardInfo{};
     }
 }
 
