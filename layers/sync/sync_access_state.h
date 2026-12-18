@@ -30,24 +30,6 @@ struct ReadState;
 struct SemaphoreScope;
 struct AccessContextStats;
 
-// NOTE: the attachement read flag is put *only* in the access scope and not in the exect scope, since the ordering
-//       rules apply only to this specific access for this stage, and not the stage as a whole. The ordering detection
-//       also reflects this special case for read hazard detection (using access instead of exec scope)
-constexpr VkPipelineStageFlags2 kColorAttachmentExecScope = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-const SyncAccessFlags kColorAttachmentAccessScope =
-    SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_READ_BIT |
-    SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_READ_NONCOHERENT_BIT_EXT |
-    SYNC_COLOR_ATTACHMENT_OUTPUT_COLOR_ATTACHMENT_WRITE_BIT |
-    SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ_BIT;  // Note: this is intentionally not in the exec scope
-constexpr VkPipelineStageFlags2 kDepthStencilAttachmentExecScope =
-    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
-const SyncAccessFlags kDepthStencilAttachmentAccessScope =
-    SYNC_EARLY_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | SYNC_EARLY_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
-    SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | SYNC_LATE_FRAGMENT_TESTS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
-    SYNC_FRAGMENT_SHADER_INPUT_ATTACHMENT_READ_BIT;  // Note: this is intentionally not in the exec scope
-constexpr VkPipelineStageFlags2 kColorAndDepthStencilExecScope = kDepthStencilAttachmentExecScope | kColorAttachmentExecScope;
-const SyncAccessFlags kColorAndDepthStencilAccessScope = kDepthStencilAttachmentAccessScope | kColorAttachmentAccessScope;
-
 enum SyncHazard {
     NONE = 0,
     READ_AFTER_WRITE,
@@ -56,26 +38,12 @@ enum SyncHazard {
     READ_RACING_WRITE,
     WRITE_RACING_WRITE,
     WRITE_RACING_READ,
-    WRITE_AFTER_PRESENT,  // Once presented, an image may not be used until acquired
+    // SyncVal treats presentation as a write and reports hazards involving presentation separately
+    WRITE_AFTER_PRESENT,
     READ_AFTER_PRESENT,
-    PRESENT_AFTER_READ,  // Must be unreferenced and visible to present
+    PRESENT_AFTER_READ,
     PRESENT_AFTER_WRITE,
 };
-
-const char* string_SyncHazardVUID(SyncHazard hazard);
-
-struct SyncHazardInfo {
-    bool is_write = false;
-    bool is_prior_write = false;
-    bool is_racing_hazard = false;
-
-    bool IsWrite() const { return is_write; }
-    bool IsRead() const { return !is_write; }
-    bool IsPriorWrite() const { return is_prior_write; }
-    bool IsPriorRead() const { return !is_prior_write; }
-    bool IsRacingHazard() const { return is_racing_hazard; }
-};
-SyncHazardInfo GetSyncHazardInfo(SyncHazard hazard);
 
 class HazardResult {
   public:
@@ -125,7 +93,7 @@ class HazardResult {
 
 enum class AttachmentAccessType : uint8_t {
     Empty,
-    Access,  // Generic access
+    Access,  // Attachment accesses from draw commands and vkCmdClearAttachments
     LoadOp,
     StoreOp,
     ResolveRead,
@@ -136,8 +104,8 @@ struct AttachmentAccess {
     AttachmentAccessType type = AttachmentAccessType::Empty;
     AttachmentOrdering ordering = AttachmentOrdering::kNone;
 
-    // Identifies a render pass instance (and subpass for legacy render passes).
-    // Used to determine whether two accesses are in the same render pass instance.
+    // Identifies the render pass instance and subpass.
+    // For dynamic rendering, subpass is vvl::kNoIndex32
     uint32_t render_pass_instance_id = vvl::kNoIndex32;
     uint32_t subpass = vvl::kNoIndex32;
 
@@ -177,16 +145,20 @@ struct TagRangeMarks {
     bool AllMarked() const { return marked_count == entries.size(); }
 };
 
-// Mutliple read operations can be simlutaneously (and independently) synchronized,
-// given the only the second execution scope creates a dependency chain, we have to track each,
-// but only up to one per pipeline stage (as another read from the *same* stage become more recent,
-// and applicable one for hazard detection
+// Reads in different pipeline stages can have independent execution dependency chains.
+// For hazard detection, AccessState tracks the most recent read in each pipeline stage
 struct ReadState {
-    VkPipelineStageFlagBits2 stage;  // The stage of this read
-    SyncAccessIndex access_index;    // TODO: Revisit whether this needs to support multiple reads per stage
+    VkPipelineStageFlagBits2 stage;
+    SyncAccessIndex access_index;
     AttachmentAccess attachment_access;
-    VkPipelineStageFlags2 barriers;     // all applicable barriered stages
-    VkPipelineStageFlags2 sync_stages;  // reads known to have happened after this
+
+    // Stages protected against WAR hazards with this read.
+    // Subsequent barriers can also extend the dependency chain from these stages
+    VkPipelineStageFlags2 barriers;
+
+    // Stages whose most recent read is known to happen after this read
+    VkPipelineStageFlags2 later_synced_reads;
+
     ResourceUsageTag tag;
     uint32_t handle_index;
     QueueId queue;
@@ -201,28 +173,24 @@ struct ReadState {
     ResourceUsageTagEx TagEx() const { return {tag, handle_index}; }
     bool operator==(const ReadState& rhs) const {
         return (stage == rhs.stage) && (access_index == rhs.access_index) && (barriers == rhs.barriers) &&
-               (sync_stages == rhs.sync_stages) && (tag == rhs.tag) && (queue == rhs.queue) &&
+               (later_synced_reads == rhs.later_synced_reads) && (tag == rhs.tag) && (queue == rhs.queue) &&
                (attachment_access == rhs.attachment_access);
     }
 
     bool IsReadBarrierHazard(QueueId barrier_queue, VkPipelineStageFlags2 src_exec_scope,
                              const SyncAccessFlags& src_access_scope) const {
-        // Current implementation relies on TOP_OF_PIPE constant due to the fact that it's non-zero value
-        // and AND-ing with it can create execution dependency when it's necessary. When NONE constant is
-        // used, which equals to zero, then AND-ing with it always results in 0 which means "no barrier",
-        // so it's not possible to use NONE internally in equivalent way to TOP_OF_PIPE.
-        // Replace NONE with TOP_OF_PIPE in the scenarios where they are equivalent.
+        // SyncVal still relies on TOP_OF_PIPE to represent an empty source scope.
+        // NONE is zero, so the stage mask intersection below would miss execution
+        // dependencies even when a previous barrier covers ALL_COMMANDS.
         //
-        // If we update implementation to get rid of deprecated TOP_OF_PIPE/BOTTOM_OF_PIPE then we must
-        // invert the condition below and exchange TOP_OF_PIPE and NONE roles, so deprecated stages would
-        // not propagate into implementation internals.
+        // TODO: When removing internal use of the legacy TOP_OF_PIPE and BOTTOM_OF_PIPE
+        // stages, reverse this mapping and normalize TOP_OF_PIPE to NONE
         if (src_exec_scope == VK_PIPELINE_STAGE_2_NONE && src_access_scope.none()) {
             src_exec_scope = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
         }
 
-        // If the read stage is not in the src sync scope
-        // *AND* not execution chained with an existing sync barrier (that's the or)
-        // then the barrier access is unsafe (R/W after R)
+        // The barrier must synchronize with this read either directly on the same
+        // queue or through an execution dependency chain
         VkPipelineStageFlags2 queue_ordered_stage = (queue == barrier_queue) ? stage : VK_PIPELINE_STAGE_2_NONE;
         return (src_exec_scope & (queue_ordered_stage | barriers)) == 0;
     }
@@ -236,10 +204,10 @@ struct WriteState {
     SyncAccessIndex access_index;
     AttachmentAccess attachment_access;
 
-    // Union of applicable barrier masks since last write
+    // Accesses protected against RAW and WAW hazards with this write
     SyncAccessFlags barriers;
 
-    // Accumulates the dstStages of barriers if they chain
+    // Stages from which a subsequent barrier can extend the dependency chain for this write
     VkPipelineStageFlags2 dependency_chain;
 
     ResourceUsageTag tag;
@@ -297,14 +265,9 @@ struct PendingLayoutTransition {
     uint32_t handle_index;
 };
 
-// PendingBarriers stores the results of independent barrier applications, so the applied barriers
-// do not interact (for example, they do not create execution dependencies between themselves).
-// Apply() stores the final result in the access state. Independent barrier application is required
-// by various sync APIs, such as vkCmdPipelineBarrier.
-//
-// A naive approach to applying a set of independent barriers is to apply them directly to the access
-// state one at a time. This creates dependencies. PendingBarriers solves this by delaying updates to
-// the access state until all barriers have been processed.
+// Independent barriers, such as those in a single vkCmdPipelineBarrier command,
+// must be evaluated against the same access state. PendingBarriers defers
+// updates until all barriers have been processed
 struct PendingBarriers {
     std::vector<PendingBarrierInfo> infos;
     std::vector<PendingReadBarrier> read_barriers;
@@ -377,9 +340,9 @@ class AccessState {
 
     void ApplySemaphore(const SemaphoreScope& signal, const SemaphoreScope& wait);
 
-    // Clear read/write accesses that satisfy the predicate
-    // (predicate says which accesses should be considered synchronized).
-    // Return true if all accesses were cleared and access state is empty
+    // Clear accesses directly or indirectly synchronized by the wait.
+    // The predicate identifies accesses synchronized directly.
+    // Return true if no accesses remain
     template <typename Predicate>
     bool ClearPredicatedAccesses(Predicate& predicate);
 
@@ -390,7 +353,7 @@ class AccessState {
     ResourceUsageTag LastWriteTag() const { return last_write.has_value() ? last_write->tag : ResourceUsageTag(0); }
     const WriteState& LastWrite() const;
     bool operator==(const AccessState& rhs) const {
-        const bool write_same = (read_execution_barriers == rhs.read_execution_barriers) &&
+        const bool write_same = (read_after_write_protected_stages == rhs.read_after_write_protected_stages) &&
                                 (input_attachment_read == rhs.input_attachment_read) && (last_write == rhs.last_write);
 
         bool read_same = (last_read_stages == rhs.last_read_stages) && (last_read_count == rhs.last_read_count);
@@ -434,16 +397,13 @@ class AccessState {
 
   public:
     // Index of the next global barrier to apply.
-    // Global barriers are stored in the AccessContext associated with this access state.
-    // If 0, no global barriers have been applied yet.
-    // If greater than 0, then all global barriers with smaller indices are already applied.
+    // Global barriers are stored in the associated AccessContext
     uint32_t next_global_barrier_index = 0;
 
   private:
-    // The most recent write.
-    // NOTE: For reads, each must be "safe" relative to its prior write, so we need
-    // only to save the most recent write operation, since anything *transitively*
-    // unsafe would already be included.
+    // We track only the most recent write because two unsynchronized writes
+    // to the same memory already constitute a hazard, which we assume has
+    // been reported
     std::optional<WriteState> last_write;
 
     uint32_t last_read_count = 0;
@@ -456,12 +416,12 @@ class AccessState {
     ReadState single_last_read;
 
     VkPipelineStageFlags2 last_read_stages = VK_PIPELINE_STAGE_2_NONE;
-    VkPipelineStageFlags2 read_execution_barriers = VK_PIPELINE_STAGE_2_NONE;
 
-    // TODO Input Attachment cleanup for multiple reads in a given stage
-    // Tracks whether the fragment shader read is input attachment read
-    // TODO: Add a NONE (zero) enum to SyncStageAccessFlags for
-    // input_attachment_read and last_write
+    // Stages where reads need no further RAW hazard check against the last write
+    VkPipelineStageFlags2 read_after_write_protected_stages = VK_PIPELINE_STAGE_2_NONE;
+
+    // Tracks whether the most recent fragment shader read was an input attachment read.
+    // Needed for implicit ordering with store operations
     bool input_attachment_read = false;
 };
 using AccessStateFunction = std::function<void(AccessState*)>;
@@ -470,20 +430,18 @@ template <typename Predicate>
 bool AccessState::ClearPredicatedAccesses(Predicate& predicate) {
     VkPipelineStageFlags2 sync_reads = VK_PIPELINE_STAGE_2_NONE;
 
-    // Use the predicate to build a mask of the read stages we are synchronizing
-    // Use the sync_stages to also detect reads known to be before any synchronized reads (first pass)
+    // Collect the stages of reads directly covered by the wait
     for (const auto& read_access : GetReads()) {
         if (predicate(read_access)) {
-            // If we know this stage is before any stage we syncing, or if the predicate tells us that we are waited for..
             sync_reads |= read_access.stage;
         }
     }
 
-    // Now that we know the reads directly in scopejust need to go over the list again to pick up the "known earlier" stages.
-    // NOTE: sync_stages is "deep" catching all stages synchronized after it because we forward barriers
+    // Include reads known to happen before any synchronized read.
+    // later_synced_reads includes indirect dependencies, so one pass is enough
     uint32_t unsync_count = 0;
     for (const auto& read_access : GetReads()) {
-        if (0 != ((read_access.stage | read_access.sync_stages) & sync_reads)) {
+        if (0 != ((read_access.stage | read_access.later_synced_reads) & sync_reads)) {
             // This is redundant in the "stage" case, but avoids a second branch to get an accurate count
             sync_reads |= read_access.stage;
         } else {
@@ -517,10 +475,8 @@ bool AccessState::ClearPredicatedAccesses(Predicate& predicate) {
     bool all_clear = !HasReads();
     if (last_write.has_value()) {
         if (predicate(*this) || sync_reads) {
-            // Clear any predicated write, or any the write from any any access with synchronized reads.
-            // This could drop RAW detection, but only if the synchronized reads were RAW hazards, and given
-            // MRR approach to reporting, this is consistent with other drops, especially since fixing the
-            // RAW wit the sync_reads stages would preclude a subsequent RAW.
+            // A synchronized read also allows us to discard the preceding write.
+            // Any hazard between that write and the read is assumed to have already been reported
             ClearWrite();
         } else {
             all_clear = false;
