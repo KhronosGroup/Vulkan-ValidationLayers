@@ -156,7 +156,7 @@ void CommandBufferSubState::UpdateActiveSlotsState(LastBound& last_bound, const 
 
 void CommandBufferSubState::UpdateCustomResolve(LastBound& last_bound) {
     // we only need to record the first time custom resolved is used to compare to future usages
-    if (!custom_resolve.started && !custom_resolve.used) {
+    if (!custom_resolve.started || custom_resolve.used) {
         return;
     }
     custom_resolve.used = true;
@@ -171,10 +171,8 @@ void CommandBufferSubState::UpdateCustomResolve(LastBound& last_bound) {
     }
 
     if (create_info) {
-        custom_resolve.color_formats.reserve(create_info->colorAttachmentCount);
-        for (uint32_t i = 0; i < create_info->colorAttachmentCount; i++) {
-            custom_resolve.color_formats.emplace_back(create_info->pColorAttachmentFormats[i]);
-        }
+        custom_resolve.color_formats.assign(create_info->pColorAttachmentFormats,
+                                            create_info->pColorAttachmentFormats + create_info->colorAttachmentCount);
         custom_resolve.depth_format = create_info->depthAttachmentFormat;
         custom_resolve.stencil_format = create_info->stencilAttachmentFormat;
     }
