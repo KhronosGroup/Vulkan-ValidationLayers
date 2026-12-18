@@ -2985,14 +2985,7 @@ bool CoreChecks::PreCallValidateGetBufferDeviceAddress(VkDevice device, const Vk
                          "The bufferDeviceAddress feature must be enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetBufferDeviceAddress-device-03325", objlist, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(objlist, error_obj.location);
 
     if (auto buffer_state = Get<vvl::Buffer>(pInfo->buffer)) {
         const Location info_loc = error_obj.location.dot(Field::pInfo);
@@ -3028,14 +3021,7 @@ bool CoreChecks::PreCallValidateGetBufferOpaqueCaptureAddress(VkDevice device, c
                          "The bufferDeviceAddress and bufferDeviceAddressCaptureReplay features must be enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetBufferOpaqueCaptureAddress-device-03327", objlist, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(objlist, error_obj.location);
 
     if (auto buffer_state = Get<vvl::Buffer>(pInfo->buffer)) {
         const Location info_loc = error_obj.location.dot(Field::pInfo);
@@ -3067,14 +3053,7 @@ bool CoreChecks::PreCallValidateGetDeviceMemoryOpaqueCaptureAddress(VkDevice dev
                          "The bufferDeviceAddress and bufferDeviceAddressCaptureReplay features must be enabled.");
     }
 
-    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
-        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
-        skip |= LogError("VUID-vkGetDeviceMemoryOpaqueCaptureAddress-device-03335", objlst, error_obj.location,
-                         "device was created with multiple physical devices (%" PRIu32
-                         "), but the "
-                         "bufferDeviceAddressMultiDevice feature was not enabled.",
-                         device_state->physical_device_count);
-    }
+    skip |= ValidateBufferDeviceAddressMultiDevice(objlst, error_obj.location);
 
     if (auto mem_info = Get<vvl::DeviceMemory>(pInfo->memory)) {
         auto chained_flags_struct = vku::FindStructInPNextChain<VkMemoryAllocateFlagsInfo>(mem_info->allocate_info.pNext);

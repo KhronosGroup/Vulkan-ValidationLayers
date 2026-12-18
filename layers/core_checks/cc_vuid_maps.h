@@ -101,6 +101,7 @@ const std::string& GetSubmitTimeImageLayoutVUID(const Location& loc);
 const char* GetSurfaceSupportVUID(const Location& loc);
 const char* GetRenderPassCompatibilityVUID(const Location& loc, const char* vuid);
 const char* GetDispatchIndirectProtectVUID(const Location& loc);
+const char* GetBufferDeviceAddressMultiDeviceVUID(const Location& loc);
 
 std::string GetProtectedVUID(const Location& loc);
 std::string GetUnprotectedVUID(const Location& loc);

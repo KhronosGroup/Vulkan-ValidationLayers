@@ -30,6 +30,7 @@
 
 #include <vulkan/vk_enum_string_helper.h>
 #include "core_validation.h"
+#include "cc_vuid_maps.h"
 #include "state_tracker/buffer_state.h"
 #include "state_tracker/image_state.h"
 #include "state_tracker/device_state.h"
@@ -133,6 +134,18 @@ bool CoreChecks::ValidateDeviceMaskToPhysicalDeviceCount(uint32_t deviceMask, co
     uint32_t count = 1 << device_state->physical_device_count;
     if (count <= deviceMask) {
         skip |= LogError(vuid, objlist, loc, "(0x%" PRIx32 ") is invalid, the physical device count is %" PRIu32 ".", deviceMask,
+                         device_state->physical_device_count);
+    }
+    return skip;
+}
+
+bool CoreChecks::ValidateBufferDeviceAddressMultiDevice(const LogObjectList& objlist, const Location& loc) const {
+    bool skip = false;
+    if (device_state->physical_device_count > 1 && !enabled_features.bufferDeviceAddressMultiDevice &&
+        !enabled_features.bufferDeviceAddressMultiDeviceEXT) {
+        skip |= LogError(vvl::GetBufferDeviceAddressMultiDeviceVUID(loc), objlist, loc,
+                         "device was created with multiple physical devices (%" PRIu32
+                         "), but the bufferDeviceAddressMultiDevice feature was not enabled.",
                          device_state->physical_device_count);
     }
     return skip;

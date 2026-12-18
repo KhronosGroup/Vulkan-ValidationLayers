@@ -259,4 +259,64 @@ const char* GetShaderBindingTableVUID(const Location& table_loc, ShaderBindingTa
     assert(false);
     return "UNASSIGNED-Stateless-unhandled-shader-binding-table";
 }
+
+const char* GetRect2DOffsetVUID(const Location& loc, Rect2DOffsetError error) {
+    switch (loc.function) {
+        case Func::vkCmdSetScissor:
+            switch (error) {
+                case Rect2DOffsetError::Negative:
+                    return "VUID-vkCmdSetScissor-x-00595";
+                case Rect2DOffsetError::OverflowX:
+                    return "VUID-vkCmdSetScissor-offset-00596";
+                case Rect2DOffsetError::OverflowY:
+                    return "VUID-vkCmdSetScissor-offset-00597";
+            }
+            break;
+        case Func::vkCmdSetScissorWithCount:
+        case Func::vkCmdSetScissorWithCountEXT:
+            switch (error) {
+                case Rect2DOffsetError::Negative:
+                    return "VUID-vkCmdSetScissorWithCount-x-03399";
+                case Rect2DOffsetError::OverflowX:
+                    return "VUID-vkCmdSetScissorWithCount-offset-03400";
+                case Rect2DOffsetError::OverflowY:
+                    return "VUID-vkCmdSetScissorWithCount-offset-03401";
+            }
+            break;
+        case Func::vkCmdSetDiscardRectangleEXT:
+            switch (error) {
+                case Rect2DOffsetError::Negative:
+                    return "VUID-vkCmdSetDiscardRectangleEXT-x-00587";
+                case Rect2DOffsetError::OverflowX:
+                    return "VUID-vkCmdSetDiscardRectangleEXT-offset-00588";
+                case Rect2DOffsetError::OverflowY:
+                    return "VUID-vkCmdSetDiscardRectangleEXT-offset-00589";
+            }
+            break;
+        case Func::vkCmdSetExclusiveScissorNV:
+            switch (error) {
+                case Rect2DOffsetError::Negative:
+                    return "VUID-vkCmdSetExclusiveScissorNV-x-02037";
+                case Rect2DOffsetError::OverflowX:
+                    return "VUID-vkCmdSetExclusiveScissorNV-offset-02038";
+                case Rect2DOffsetError::OverflowY:
+                    return "VUID-vkCmdSetExclusiveScissorNV-offset-02039";
+            }
+            break;
+        case Func::vkCreateGraphicsPipelines:
+            switch (error) {
+                case Rect2DOffsetError::Negative:
+                    return "VUID-VkPipelineViewportStateCreateInfo-x-02821";
+                case Rect2DOffsetError::OverflowX:
+                    return "VUID-VkPipelineViewportStateCreateInfo-offset-02822";
+                case Rect2DOffsetError::OverflowY:
+                    return "VUID-VkPipelineViewportStateCreateInfo-offset-02823";
+            }
+            break;
+        default:
+            break;
+    }
+    assert(false);
+    return "UNASSIGNED-Stateless-unhandled-rect2d-offset";
+}
 }  // namespace vvl

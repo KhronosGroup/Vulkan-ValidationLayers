@@ -17,10 +17,41 @@
  */
 
 #include "stateless/stateless_validation.h"
+#include "stateless/sl_vuid_maps.h"
 #include "generated/dispatch_functions.h"
 #include "utils/vk_api_utils.h"
 
 namespace stateless {
+
+bool Device::ValidateRect2DOffset(const LogObjectList& objlist, const VkRect2D& rect, const Location& rect_loc) const {
+    bool skip = false;
+
+    if (rect.offset.x < 0) {
+        skip |= LogError(vvl::GetRect2DOffsetVUID(rect_loc, vvl::Rect2DOffsetError::Negative), objlist,
+                         rect_loc.dot(Field::offset).dot(Field::x), "(%" PRId32 ") is negative.", rect.offset.x);
+    }
+
+    if (rect.offset.y < 0) {
+        skip |= LogError(vvl::GetRect2DOffsetVUID(rect_loc, vvl::Rect2DOffsetError::Negative), objlist,
+                         rect_loc.dot(Field::offset).dot(Field::y), "(%" PRId32 ") is negative.", rect.offset.y);
+    }
+
+    const int64_t x_sum = static_cast<int64_t>(rect.offset.x) + static_cast<int64_t>(rect.extent.width);
+    if (x_sum > vvl::kI32Max) {
+        skip |= LogError(vvl::GetRect2DOffsetVUID(rect_loc, vvl::Rect2DOffsetError::OverflowX), objlist, rect_loc,
+                         "offset.x (%" PRId32 ") + extent.width (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
+                         rect.offset.x, rect.extent.width, x_sum);
+    }
+
+    const int64_t y_sum = static_cast<int64_t>(rect.offset.y) + static_cast<int64_t>(rect.extent.height);
+    if (y_sum > vvl::kI32Max) {
+        skip |= LogError(vvl::GetRect2DOffsetVUID(rect_loc, vvl::Rect2DOffsetError::OverflowY), objlist, rect_loc,
+                         "offset.y (%" PRId32 ") + extent.height (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
+                         rect.offset.y, rect.extent.height, y_sum);
+    }
+
+    return skip;
+}
 
 bool Device::manual_PreCallValidateCmdSetViewportWithCount(VkCommandBuffer commandBuffer, uint32_t viewportCount,
                                                            const VkViewport* pViewports, const Context& context) const {
@@ -76,32 +107,7 @@ bool Device::manual_PreCallValidateCmdSetScissorWithCount(VkCommandBuffer comman
 
     if (pScissors) {
         for (uint32_t scissor_i = 0; scissor_i < scissorCount; ++scissor_i) {
-            const Location scissor_loc = error_obj.location.dot(Field::pScissors, scissor_i);
-            const auto& scissor = pScissors[scissor_i];  // will crash on invalid ptr
-
-            if (scissor.offset.x < 0) {
-                skip |= LogError("VUID-vkCmdSetScissorWithCount-x-03399", commandBuffer,
-                                 scissor_loc.dot(Field::offset).dot(Field::x), "(%" PRId32 ") is negative.", scissor.offset.x);
-            }
-
-            if (scissor.offset.y < 0) {
-                skip |= LogError("VUID-vkCmdSetScissorWithCount-x-03399", commandBuffer,
-                                 scissor_loc.dot(Field::offset).dot(Field::y), "(%" PRId32 ") is negative.", scissor.offset.y);
-            }
-
-            const int64_t x_sum = static_cast<int64_t>(scissor.offset.x) + static_cast<int64_t>(scissor.extent.width);
-            if (x_sum > vvl::kI32Max) {
-                skip |= LogError("VUID-vkCmdSetScissorWithCount-offset-03400", commandBuffer, scissor_loc,
-                                 "offset.x (%" PRId32 ") + extent.width (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.x, scissor.extent.width, x_sum);
-            }
-
-            const int64_t y_sum = static_cast<int64_t>(scissor.offset.y) + static_cast<int64_t>(scissor.extent.height);
-            if (y_sum > vvl::kI32Max) {
-                skip |= LogError("VUID-vkCmdSetScissorWithCount-offset-03401", commandBuffer, scissor_loc,
-                                 "offset.y (%" PRId32 ") + extent.height (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.y, scissor.extent.height, y_sum);
-            }
+            skip |= ValidateRect2DOffset(commandBuffer, pScissors[scissor_i], error_obj.location.dot(Field::pScissors, scissor_i));
         }
     }
 
@@ -420,33 +426,7 @@ bool Device::manual_PreCallValidateCmdSetDiscardRectangleEXT(VkCommandBuffer com
     }
 
     for (uint32_t i = 0; i < discardRectangleCount; ++i) {
-        const Location loc = error_obj.location.dot(Field::pDiscardRectangles, i);
-        const VkRect2D& rect = pDiscardRectangles[i];
-
-        const int64_t x_sum = static_cast<int64_t>(rect.offset.x) + static_cast<int64_t>(rect.extent.width);
-        if (x_sum > vvl::kI32Max) {
-            skip |= LogError("VUID-vkCmdSetDiscardRectangleEXT-offset-00588", commandBuffer, loc,
-                             "offset.x (%" PRId32 ") + extent.width (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                             rect.offset.x, rect.extent.width, x_sum);
-        }
-
-        const int64_t y_sum = static_cast<int64_t>(rect.offset.y) + static_cast<int64_t>(rect.extent.height);
-        if (y_sum > vvl::kI32Max) {
-            skip |= LogError("VUID-vkCmdSetDiscardRectangleEXT-offset-00589", commandBuffer, loc,
-                             "offset.y (%" PRId32 ") + extent.height (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                             rect.offset.y, rect.extent.height, y_sum);
-        }
-
-        if (rect.offset.x < 0) {
-            skip |= LogError("VUID-vkCmdSetDiscardRectangleEXT-x-00587", commandBuffer,
-                             error_obj.location.dot(Field::pDiscardRectangles, i).dot(Field::offset).dot(Field::x),
-                             "(%" PRId32 ") is negative.", rect.offset.x);
-        }
-        if (rect.offset.y < 0) {
-            skip |= LogError("VUID-vkCmdSetDiscardRectangleEXT-x-00587", commandBuffer,
-                             error_obj.location.dot(Field::pDiscardRectangles, i).dot(Field::offset).dot(Field::y),
-                             "(%" PRId32 ") is negative.", rect.offset.y);
-        }
+        skip |= ValidateRect2DOffset(commandBuffer, pDiscardRectangles[i], error_obj.location.dot(Field::pDiscardRectangles, i));
     }
 
     return skip;
@@ -517,32 +497,8 @@ bool Device::manual_PreCallValidateCmdSetExclusiveScissorNV(VkCommandBuffer comm
 
     if (pExclusiveScissors) {
         for (uint32_t scissor_i = 0; scissor_i < exclusiveScissorCount; ++scissor_i) {
-            const Location scissor_loc = error_obj.location.dot(Field::pExclusiveScissors, scissor_i);
-            const auto& scissor = pExclusiveScissors[scissor_i];  // will crash on invalid ptr
-
-            if (scissor.offset.x < 0) {
-                skip |= LogError("VUID-vkCmdSetExclusiveScissorNV-x-02037", commandBuffer,
-                                 scissor_loc.dot(Field::offset).dot(Field::x), "(%" PRId32 ") is negative.", scissor.offset.x);
-            }
-
-            if (scissor.offset.y < 0) {
-                skip |= LogError("VUID-vkCmdSetExclusiveScissorNV-x-02037", commandBuffer,
-                                 scissor_loc.dot(Field::offset).dot(Field::y), "(%" PRId32 ") is negative.", scissor.offset.y);
-            }
-
-            const int64_t x_sum = static_cast<int64_t>(scissor.offset.x) + static_cast<int64_t>(scissor.extent.width);
-            if (x_sum > vvl::kI32Max) {
-                skip |= LogError("VUID-vkCmdSetExclusiveScissorNV-offset-02038", commandBuffer, scissor_loc,
-                                 "offset.x (%" PRId32 ") + extent.width (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.x, scissor.extent.width, x_sum);
-            }
-
-            const int64_t y_sum = static_cast<int64_t>(scissor.offset.y) + static_cast<int64_t>(scissor.extent.height);
-            if (y_sum > vvl::kI32Max) {
-                skip |= LogError("VUID-vkCmdSetExclusiveScissorNV-offset-02039", commandBuffer, scissor_loc,
-                                 "offset.y (%" PRId32 ") + extent.height (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.y, scissor.extent.height, y_sum);
-            }
+            skip |= ValidateRect2DOffset(commandBuffer, pExclusiveScissors[scissor_i],
+                                         error_obj.location.dot(Field::pExclusiveScissors, scissor_i));
         }
     }
 
@@ -697,32 +653,7 @@ bool Device::manual_PreCallValidateCmdSetScissor(VkCommandBuffer commandBuffer, 
 
     if (pScissors) {
         for (uint32_t scissor_i = 0; scissor_i < scissorCount; ++scissor_i) {
-            const Location scissor_loc = error_obj.location.dot(Field::pScissors, scissor_i);
-            const auto& scissor = pScissors[scissor_i];  // will crash on invalid ptr
-
-            if (scissor.offset.x < 0) {
-                skip |= LogError("VUID-vkCmdSetScissor-x-00595", commandBuffer, scissor_loc.dot(Field::offset).dot(Field::x),
-                                 "(%" PRId32 ") is negative.", scissor.offset.x);
-            }
-
-            if (scissor.offset.y < 0) {
-                skip |= LogError("VUID-vkCmdSetScissor-x-00595", commandBuffer, scissor_loc.dot(Field::offset).dot(Field::y),
-                                 "(%" PRId32 ") is negative.", scissor.offset.y);
-            }
-
-            const int64_t x_sum = static_cast<int64_t>(scissor.offset.x) + static_cast<int64_t>(scissor.extent.width);
-            if (x_sum > vvl::kI32Max) {
-                skip |= LogError("VUID-vkCmdSetScissor-offset-00596", commandBuffer, scissor_loc,
-                                 "offset.x (%" PRId32 ") + extent.width (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.x, scissor.extent.width, x_sum);
-            }
-
-            const int64_t y_sum = static_cast<int64_t>(scissor.offset.y) + static_cast<int64_t>(scissor.extent.height);
-            if (y_sum > vvl::kI32Max) {
-                skip |= LogError("VUID-vkCmdSetScissor-offset-00597", commandBuffer, scissor_loc,
-                                 "offset.y (%" PRId32 ") + extent.height (%" PRIu32 ") is %" PRIi64 " which will overflow int32_t.",
-                                 scissor.offset.y, scissor.extent.height, y_sum);
-            }
+            skip |= ValidateRect2DOffset(commandBuffer, pScissors[scissor_i], error_obj.location.dot(Field::pScissors, scissor_i));
         }
     }
 

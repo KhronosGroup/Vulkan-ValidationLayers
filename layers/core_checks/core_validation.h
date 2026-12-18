@@ -711,6 +711,7 @@ class CoreChecks : public vvl::DeviceProxy {
                                                       const VkMultisampledRenderToSingleSampledInfoEXT& msrtss_info,
                                                       const Location& attachment_loc, const Location& rendering_info_loc) const;
 
+    bool ValidateBufferDeviceAddressMultiDevice(const LogObjectList& objlist, const Location& loc) const;
     bool ValidateDeviceMaskToPhysicalDeviceCount(uint32_t deviceMask, const LogObjectList& objlist, const Location& loc,
                                                  const char* vuid) const;
     bool ValidateDeviceMaskToZero(uint32_t deviceMask, const LogObjectList& objlist, const Location& loc, const char* vuid) const;

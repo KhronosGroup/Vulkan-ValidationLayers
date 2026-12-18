@@ -796,6 +796,51 @@ const char* GetDispatchIndirectProtectVUID(const Location& loc) {
     return kVUIDUndefined;
 }
 
+const char* GetBufferDeviceAddressMultiDeviceVUID(const Location& loc) {
+    switch (loc.function) {
+        case Func::vkGetBufferDeviceAddress:
+        case Func::vkGetBufferDeviceAddressKHR:
+        case Func::vkGetBufferDeviceAddressEXT:
+            return "VUID-vkGetBufferDeviceAddress-device-03325";
+        case Func::vkGetBufferOpaqueCaptureAddress:
+        case Func::vkGetBufferOpaqueCaptureAddressKHR:
+            return "VUID-vkGetBufferOpaqueCaptureAddress-device-03327";
+        case Func::vkGetDeviceMemoryOpaqueCaptureAddress:
+        case Func::vkGetDeviceMemoryOpaqueCaptureAddressKHR:
+            return "VUID-vkGetDeviceMemoryOpaqueCaptureAddress-device-03335";
+        case Func::vkGetBufferOpaqueCaptureDescriptorDataEXT:
+            return "VUID-vkGetBufferOpaqueCaptureDescriptorDataEXT-device-08074";
+        case Func::vkGetImageOpaqueCaptureDescriptorDataEXT:
+            return "VUID-vkGetImageOpaqueCaptureDescriptorDataEXT-device-08078";
+        case Func::vkGetImageViewOpaqueCaptureDescriptorDataEXT:
+            return "VUID-vkGetImageViewOpaqueCaptureDescriptorDataEXT-device-08082";
+        case Func::vkGetSamplerOpaqueCaptureDescriptorDataEXT:
+            return "VUID-vkGetSamplerOpaqueCaptureDescriptorDataEXT-device-08086";
+        case Func::vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT:
+            return "VUID-vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT-device-08090";
+        case Func::vkCreateAccelerationStructureKHR:
+            return "VUID-VkAccelerationStructureCreateInfoKHR-createFlags-11673";
+        case Func::vkCreateAccelerationStructure2KHR:
+            return "VUID-VkAccelerationStructureCreateInfo2KHR-createFlags-11673";
+        case Func::vkGetAccelerationStructureBuildSizesKHR:
+            return "VUID-vkGetAccelerationStructureBuildSizesKHR-device-03618";
+        case Func::vkGetAccelerationStructureDeviceAddressKHR:
+            return "VUID-vkGetAccelerationStructureDeviceAddressKHR-device-03504";
+        case Func::vkCreateMicromapEXT:
+            return "VUID-VkMicromapCreateInfoEXT-bufferDeviceAddressMultiDevice-11617";
+        case Func::vkGetMicromapBuildSizesEXT:
+            return "VUID-vkGetMicromapBuildSizesEXT-device-07440";
+        case Func::vkGetTensorOpaqueCaptureDescriptorDataARM:
+            return "VUID-vkGetTensorOpaqueCaptureDescriptorDataARM-device-09704";
+        case Func::vkGetTensorViewOpaqueCaptureDescriptorDataARM:
+            return "VUID-vkGetTensorViewOpaqueCaptureDescriptorDataARM-device-09708";
+        default:
+            break;
+    }
+
+    return kVUIDUndefined;
+}
+
 std::string GetProtectedVUID(const Location& loc) {
     static const std::array<Entry, 35> errors{{
         {Key(Func::vkCmdClearColorImage), "VUID-vkCmdClearColorImage-commandBuffer-01805"},
