@@ -595,6 +595,32 @@ bool CoreChecks::ValidateDeviceAddressCommands(const LogObjectList& objlist, VkD
     return skip;
 }
 
+bool CoreChecks::ValidateAddressFlagsProtected(const vvl::CommandBuffer& cb_state, VkAddressCommandFlagsKHR flags,
+                                               const Location& flags_loc) const {
+    bool skip = false;
+    if (phys_dev_props_core11.protectedNoFault) {
+        return skip;
+    }
+
+    const bool has_protected_bit = (flags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) != 0;
+    if (cb_state.unprotected) {
+        if (has_protected_bit) {
+            skip |= LogError(vvl::GetDeviceAddressCommandVUID(flags_loc, vvl::DeviceAddressCommandError::UnprotectedCommandBuffer),
+                             cb_state.Handle(), flags_loc,
+                             "(%s) contains VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is unprotected and "
+                             "protectedNoFault is not supported.",
+                             string_VkAddressCommandFlagsKHR(flags).c_str(), FormatHandle(cb_state).c_str());
+        }
+    } else if (!has_protected_bit && flags_loc.field != Field::srcFlags) {
+        skip |= LogError(vvl::GetDeviceAddressCommandVUID(flags_loc, vvl::DeviceAddressCommandError::ProtectedCommandBuffer),
+                         cb_state.Handle(), flags_loc,
+                         "(%s) does not include VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is protected and "
+                         "protectedNoFault is not supported.",
+                         string_VkAddressCommandFlagsKHR(flags).c_str(), FormatHandle(cb_state).c_str());
+    }
+    return skip;
+}
+
 bool CoreChecks::PreCallValidateCmdFillMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRangeKHR* pDstRange,
                                                  VkAddressCommandFlagsKHR dstFlags, uint32_t data,
                                                  const ErrorObject& error_obj) const {
@@ -607,25 +633,7 @@ bool CoreChecks::PreCallValidateCmdFillMemoryKHR(VkCommandBuffer commandBuffer, 
                                        LogObjectList(commandBuffer), VK_BUFFER_USAGE_2_TRANSFER_DST_BIT,
                                        "VUID-vkCmdFillMemoryKHR-dstRange-13000");
 
-    if (!phys_dev_props_core11.protectedNoFault) {
-        if (cb_state.unprotected) {
-            if ((dstFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) != 0) {
-                skip |=
-                    LogError("VUID-vkCmdFillMemoryKHR-commandBuffer-13003", commandBuffer, error_obj.location.dot(Field::dstFlags),
-                             "(%s) contains VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is unprotected and "
-                             "protectedNoFault is not supported.",
-                             string_VkAddressCommandFlagsKHR(dstFlags).c_str(), FormatHandle(cb_state).c_str());
-            }
-        } else {
-            if ((dstFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) == 0) {
-                skip |=
-                    LogError("VUID-vkCmdFillMemoryKHR-commandBuffer-13004", commandBuffer, error_obj.location.dot(Field::dstFlags),
-                             "(%s) does not include VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is protected and "
-                             "protectedNoFault is not supported.",
-                             string_VkAddressCommandFlagsKHR(dstFlags).c_str(), FormatHandle(cb_state).c_str());
-            }
-        }
-    }
+    skip |= ValidateAddressFlagsProtected(cb_state, dstFlags, error_obj.location.dot(Field::dstFlags));
 
     skip |= ValidateDeviceAddressCommands(commandBuffer, pDstRange->address, pDstRange->size, dstFlags,
                                           error_obj.location.dot(Field::pDstRange));

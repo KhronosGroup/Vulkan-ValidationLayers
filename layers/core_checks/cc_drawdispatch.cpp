@@ -468,11 +468,8 @@ bool CoreChecks::PreCallValidateCmdDrawIndirect2KHR(VkCommandBuffer commandBuffe
     skip |= ValidateVTGShaderStages(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, true, info_loc,
-                                                error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, true, info_loc, error_obj.location);
 
     return skip;
 }
@@ -544,11 +541,8 @@ bool CoreChecks::PreCallValidateCmdDrawIndexedIndirect2KHR(VkCommandBuffer comma
     skip |= ValidateGraphicsIndexedCmd(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, true, info_loc,
-                                                error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, true, info_loc, error_obj.location);
 
     // TODO: If the drawIndirectFirstInstance feature is not enabled, all the firstInstance members of the
     // VkDrawIndexedIndirectCommand structures accessed by this command must be 0, which will require access to the contents of
@@ -710,11 +704,8 @@ bool CoreChecks::PreCallValidateCmdDispatchIndirect2KHR(VkCommandBuffer commandB
     skip |= ValidateActionState(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, false, info_loc,
-                                                error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, false, info_loc, error_obj.location);
 
     return skip;
 }
@@ -804,14 +795,10 @@ bool CoreChecks::PreCallValidateCmdDrawIndirectCount2KHR(VkCommandBuffer command
     skip |= ValidateVTGShaderStages(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, true, info_loc,
-                                                error_obj.location);
-    skip |= ValidateIndirectCountBufferDeviceAddress(cb_state, pInfo->countAddressRange.address, info_loc, error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->countAddressRange.address, pInfo->countAddressRange.size,
-                                          pInfo->countAddressFlags, error_obj.location.dot(Field::countAddressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, true, info_loc, error_obj.location);
+    skip |= ValidateIndirectCountBufferDeviceAddress(cb_state, pInfo->countAddressRange.address, pInfo->countAddressRange.size,
+                                                     pInfo->countAddressFlags, info_loc, error_obj.location);
 
     return skip;
 }
@@ -890,14 +877,10 @@ bool CoreChecks::PreCallValidateCmdDrawIndexedIndirectCount2KHR(VkCommandBuffer 
     skip |= ValidateGraphicsIndexedCmd(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, true, info_loc,
-                                                error_obj.location);
-    skip |= ValidateIndirectCountBufferDeviceAddress(cb_state, pInfo->countAddressRange.address, info_loc, error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->countAddressRange.address, pInfo->countAddressRange.size,
-                                          pInfo->countAddressFlags, error_obj.location.dot(Field::countAddressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, true, info_loc, error_obj.location);
+    skip |= ValidateIndirectCountBufferDeviceAddress(cb_state, pInfo->countAddressRange.address, pInfo->countAddressRange.size,
+                                                     pInfo->countAddressFlags, info_loc, error_obj.location);
 
     return skip;
 }
@@ -1420,11 +1403,8 @@ bool CoreChecks::PreCallValidateCmdDrawMeshTasksIndirect2EXT(VkCommandBuffer com
     skip |= ValidateMeshShaderStage(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, true, info_loc,
-                                                error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, true, info_loc, error_obj.location);
 
     return skip;
 }
@@ -1440,14 +1420,10 @@ bool CoreChecks::PreCallValidateCmdDrawMeshTasksIndirectCount2EXT(VkCommandBuffe
     skip |= ValidateMeshShaderStage(last_bound_state, error_obj.location);
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
-    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size, true, info_loc,
-                                                error_obj.location);
-    skip |= ValidateIndirectCountBufferDeviceAddress(cb_state, pInfo->countAddressRange.address, info_loc, error_obj.location);
-
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->addressRange.address, pInfo->addressRange.size, pInfo->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
-    skip |= ValidateDeviceAddressCommands(commandBuffer, pInfo->countAddressRange.address, pInfo->countAddressRange.size,
-                                          pInfo->countAddressFlags, error_obj.location.dot(Field::countAddressRange));
+    skip |= ValidateIndirectBufferDeviceAddress(cb_state, pInfo->addressRange.address, pInfo->addressRange.size,
+                                                pInfo->addressFlags, true, info_loc, error_obj.location);
+    skip |= ValidateIndirectCountBufferDeviceAddress(cb_state, pInfo->countAddressRange.address, pInfo->countAddressRange.size,
+                                                     pInfo->countAddressFlags, info_loc, error_obj.location);
 
     return skip;
 }
@@ -2275,7 +2251,8 @@ bool CoreChecks::ValidateIndirectCountCmd(const vvl::CommandBuffer& cb_state, co
 }
 
 bool CoreChecks::ValidateIndirectBufferDeviceAddress(const vvl::CommandBuffer& cb_state, VkDeviceAddress address, VkDeviceSize size,
-                                                     bool strided, const Location& info_loc, const Location& loc) const {
+                                                     VkAddressCommandFlagsKHR flags, bool strided, const Location& info_loc,
+                                                     const Location& loc) const {
     bool skip = false;
 
     if (!cb_state.unprotected) {
@@ -2284,7 +2261,6 @@ bool CoreChecks::ValidateIndirectBufferDeviceAddress(const vvl::CommandBuffer& c
                          top_loc.dot(Field::commandBuffer), "is a protected command buffer.");
     }
 
-    const char* indirect_buffer_vuid = GetDrawDispatchIndirectVUID(loc, vvl::DrawDispatchIndirectError::BUFFER_02709);
     if (!phys_dev_props_core11.protectedNoFault) {
         const char* vuid_13108 = vvl::GetDispatchIndirectProtectVUID(info_loc);
         BufferAddressValidation buffer_address_validator = {
@@ -2295,20 +2271,19 @@ bool CoreChecks::ValidateIndirectBufferDeviceAddress(const vvl::CommandBuffer& c
 
         skip |= buffer_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::addressRange).dot(Field::address),
                                                                LogObjectList(cb_state.Handle()), address);
-
-        skip |=
-            ValidateDeviceAddressRange(address, size, strided, info_loc.dot(Field::addressRange), LogObjectList(cb_state.Handle()),
-                                       VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT, indirect_buffer_vuid);
-    } else {
-        skip |=
-            ValidateDeviceAddressRange(address, size, strided, info_loc.dot(Field::addressRange), LogObjectList(cb_state.Handle()),
-                                       VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT, indirect_buffer_vuid);
     }
+
+    skip |= ValidateDeviceAddressRange(address, size, strided, info_loc.dot(Field::addressRange), LogObjectList(cb_state.Handle()),
+                                       VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT,
+                                       GetDrawDispatchIndirectVUID(loc, vvl::DrawDispatchIndirectError::BUFFER_02709));
+
+    skip |= ValidateDeviceAddressCommands(cb_state.VkHandle(), address, size, flags, info_loc.dot(Field::addressRange));
 
     return skip;
 }
 
 bool CoreChecks::ValidateIndirectCountBufferDeviceAddress(const vvl::CommandBuffer& cb_state, VkDeviceAddress address,
+                                                          VkDeviceSize size, VkAddressCommandFlagsKHR flags,
                                                           const Location& info_loc, const Location& loc) const {
     bool skip = false;
 
@@ -2320,6 +2295,8 @@ bool CoreChecks::ValidateIndirectCountBufferDeviceAddress(const vvl::CommandBuff
 
     skip |= buffer_address_validator.ValidateDeviceAddress(*this, info_loc.dot(Field::countAddressRange).dot(Field::address),
                                                            LogObjectList(cb_state.Handle()), address);
+
+    skip |= ValidateDeviceAddressCommands(cb_state.VkHandle(), address, size, flags, info_loc.dot(Field::countAddressRange));
 
     return skip;
 }

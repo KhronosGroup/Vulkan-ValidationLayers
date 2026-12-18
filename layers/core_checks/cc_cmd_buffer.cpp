@@ -627,21 +627,18 @@ bool CoreChecks::PreCallValidateResetCommandBuffer(VkCommandBuffer commandBuffer
     return skip;
 }
 
-bool CoreChecks::ValidateCmdBindIndexBuffer(const vvl::CommandBuffer& cb_state, VkBuffer buffer, VkDeviceSize offset,
-                                            VkIndexType indexType, const Location& loc) const {
+bool CoreChecks::ValidateCmdBindIndexBuffer(const vvl::CommandBuffer& cb_state, const vvl::Buffer& buffer_state,
+                                            VkDeviceSize offset, VkIndexType indexType, const Location& loc) const {
     bool skip = false;
     const bool is_2 = loc.function == Func::vkCmdBindIndexBuffer2KHR || loc.function == Func::vkCmdBindIndexBuffer2;
     const char* vuid;
 
-    auto buffer_state = Get<vvl::Buffer>(buffer);
-    if (!buffer_state) return skip;  // if using nullDescriptors
-    const LogObjectList objlist(cb_state.Handle(), buffer);
+    const LogObjectList objlist(cb_state.Handle(), buffer_state.Handle());
 
     vuid = is_2 ? "VUID-vkCmdBindIndexBuffer2-buffer-08784" : "VUID-vkCmdBindIndexBuffer-buffer-08784";
-    skip |=
-        ValidateBufferUsageFlags(objlist, *buffer_state, VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT, true, vuid, loc.dot(Field::buffer));
+    skip |= ValidateBufferUsageFlags(objlist, buffer_state, VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT, true, vuid, loc.dot(Field::buffer));
     vuid = is_2 ? "VUID-vkCmdBindIndexBuffer2-buffer-08785" : "VUID-vkCmdBindIndexBuffer-buffer-08785";
-    skip |= ValidateMemoryIsBoundToBuffer(cb_state.Handle(), *buffer_state, loc.dot(Field::buffer), vuid);
+    skip |= ValidateMemoryIsBoundToBuffer(cb_state.Handle(), buffer_state, loc.dot(Field::buffer), vuid);
 
     const uint32_t index_type_size = IndexTypeByteSize(indexType);
     if (!IsIntegerMultipleOf(offset, index_type_size)) {
@@ -650,10 +647,10 @@ bool CoreChecks::ValidateCmdBindIndexBuffer(const vvl::CommandBuffer& cb_state, 
                          "(%" PRIu64 ") is not a multiple of %" PRIu32 " (the alignment for %s).", offset, index_type_size,
                          string_VkIndexType(indexType));
     }
-    if (offset >= buffer_state->GetSize()) {
+    if (offset >= buffer_state.GetSize()) {
         vuid = is_2 ? "VUID-vkCmdBindIndexBuffer2-offset-08782" : "VUID-vkCmdBindIndexBuffer-offset-08782";
         skip |= LogError(vuid, objlist, loc.dot(Field::offset), "(%" PRIu64 ") is not less than the VkBuffer size (%" PRIu64 ").",
-                         offset, buffer_state->GetSize());
+                         offset, buffer_state.GetSize());
     }
 
     return skip;
@@ -664,7 +661,9 @@ bool CoreChecks::PreCallValidateCmdBindIndexBuffer(VkCommandBuffer commandBuffer
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     bool skip = false;
     skip |= ValidateCmd(*cb_state, error_obj.location);
-    skip |= ValidateCmdBindIndexBuffer(*cb_state, buffer, offset, indexType, error_obj.location);
+    if (auto buffer_state = Get<vvl::Buffer>(buffer)) {  // else using nullDescriptors
+        skip |= ValidateCmdBindIndexBuffer(*cb_state, *buffer_state, offset, indexType, error_obj.location);
+    }
     return skip;
 }
 
@@ -673,12 +672,13 @@ bool CoreChecks::PreCallValidateCmdBindIndexBuffer2(VkCommandBuffer commandBuffe
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     bool skip = false;
     skip |= ValidateCmd(*cb_state, error_obj.location);
-    skip |= ValidateCmdBindIndexBuffer(*cb_state, buffer, offset, indexType, error_obj.location);
+    auto buffer_state = Get<vvl::Buffer>(buffer);
+    if (!buffer_state) {
+        return skip;  // if using nullDescriptors
+    }
+    skip |= ValidateCmdBindIndexBuffer(*cb_state, *buffer_state, offset, indexType, error_obj.location);
 
-    if (size != VK_WHOLE_SIZE && buffer != VK_NULL_HANDLE) {
-        auto buffer_state = Get<vvl::Buffer>(buffer);
-        if (!buffer_state) return skip;  // if using nullDescriptors
-
+    if (size != VK_WHOLE_SIZE) {
         const uint32_t index_type_size = IndexTypeByteSize(indexType);
         if (!IsIntegerMultipleOf(size, index_type_size)) {
             const LogObjectList objlist(commandBuffer, buffer);
@@ -786,25 +786,7 @@ bool CoreChecks::PreCallValidateCmdUpdateMemoryKHR(VkCommandBuffer commandBuffer
                                        LogObjectList(commandBuffer), VK_BUFFER_USAGE_2_TRANSFER_DST_BIT,
                                        "VUID-vkCmdUpdateMemoryKHR-dstRange-13005");
 
-    if (!phys_dev_props_core11.protectedNoFault) {
-        if (cb_state.unprotected) {
-            if ((dstFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) != 0) {
-                skip |= LogError("VUID-vkCmdUpdateMemoryKHR-commandBuffer-13010", commandBuffer,
-                                 error_obj.location.dot(Field::dstFlags),
-                                 "(%s) contains VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is unprotected and "
-                                 "protectedNoFault is not supported.",
-                                 string_VkAddressCommandFlagsKHR(dstFlags).c_str(), FormatHandle(commandBuffer).c_str());
-            }
-        } else {
-            if ((dstFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) == 0) {
-                skip |= LogError(
-                    "VUID-vkCmdUpdateMemoryKHR-commandBuffer-13011", commandBuffer, error_obj.location.dot(Field::dstFlags),
-                    "(%s) does not include VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is protected and "
-                    "protectedNoFault is not supported.",
-                    string_VkAddressCommandFlagsKHR(dstFlags).c_str(), FormatHandle(commandBuffer).c_str());
-            }
-        }
-    }
+    skip |= ValidateAddressFlagsProtected(cb_state, dstFlags, error_obj.location.dot(Field::dstFlags));
 
     return skip;
 }

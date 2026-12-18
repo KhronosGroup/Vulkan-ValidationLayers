@@ -153,6 +153,8 @@ enum class DeviceAddressCommandError {
     Storage_13123,
     Xfb_13124,
     Xfb_13125,
+    UnprotectedCommandBuffer,
+    ProtectedCommandBuffer,
 };
 const std::string GetDeviceAddressCommandVUID(const Location& loc, DeviceAddressCommandError error);
 

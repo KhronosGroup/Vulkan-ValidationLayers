@@ -31,9 +31,6 @@ bool Device::manual_PreCallValidateAllocateMemory(VkDevice device, const VkMemor
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
-    if (!pAllocateInfo) {
-        return skip;
-    }
     const Location allocate_info_loc = error_obj.location.dot(Field::pAllocateInfo);
     auto chained_prio_struct = vku::FindStructInPNextChain<VkMemoryPriorityAllocateInfoEXT>(pAllocateInfo->pNext);
     if (chained_prio_struct && (chained_prio_struct->priority < 0.0f || chained_prio_struct->priority > 1.0f)) {

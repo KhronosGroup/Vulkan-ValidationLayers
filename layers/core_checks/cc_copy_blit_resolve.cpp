@@ -2942,38 +2942,24 @@ bool CoreChecks::ValidateMemcpyExtents(const ImageCopyRegion& region, const Loca
 
 bool CoreChecks::ValidateHostCopyMultiplane(const ImageCopyRegion& region, const Location& region_loc) const {
     bool skip = false;
+    const VkFormat src_format = region.src_state.GetFormat();
     const VkImageAspectFlags src_aspect_mask = region.src_subresource.aspectMask;
-    if (vkuFormatPlaneCount(region.src_state.GetFormat()) == 2 &&
-        (src_aspect_mask != VK_IMAGE_ASPECT_PLANE_0_BIT && src_aspect_mask != VK_IMAGE_ASPECT_PLANE_1_BIT)) {
+    if (vkuFormatIsMultiplane(src_format) && !IsOnlyOneValidPlaneAspect(src_format, src_aspect_mask)) {
         const LogObjectList objlist(region.src_state.Handle(), region.dst_state.Handle());
-        skip |= LogError("VUID-VkCopyImageToImageInfo-srcImage-07981", objlist, region_loc.dot(Field::srcSubresource),
-                         "is %s but srcImage has 2-plane format (%s).", string_VkImageAspectFlags(src_aspect_mask).c_str(),
-                         string_VkFormat(region.src_state.GetFormat()));
-    }
-    if (vkuFormatPlaneCount(region.src_state.GetFormat()) == 3 &&
-        (src_aspect_mask != VK_IMAGE_ASPECT_PLANE_0_BIT && src_aspect_mask != VK_IMAGE_ASPECT_PLANE_1_BIT &&
-         src_aspect_mask != VK_IMAGE_ASPECT_PLANE_2_BIT)) {
-        const LogObjectList objlist(region.src_state.Handle(), region.dst_state.Handle());
-        skip |= LogError("VUID-VkCopyImageToImageInfo-srcImage-07981", objlist, region_loc.dot(Field::srcSubresource),
-                         "is %s but srcImage has 3-plane format (%s).", string_VkImageAspectFlags(src_aspect_mask).c_str(),
-                         string_VkFormat(region.src_state.GetFormat()));
+        skip |=
+            LogError("VUID-VkCopyImageToImageInfo-srcImage-07981", objlist, region_loc.dot(Field::srcSubresource),
+                     "is %s but srcImage has %" PRIu32 "-plane format (%s).", string_VkImageAspectFlags(src_aspect_mask).c_str(),
+                     vkuFormatPlaneCount(src_format), string_VkFormat(src_format));
     }
 
+    const VkFormat dst_format = region.dst_state.GetFormat();
     const VkImageAspectFlags dst_aspect_mask = region.dst_subresource.aspectMask;
-    if (vkuFormatPlaneCount(region.dst_state.GetFormat()) == 2 &&
-        (dst_aspect_mask != VK_IMAGE_ASPECT_PLANE_0_BIT && dst_aspect_mask != VK_IMAGE_ASPECT_PLANE_1_BIT)) {
+    if (vkuFormatIsMultiplane(dst_format) && !IsOnlyOneValidPlaneAspect(dst_format, dst_aspect_mask)) {
         const LogObjectList objlist(region.src_state.Handle(), region.dst_state.Handle());
-        skip |= LogError("VUID-VkCopyImageToImageInfo-dstImage-07981", objlist, region_loc.dot(Field::dstSubresource),
-                         "is %s but dstImage has 2-plane format (%s).", string_VkImageAspectFlags(dst_aspect_mask).c_str(),
-                         string_VkFormat(region.dst_state.GetFormat()));
-    }
-    if (vkuFormatPlaneCount(region.dst_state.GetFormat()) == 3 &&
-        (dst_aspect_mask != VK_IMAGE_ASPECT_PLANE_0_BIT && dst_aspect_mask != VK_IMAGE_ASPECT_PLANE_1_BIT &&
-         dst_aspect_mask != VK_IMAGE_ASPECT_PLANE_2_BIT)) {
-        const LogObjectList objlist(region.src_state.Handle(), region.dst_state.Handle());
-        skip |= LogError("VUID-VkCopyImageToImageInfo-dstImage-07981", objlist, region_loc.dot(Field::dstSubresource),
-                         "is %s but dstImage has 3-plane format (%s).", string_VkImageAspectFlags(dst_aspect_mask).c_str(),
-                         string_VkFormat(region.dst_state.GetFormat()));
+        skip |=
+            LogError("VUID-VkCopyImageToImageInfo-dstImage-07981", objlist, region_loc.dot(Field::dstSubresource),
+                     "is %s but dstImage has %" PRIu32 "-plane format (%s).", string_VkImageAspectFlags(dst_aspect_mask).c_str(),
+                     vkuFormatPlaneCount(dst_format), string_VkFormat(dst_format));
     }
     return skip;
 }
@@ -4618,30 +4604,8 @@ bool CoreChecks::PreCallValidateCmdCopyMemoryKHR(VkCommandBuffer commandBuffer, 
             ValidateDeviceAddressRange(region.dstRange.address, region.dstRange.size, false, region_loc.dot(Field::dstRange),
                                        objlist, VK_BUFFER_USAGE_2_TRANSFER_DST_BIT, "VUID-VkDeviceMemoryCopyKHR-dstRange-13018");
 
-        if (!phys_dev_props_core11.protectedNoFault) {
-            if (cb_state->unprotected) {
-                if (region.srcFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) {
-                    skip |=
-                        LogError("VUID-vkCmdCopyMemoryKHR-commandBuffer-13012", objlist, region_loc.dot(Field::srcFlags),
-                                 "(%s) contains VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is not a protected "
-                                 "command buffer and protectedNoFault is not supported",
-                                 string_VkAddressCommandFlagsKHR(region.srcFlags).c_str(), FormatHandle(commandBuffer).c_str());
-                }
-                if (region.dstFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) {
-                    skip |=
-                        LogError("VUID-vkCmdCopyMemoryKHR-commandBuffer-13013", objlist, region_loc.dot(Field::dstFlags),
-                                 "(%s) contains VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR, but command buffer (%s) is not a protected "
-                                 "command buffer and protectedNoFault is not supported",
-                                 string_VkAddressCommandFlagsKHR(region.dstFlags).c_str(), FormatHandle(commandBuffer).c_str());
-                }
-            } else {
-                if ((region.dstFlags & VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR) == 0) {
-                    skip |= LogError("VUID-vkCmdCopyMemoryKHR-commandBuffer-13014", objlist, region_loc.dot(Field::dstFlags),
-                                     "(%s) is missing VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR.",
-                                     string_VkAddressCommandFlagsKHR(region.dstFlags).c_str());
-                }
-            }
-        }
+        skip |= ValidateAddressFlagsProtected(*cb_state, region.srcFlags, region_loc.dot(Field::srcFlags));
+        skip |= ValidateAddressFlagsProtected(*cb_state, region.dstFlags, region_loc.dot(Field::dstFlags));
 
         skip |= ValidateDeviceAddressCommands(commandBuffer, region.srcRange.address, region.srcRange.size, region.srcFlags,
                                               region_loc.dot(Field::srcRange));

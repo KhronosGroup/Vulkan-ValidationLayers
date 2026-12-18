@@ -1667,9 +1667,6 @@ bool Device::manual_PreCallValidateWriteResourceDescriptorsEXT(VkDevice device, 
                                                                const VkHostAddressRangeEXT* pDescriptors,
                                                                const Context& context) const {
     bool skip = false;
-    if (!pResources) {
-        return skip;
-    }
 
     if (!enabled_features.descriptorHeap) {
         skip |= LogError("VUID-vkWriteResourceDescriptorsEXT-descriptorHeap-11206", device, context.error_obj.location,

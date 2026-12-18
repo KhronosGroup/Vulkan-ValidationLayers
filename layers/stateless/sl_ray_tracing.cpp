@@ -1713,10 +1713,6 @@ bool Device::manual_PreCallValidateGetAccelerationStructureBuildSizesKHR(
                          "accelerationStructure feature was not enabled.");
     }
 
-    if (!pBuildInfo) {
-        return skip;
-    }
-
     const Location build_info_loc = error_obj.location.dot(Field::pBuildInfo);
     const VkAccelerationStructureBuildGeometryInfoKHR& build_info = *pBuildInfo;
 

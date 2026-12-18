@@ -72,45 +72,51 @@ bool Device::manual_PreCallValidateCmdBindIndexBuffer2(VkCommandBuffer commandBu
     return ValidateCmdBindIndexBuffer(commandBuffer, buffer, offset, indexType, context.error_obj.location);
 }
 
-bool Device::manual_PreCallValidateCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
-                                                        const VkBuffer* pBuffers, const VkDeviceSize* pOffsets,
-                                                        const Context& context) const {
+bool Device::ValidateCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
+                                          const VkBuffer* pBuffers, const VkDeviceSize* pOffsets, const Location& loc) const {
     bool skip = false;
-    const auto& error_obj = context.error_obj;
+    const bool is_2 = loc.function != Func::vkCmdBindVertexBuffers;
+    const char* vuid;
 
     if (firstBinding >= phys_dev_props.limits.maxVertexInputBindings) {
-        skip |=
-            LogError("VUID-vkCmdBindVertexBuffers-firstBinding-00624", commandBuffer, error_obj.location.dot(Field::firstBinding),
-                     "(%" PRIu32 ") must be less than maxVertexInputBindings (%" PRIu32 ").", firstBinding,
-                     phys_dev_props.limits.maxVertexInputBindings);
+        vuid = is_2 ? "VUID-vkCmdBindVertexBuffers2-firstBinding-03355" : "VUID-vkCmdBindVertexBuffers-firstBinding-00624";
+        skip |= LogError(vuid, commandBuffer, loc.dot(Field::firstBinding),
+                         "(%" PRIu32 ") must be less than maxVertexInputBindings (%" PRIu32 ").", firstBinding,
+                         phys_dev_props.limits.maxVertexInputBindings);
     } else if ((firstBinding + bindingCount) > phys_dev_props.limits.maxVertexInputBindings) {
-        skip |= LogError("VUID-vkCmdBindVertexBuffers-firstBinding-00625", commandBuffer, error_obj.location,
-                         "sum of firstBinding (%" PRIu32 ") and bindingCount (%" PRIu32
-                         ") must not be greater than maxVertexInputBindings (%" PRIu32 ").",
-                         firstBinding, bindingCount, phys_dev_props.limits.maxVertexInputBindings);
+        vuid = is_2 ? "VUID-vkCmdBindVertexBuffers2-firstBinding-03356" : "VUID-vkCmdBindVertexBuffers-firstBinding-00625";
+        skip |=
+            LogError(vuid, commandBuffer, loc.dot(Field::firstBinding),
+                     "(%" PRIu32 ") + bindingCount (%" PRIu32 ") must not be greater than maxVertexInputBindings (%" PRIu32 ").",
+                     firstBinding, bindingCount, phys_dev_props.limits.maxVertexInputBindings);
     }
 
     for (uint32_t i = 0; i < bindingCount; ++i) {
         if (pBuffers == nullptr) {
-            skip |= LogError("VUID-vkCmdBindVertexBuffers-pBuffers-parameter", commandBuffer,
-                             error_obj.location.dot(Field::pBuffers), "is NULL.");
+            vuid = is_2 ? "VUID-vkCmdBindVertexBuffers2-pBuffers-parameter" : "VUID-vkCmdBindVertexBuffers-pBuffers-parameter";
+            skip |= LogError(vuid, commandBuffer, loc.dot(Field::pBuffers), "is NULL.");
             return skip;
         }
         if (pBuffers[i] == VK_NULL_HANDLE) {
-            const Location buffer_loc = error_obj.location.dot(Field::pBuffers, i);
+            const Location buffer_loc = loc.dot(Field::pBuffers, i);
             if (!enabled_features.nullDescriptor) {
-                skip |= LogError("VUID-vkCmdBindVertexBuffers-pBuffers-04001", commandBuffer, buffer_loc,
+                vuid = is_2 ? "VUID-vkCmdBindVertexBuffers2-pBuffers-04111" : "VUID-vkCmdBindVertexBuffers-pBuffers-04001";
+                skip |= LogError(vuid, commandBuffer, buffer_loc,
                                  "is VK_NULL_HANDLE.\nHint: This can be allowed if the nullDescriptor feature is enabled.");
-            } else {
-                if (pOffsets[i] != 0) {
-                    skip |= LogError("VUID-vkCmdBindVertexBuffers-pBuffers-04002", commandBuffer, buffer_loc,
-                                     "is VK_NULL_HANDLE, but pOffsets[%" PRIu32 "] is not 0.", i);
-                }
+            } else if (pOffsets && pOffsets[i] != 0) {
+                vuid = is_2 ? "VUID-vkCmdBindVertexBuffers2-pBuffers-04112" : "VUID-vkCmdBindVertexBuffers-pBuffers-04002";
+                skip |= LogError(vuid, commandBuffer, buffer_loc, "is VK_NULL_HANDLE, but pOffsets[%" PRIu32 "] is not 0.", i);
             }
         }
     }
 
     return skip;
+}
+
+bool Device::manual_PreCallValidateCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
+                                                        const VkBuffer* pBuffers, const VkDeviceSize* pOffsets,
+                                                        const Context& context) const {
+    return ValidateCmdBindVertexBuffers(commandBuffer, firstBinding, bindingCount, pBuffers, pOffsets, context.error_obj.location);
 }
 
 bool Device::manual_PreCallValidateCmdBindTransformFeedbackBuffersEXT(VkCommandBuffer commandBuffer, uint32_t firstBinding,
@@ -287,35 +293,10 @@ bool Device::manual_PreCallValidateCmdBindVertexBuffers2(VkCommandBuffer command
         }
     }
 
-    if (firstBinding >= phys_dev_props.limits.maxVertexInputBindings) {
-        skip |=
-            LogError("VUID-vkCmdBindVertexBuffers2-firstBinding-03355", commandBuffer, error_obj.location.dot(Field::firstBinding),
-                     "(%" PRIu32 ") must be less than maxVertexInputBindings (%" PRIu32 ").", firstBinding,
-                     phys_dev_props.limits.maxVertexInputBindings);
-    } else if ((firstBinding + bindingCount) > phys_dev_props.limits.maxVertexInputBindings) {
-        skip |=
-            LogError("VUID-vkCmdBindVertexBuffers2-firstBinding-03356", commandBuffer, error_obj.location.dot(Field::firstBinding),
-                     "(%" PRIu32 ") + bindingCount (%" PRIu32 ") must not be greater than maxVertexInputBindings (%" PRIu32 ").",
-                     firstBinding, bindingCount, phys_dev_props.limits.maxVertexInputBindings);
-    }
+    skip |= ValidateCmdBindVertexBuffers(commandBuffer, firstBinding, bindingCount, pBuffers, pOffsets, error_obj.location);
 
-    for (uint32_t i = 0; i < bindingCount; ++i) {
-        if (pBuffers == nullptr) {
-            skip |= LogError("VUID-vkCmdBindVertexBuffers2-pBuffers-parameter", commandBuffer,
-                             error_obj.location.dot(Field::pBuffers), "is NULL.");
-            return skip;
-        }
-        if (pBuffers[i] == VK_NULL_HANDLE) {
-            const Location buffer_loc = error_obj.location.dot(Field::pBuffers, i);
-            if (!enabled_features.nullDescriptor) {
-                skip |= LogError("VUID-vkCmdBindVertexBuffers2-pBuffers-04111", commandBuffer, buffer_loc,
-                                 "is VK_NULL_HANDLE.\nHint: This can be allowed if the nullDescriptor feature is enabled.");
-            } else if (pOffsets && pOffsets[i] != 0) {
-                skip |= LogError("VUID-vkCmdBindVertexBuffers2-pBuffers-04112", commandBuffer, buffer_loc,
-                                 "is VK_NULL_HANDLE, but pOffsets[%" PRIu32 "] is not 0.", i);
-            }
-        }
-        if (pStrides) {
+    if (pStrides) {
+        for (uint32_t i = 0; i < bindingCount; ++i) {
             if (pStrides[i] > phys_dev_props.limits.maxVertexInputBindingStride) {
                 skip |= LogError("VUID-vkCmdBindVertexBuffers2-pStrides-03362", commandBuffer,
                                  error_obj.location.dot(Field::pStrides, i),

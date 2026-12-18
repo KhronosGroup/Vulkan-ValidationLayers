@@ -1492,6 +1492,29 @@ const std::string GetDeviceAddressCommandVUID(const Location& loc, DeviceAddress
             default:
                 break;
         }
+    } else if (error == DeviceAddressCommandError::UnprotectedCommandBuffer) {
+        switch (loc.function) {
+            case Func::vkCmdFillMemoryKHR:
+                return "VUID-vkCmdFillMemoryKHR-commandBuffer-13003";
+            case Func::vkCmdUpdateMemoryKHR:
+                return "VUID-vkCmdUpdateMemoryKHR-commandBuffer-13010";
+            case Func::vkCmdCopyMemoryKHR:
+                return (loc.field == Field::srcFlags) ? "VUID-vkCmdCopyMemoryKHR-commandBuffer-13012"
+                                                      : "VUID-vkCmdCopyMemoryKHR-commandBuffer-13013";
+            default:
+                break;
+        }
+    } else if (error == DeviceAddressCommandError::ProtectedCommandBuffer) {
+        switch (loc.function) {
+            case Func::vkCmdFillMemoryKHR:
+                return "VUID-vkCmdFillMemoryKHR-commandBuffer-13004";
+            case Func::vkCmdUpdateMemoryKHR:
+                return "VUID-vkCmdUpdateMemoryKHR-commandBuffer-13011";
+            case Func::vkCmdCopyMemoryKHR:
+                return "VUID-vkCmdCopyMemoryKHR-commandBuffer-13014";
+            default:
+                break;
+        }
     }
     assert(false);
     static const std::string unhandled("UNASSIGNED-unhandled-DeviceAddressCommand");

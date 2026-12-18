@@ -883,6 +883,8 @@ class Device : public vvl::BaseDevice {
                                                   VkIndexType indexType, const Context &context) const;
     bool manual_PreCallValidateCmdBindIndexBuffer2(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset,
                                                    VkDeviceSize size, VkIndexType indexType, const Context &context) const;
+    bool ValidateCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
+                                      const VkBuffer* pBuffers, const VkDeviceSize* pOffsets, const Location& loc) const;
     bool manual_PreCallValidateCmdBindVertexBuffers(VkCommandBuffer commandBuffer, uint32_t firstBinding, uint32_t bindingCount,
                                                     const VkBuffer *pBuffers, const VkDeviceSize *pOffsets,
                                                     const Context &context) const;
