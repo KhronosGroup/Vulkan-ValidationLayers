@@ -369,7 +369,7 @@ void CommandBufferSubState::RecordCopyBufferCommon(vvl::Buffer& src_buffer_state
         return skip;
     };
 
-    queue_submit_functions.emplace_back(queue_submit_validation);
+    queue_submit_functions.emplace_back(std::move(queue_submit_validation));
 }
 
 void CommandBufferSubState::RecordCopyBuffer(vvl::Buffer& src_buffer_state, vvl::Buffer& dst_buffer_state, uint32_t region_count,
