@@ -216,6 +216,22 @@ class Device : public vvl::BaseDevice {
                                           const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdBindIndexBuffer2(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size,
                                             VkIndexType indexType, const ErrorObject& error_obj) const override;
+    bool PreCallValidateCmdBindTransformFeedbackBuffers2EXT(VkCommandBuffer commandBuffer, uint32_t firstBinding,
+                                                            uint32_t bindingCount,
+                                                            const VkBindTransformFeedbackBuffer2InfoEXT* pBindingInfos,
+                                                            const ErrorObject& error_obj) const override;
+    bool PreCallValidateCmdBeginTransformFeedback2EXT(VkCommandBuffer commandBuffer, uint32_t firstCounterRange,
+                                                      uint32_t counterRangeCount,
+                                                      const VkBindTransformFeedbackBuffer2InfoEXT* pCounterInfos,
+                                                      const ErrorObject& error_obj) const override;
+    bool PreCallValidateCmdEndTransformFeedback2EXT(VkCommandBuffer commandBuffer, uint32_t firstCounterRange,
+                                                    uint32_t counterRangeCount,
+                                                    const VkBindTransformFeedbackBuffer2InfoEXT* pCounterInfos,
+                                                    const ErrorObject& error_obj) const override;
+    bool PreCallValidateCmdDrawIndirectByteCount2EXT(VkCommandBuffer commandBuffer, uint32_t instanceCount, uint32_t firstInstance,
+                                                     const VkBindTransformFeedbackBuffer2InfoEXT* pCounterInfo,
+                                                     uint32_t counterOffset, uint32_t vertexStride,
+                                                     const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdSetDescriptorBufferOffsets2EXT(
         VkCommandBuffer commandBuffer, const VkSetDescriptorBufferOffsetsInfoEXT* pSetDescriptorBufferOffsetsInfo,
         const ErrorObject& error_obj) const override;
@@ -291,6 +307,8 @@ class Device : public vvl::BaseDevice {
     bool PreCallValidateWriteMicromapsPropertiesEXT(VkDevice device, uint32_t micromapCount, const VkMicromapEXT* pMicromaps,
                                                     VkQueryType queryType, size_t dataSize, void* pData, size_t stride,
                                                     const ErrorObject& error_obj) const override;
+    bool PreCallValidateCmdSetRasterizationStreamEXT(VkCommandBuffer commandBuffer, uint32_t rasterizationStream,
+                                                     const ErrorObject& error_obj) const override;
     bool PreCallValidateCreateAccelerationStructureKHR(VkDevice device, const VkAccelerationStructureCreateInfoKHR* pCreateInfo,
                                                        const VkAllocationCallbacks* pAllocator,
                                                        VkAccelerationStructureKHR* pAccelerationStructure,
@@ -362,6 +380,10 @@ class Device : public vvl::BaseDevice {
     mutable bool reported_CmdBindDescriptorSets2 = false;
     mutable bool reported_CmdPushConstants2 = false;
     mutable bool reported_CmdBindIndexBuffer2 = false;
+    mutable bool reported_CmdBindTransformFeedbackBuffers2EXT = false;
+    mutable bool reported_CmdBeginTransformFeedback2EXT = false;
+    mutable bool reported_CmdEndTransformFeedback2EXT = false;
+    mutable bool reported_CmdDrawIndirectByteCount2EXT = false;
     mutable bool reported_CmdSetDescriptorBufferOffsets2EXT = false;
     mutable bool reported_CmdBindDescriptorBufferEmbeddedSamplers2EXT = false;
     mutable bool reported_CmdBindTransformFeedbackBuffersEXT = false;
@@ -387,6 +409,7 @@ class Device : public vvl::BaseDevice {
     mutable bool reported_CopyMicromapToMemoryEXT = false;
     mutable bool reported_CopyMemoryToMicromapEXT = false;
     mutable bool reported_WriteMicromapsPropertiesEXT = false;
+    mutable bool reported_CmdSetRasterizationStreamEXT = false;
     mutable bool reported_CreateAccelerationStructureKHR = false;
     mutable bool reported_BuildAccelerationStructuresKHR = false;
     mutable bool reported_CopyAccelerationStructureKHR = false;

@@ -1801,6 +1801,129 @@ bool Instance::PreCallValidateGetPhysicalDeviceSurfaceFormatsKHR(VkPhysicalDevic
     return false;
 }
 
+bool Device::PreCallValidateCmdBindTransformFeedbackBuffers2EXT(VkCommandBuffer commandBuffer, uint32_t firstBinding,
+                                                                uint32_t bindingCount,
+                                                                const VkBindTransformFeedbackBuffer2InfoEXT* pBindingInfos,
+                                                                const ErrorObject& error_obj) const {
+    if (reported_CmdBindTransformFeedbackBuffers2EXT) return false;
+
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
+        reported_CmdBindTransformFeedbackBuffers2EXT = true;
+        LogWarning(
+            "WARNING-legacy-transform-feedback", device, error_obj.location,
+            "vkCmdBindTransformFeedbackBuffers2EXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+            "extension which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+            "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
+        reported_CmdBindTransformFeedbackBuffers2EXT = true;
+        LogWarning(
+            "WARNING-legacy-transform-feedback", device, error_obj.location,
+            "vkCmdBindTransformFeedbackBuffers2EXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+            "extension which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+            "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.always) {
+        reported_CmdBindTransformFeedbackBuffers2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBindTransformFeedbackBuffers2EXT is a legacy command and there is now the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit "
+                   "warnings by only what the VkDevice currently supports/enables, you can adjust the "
+                   "VK_LAYER_LEGACY_DETECTION_MODE (legacy_detection_mode) setting.");
+    }
+    return false;
+}
+
+bool Device::PreCallValidateCmdBeginTransformFeedback2EXT(VkCommandBuffer commandBuffer, uint32_t firstCounterRange,
+                                                          uint32_t counterRangeCount,
+                                                          const VkBindTransformFeedbackBuffer2InfoEXT* pCounterInfos,
+                                                          const ErrorObject& error_obj) const {
+    if (reported_CmdBeginTransformFeedback2EXT) return false;
+
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
+        reported_CmdBeginTransformFeedback2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBeginTransformFeedback2EXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
+        reported_CmdBeginTransformFeedback2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBeginTransformFeedback2EXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.always) {
+        reported_CmdBeginTransformFeedback2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBeginTransformFeedback2EXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
+    }
+    return false;
+}
+
+bool Device::PreCallValidateCmdEndTransformFeedback2EXT(VkCommandBuffer commandBuffer, uint32_t firstCounterRange,
+                                                        uint32_t counterRangeCount,
+                                                        const VkBindTransformFeedbackBuffer2InfoEXT* pCounterInfos,
+                                                        const ErrorObject& error_obj) const {
+    if (reported_CmdEndTransformFeedback2EXT) return false;
+
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
+        reported_CmdEndTransformFeedback2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdEndTransformFeedback2EXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
+        reported_CmdEndTransformFeedback2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdEndTransformFeedback2EXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.always) {
+        reported_CmdEndTransformFeedback2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdEndTransformFeedback2EXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
+    }
+    return false;
+}
+
+bool Device::PreCallValidateCmdDrawIndirectByteCount2EXT(VkCommandBuffer commandBuffer, uint32_t instanceCount,
+                                                         uint32_t firstInstance,
+                                                         const VkBindTransformFeedbackBuffer2InfoEXT* pCounterInfo,
+                                                         uint32_t counterOffset, uint32_t vertexStride,
+                                                         const ErrorObject& error_obj) const {
+    if (reported_CmdDrawIndirectByteCount2EXT) return false;
+
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
+        reported_CmdDrawIndirectByteCount2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdDrawIndirectByteCount2EXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
+        reported_CmdDrawIndirectByteCount2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdDrawIndirectByteCount2EXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.always) {
+        reported_CmdDrawIndirectByteCount2EXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdDrawIndirectByteCount2EXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
+    }
+    return false;
+}
+
 bool Device::PreCallValidateCmdSetDescriptorBufferOffsets2EXT(
     VkCommandBuffer commandBuffer, const VkSetDescriptorBufferOffsetsInfoEXT* pSetDescriptorBufferOffsetsInfo,
     const ErrorObject& error_obj) const {
@@ -1867,29 +1990,28 @@ bool Device::PreCallValidateCmdBindTransformFeedbackBuffersEXT(VkCommandBuffer c
                                                                const ErrorObject& error_obj) const {
     if (reported_CmdBindTransformFeedbackBuffersEXT) return false;
 
-    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_khr_device_address_commands)) {
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
         reported_CmdBindTransformFeedbackBuffersEXT = true;
         LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdBindTransformFeedbackBuffersEXT is a legacy command and this VkDevice enabled the VK_KHR_device_address_commands "
-            "extension which contains vkCmdBindTransformFeedbackBuffers2EXT that can be used instead.\nSee more information about "
-            "this legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
-    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_khr_device_address_commands)) {
+            "WARNING-legacy-transform-feedback", device, error_obj.location,
+            "vkCmdBindTransformFeedbackBuffersEXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+            "extension which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+            "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
         reported_CmdBindTransformFeedbackBuffersEXT = true;
-        LogWarning("WARNING-legacy-buffer-commands", device, error_obj.location,
-                   "vkCmdBindTransformFeedbackBuffersEXT is a legacy command and this VkDevice supports the "
-                   "VK_KHR_device_address_commands extension which contains vkCmdBindTransformFeedbackBuffers2EXT that can be used "
-                   "instead.\nSee more information about this legacy in the specification: "
-                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
+        LogWarning(
+            "WARNING-legacy-transform-feedback", device, error_obj.location,
+            "vkCmdBindTransformFeedbackBuffersEXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+            "extension which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+            "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
     } else if (legacy_detection_settings.always) {
         reported_CmdBindTransformFeedbackBuffersEXT = true;
-        LogWarning("WARNING-legacy-buffer-commands", device, error_obj.location,
-                   "vkCmdBindTransformFeedbackBuffersEXT is a legacy command and there is now the VK_KHR_device_address_commands "
-                   "extension which contains vkCmdBindTransformFeedbackBuffers2EXT that can be used instead.\nSee more information "
-                   "about this legacy in the specification: "
-                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands\nTo limit warnings by only "
-                   "what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
-                   "(legacy_detection_mode) setting.");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBindTransformFeedbackBuffersEXT is a legacy command and there is now the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit "
+                   "warnings by only what the VkDevice currently supports/enables, you can adjust the "
+                   "VK_LAYER_LEGACY_DETECTION_MODE (legacy_detection_mode) setting.");
     }
     return false;
 }
@@ -1900,29 +2022,26 @@ bool Device::PreCallValidateCmdBeginTransformFeedbackEXT(VkCommandBuffer command
                                                          const ErrorObject& error_obj) const {
     if (reported_CmdBeginTransformFeedbackEXT) return false;
 
-    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_khr_device_address_commands)) {
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
         reported_CmdBeginTransformFeedbackEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdBeginTransformFeedbackEXT is a legacy command and this VkDevice enabled the VK_KHR_device_address_commands "
-            "extension which contains vkCmdBeginTransformFeedback2EXT that can be used instead.\nSee more information about this "
-            "legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
-    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_khr_device_address_commands)) {
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBeginTransformFeedbackEXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
         reported_CmdBeginTransformFeedbackEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdBeginTransformFeedbackEXT is a legacy command and this VkDevice supports the VK_KHR_device_address_commands "
-            "extension which contains vkCmdBeginTransformFeedback2EXT that can be used instead.\nSee more information about this "
-            "legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBeginTransformFeedbackEXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
     } else if (legacy_detection_settings.always) {
         reported_CmdBeginTransformFeedbackEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdBeginTransformFeedbackEXT is a legacy command and there is now the VK_KHR_device_address_commands extension "
-            "which contains vkCmdBeginTransformFeedback2EXT that can be used instead.\nSee more information about this legacy in "
-            "the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands\nTo limit "
-            "warnings by only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
-            "(legacy_detection_mode) setting.");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdBeginTransformFeedbackEXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
     }
     return false;
 }
@@ -1933,28 +2052,26 @@ bool Device::PreCallValidateCmdEndTransformFeedbackEXT(VkCommandBuffer commandBu
                                                        const ErrorObject& error_obj) const {
     if (reported_CmdEndTransformFeedbackEXT) return false;
 
-    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_khr_device_address_commands)) {
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
         reported_CmdEndTransformFeedbackEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdEndTransformFeedbackEXT is a legacy command and this VkDevice enabled the VK_KHR_device_address_commands "
-            "extension which contains vkCmdEndTransformFeedback2EXT that can be used instead.\nSee more information about this "
-            "legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
-    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_khr_device_address_commands)) {
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdEndTransformFeedbackEXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
         reported_CmdEndTransformFeedbackEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdEndTransformFeedbackEXT is a legacy command and this VkDevice supports the VK_KHR_device_address_commands "
-            "extension which contains vkCmdEndTransformFeedback2EXT that can be used instead.\nSee more information about this "
-            "legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdEndTransformFeedbackEXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
     } else if (legacy_detection_settings.always) {
         reported_CmdEndTransformFeedbackEXT = true;
-        LogWarning("WARNING-legacy-buffer-commands", device, error_obj.location,
-                   "vkCmdEndTransformFeedbackEXT is a legacy command and there is now the VK_KHR_device_address_commands extension "
-                   "which contains vkCmdEndTransformFeedback2EXT that can be used instead.\nSee more information about this legacy "
-                   "in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands\nTo "
-                   "limit warnings by only what the VkDevice currently supports/enables, you can adjust the "
-                   "VK_LAYER_LEGACY_DETECTION_MODE (legacy_detection_mode) setting.");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdEndTransformFeedbackEXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
     }
     return false;
 }
@@ -1965,29 +2082,26 @@ bool Device::PreCallValidateCmdDrawIndirectByteCountEXT(VkCommandBuffer commandB
                                                         uint32_t vertexStride, const ErrorObject& error_obj) const {
     if (reported_CmdDrawIndirectByteCountEXT) return false;
 
-    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_khr_device_address_commands)) {
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
         reported_CmdDrawIndirectByteCountEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdDrawIndirectByteCountEXT is a legacy command and this VkDevice enabled the VK_KHR_device_address_commands "
-            "extension which contains vkCmdDrawIndirectByteCount2EXT that can be used instead.\nSee more information about this "
-            "legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
-    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_khr_device_address_commands)) {
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdDrawIndirectByteCountEXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
         reported_CmdDrawIndirectByteCountEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdDrawIndirectByteCountEXT is a legacy command and this VkDevice supports the VK_KHR_device_address_commands "
-            "extension which contains vkCmdDrawIndirectByteCount2EXT that can be used instead.\nSee more information about this "
-            "legacy in the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdDrawIndirectByteCountEXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
     } else if (legacy_detection_settings.always) {
         reported_CmdDrawIndirectByteCountEXT = true;
-        LogWarning(
-            "WARNING-legacy-buffer-commands", device, error_obj.location,
-            "vkCmdDrawIndirectByteCountEXT is a legacy command and there is now the VK_KHR_device_address_commands extension which "
-            "contains vkCmdDrawIndirectByteCount2EXT that can be used instead.\nSee more information about this legacy in the "
-            "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-buffer-commands\nTo limit warnings "
-            "by only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
-            "(legacy_detection_mode) setting.");
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdDrawIndirectByteCountEXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
     }
     return false;
 }
@@ -2560,6 +2674,34 @@ bool Device::PreCallValidateWriteMicromapsPropertiesEXT(VkDevice device, uint32_
                    "the specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-host-builds\nTo limit "
                    "warnings by only what the VkDevice currently supports/enables, you can adjust the "
                    "VK_LAYER_LEGACY_DETECTION_MODE (legacy_detection_mode) setting.");
+    }
+    return false;
+}
+
+bool Device::PreCallValidateCmdSetRasterizationStreamEXT(VkCommandBuffer commandBuffer, uint32_t rasterizationStream,
+                                                         const ErrorObject& error_obj) const {
+    if (reported_CmdSetRasterizationStreamEXT) return false;
+
+    if (legacy_detection_settings.only_enabled && IsExtEnabled(extensions.vk_ext_transform_feedback)) {
+        reported_CmdSetRasterizationStreamEXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdSetRasterizationStreamEXT is a legacy command and this VkDevice enabled the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.only_supported && IsExtSupported(extensions.vk_ext_transform_feedback)) {
+        reported_CmdSetRasterizationStreamEXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdSetRasterizationStreamEXT is a legacy command and this VkDevice supports the VK_EXT_transform_feedback "
+                   "extension which contains the new feature to replace it.\nSee more information about this legacy in the "
+                   "specification: https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback");
+    } else if (legacy_detection_settings.always) {
+        reported_CmdSetRasterizationStreamEXT = true;
+        LogWarning("WARNING-legacy-transform-feedback", device, error_obj.location,
+                   "vkCmdSetRasterizationStreamEXT is a legacy command and there is now the VK_EXT_transform_feedback extension "
+                   "which contains the new feature to replace it.\nSee more information about this legacy in the specification: "
+                   "https://docs.vulkan.org/spec/latest/appendices/legacy.html#legacy-transform-feedback\nTo limit warnings by "
+                   "only what the VkDevice currently supports/enables, you can adjust the VK_LAYER_LEGACY_DETECTION_MODE "
+                   "(legacy_detection_mode) setting.");
     }
     return false;
 }
