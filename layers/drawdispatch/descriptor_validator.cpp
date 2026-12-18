@@ -21,6 +21,7 @@
 #include <vulkan/utility/vk_format_utils.h>
 #include <sstream>
 #include "containers/container_utils.h"
+#include "containers/small_vector.h"
 #include "generated/spirv_grammar_helper.h"
 #include "generated/spirv_validation_helper.h"
 #include "state_tracker/shader_instruction.h"
@@ -1100,7 +1101,8 @@ bool DescriptorValidator::ValidateDescriptor(const spirv::ResourceInterfaceVaria
                                              VkDescriptorType descriptor_type, const ImageDescriptor& image_descriptor) const {
     // We skip various parts of checks for core check to prevent false positive when we don't know the index
     bool skip = false;
-    std::vector<const Sampler*> sampler_states;
+    // Almost always one sampler (combined image sampler), keep it off the heap since this runs per descriptor
+    small_vector<const Sampler*, 2> sampler_states;
     const VkImageView image_view = image_descriptor.GetImageView();
     const ImageView* image_view_state = image_descriptor.GetImageViewState();
 
