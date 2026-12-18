@@ -6273,11 +6273,6 @@ static VKAPI_ATTR VkResult VKAPI_CALL GetDynamicRenderingTilePropertiesQCOM(VkDe
     return VK_SUCCESS;
 }
 
-static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesEXT(
-    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties) {
-    return VK_SUCCESS;
-}
-
 static VKAPI_ATTR VkResult VKAPI_CALL ConvertCooperativeVectorMatrixEXT(VkDevice device,
                                                                         const VkConvertCooperativeVectorMatrixInfoEXT* pInfo) {
     return VK_SUCCESS;

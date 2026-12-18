@@ -1369,17 +1369,17 @@ class Device : public vvl::BaseDevice {
     bool manual_PreCallValidateCmdSetPrimitiveRestartIndexEXT(VkCommandBuffer commandBuffer, uint32_t primitiveRestartIndex,
                                                               const Context& context) const;
 
-    bool ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList &objlist,
-                                                        const VkConvertCooperativeVectorMatrixInfoNV &info,
-                                                        const Location &info_loc) const;
+    bool ValidateVkConvertCooperativeVectorMatrixInfoEXT(const LogObjectList &objlist,
+                                                         const VkConvertCooperativeVectorMatrixInfoEXT &info,
+                                                         const Location &info_loc) const;
 
-    bool manual_PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                const VkConvertCooperativeVectorMatrixInfoNV *pInfo,
-                                                                const Context &context) const;
+    bool manual_PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                 const VkConvertCooperativeVectorMatrixInfoEXT *pInfo,
+                                                                 const Context &context) const;
 
-    bool manual_PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                   const VkConvertCooperativeVectorMatrixInfoNV *pInfos,
-                                                                   const Context &context) const;
+    bool manual_PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                    const VkConvertCooperativeVectorMatrixInfoEXT *pInfos,
+                                                                    const Context &context) const;
 
     bool manual_PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
         VkCommandBuffer commandBuffer, const VkClusterAccelerationStructureCommandsInfoNV *pInfo, const Context &context) const;

@@ -3094,10 +3094,15 @@ class CoreChecks : public vvl::DeviceProxy {
                                                               const ErrorObject& error_obj) const override;
 #endif  // VK_USE_PLATFORM_ANDROID_KHR
 
-    bool ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList& objlist,
-                                                        const VkConvertCooperativeVectorMatrixInfoNV& info,
-                                                        const Location& info_loc) const;
+    bool ValidateVkConvertCooperativeVectorMatrixInfoEXT(const LogObjectList& objlist,
+                                                         const VkConvertCooperativeVectorMatrixInfoEXT& info,
+                                                         const Location& info_loc) const;
 
+    bool PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device, const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                          const ErrorObject& error_obj) const override;
+    bool PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                             const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                             const ErrorObject& error_obj) const override;
     bool PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device, const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
                                                          const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,

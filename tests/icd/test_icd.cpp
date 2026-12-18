@@ -2190,6 +2190,42 @@ static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorProperti
     return VK_SUCCESS;
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCooperativeVectorPropertiesEXT(
+    VkPhysicalDevice physicalDevice, uint32_t* pPropertyCount, VkCooperativeVectorPropertiesEXT* pProperties) {
+    static constexpr std::array<std::array<VkComponentTypeKHR, 5>, 6> required_combinations = {{
+        {VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT16_KHR,
+         VK_COMPONENT_TYPE_FLOAT16_KHR},
+        {VK_COMPONENT_TYPE_UINT32_KHR, VK_COMPONENT_TYPE_SINT8_PACKED_EXT, VK_COMPONENT_TYPE_SINT8_KHR,
+         VK_COMPONENT_TYPE_SINT32_KHR, VK_COMPONENT_TYPE_SINT32_KHR},
+        {VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR,
+         VK_COMPONENT_TYPE_SINT32_KHR},
+        {VK_COMPONENT_TYPE_FLOAT32_KHR, VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT8_KHR, VK_COMPONENT_TYPE_SINT32_KHR,
+         VK_COMPONENT_TYPE_SINT32_KHR},
+        {VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT8_E4M3_EXT, VK_COMPONENT_TYPE_FLOAT8_E4M3_EXT,
+         VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT16_KHR},
+        {VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT8_E5M2_EXT, VK_COMPONENT_TYPE_FLOAT8_E5M2_EXT,
+         VK_COMPONENT_TYPE_FLOAT16_KHR, VK_COMPONENT_TYPE_FLOAT16_KHR},
+    }};
+
+    const uint32_t available_count = static_cast<uint32_t>(required_combinations.size());
+    if (!pProperties) {
+        *pPropertyCount = available_count;
+        return VK_SUCCESS;
+    }
+
+    const uint32_t write_count = std::min(*pPropertyCount, available_count);
+    for (uint32_t i = 0; i < write_count; ++i) {
+        pProperties[i].inputType = required_combinations[i][0];
+        pProperties[i].inputInterpretation = required_combinations[i][1];
+        pProperties[i].matrixInterpretation = required_combinations[i][2];
+        pProperties[i].biasInterpretation = required_combinations[i][3];
+        pProperties[i].resultType = required_combinations[i][4];
+        pProperties[i].transpose = VK_FALSE;
+    }
+    *pPropertyCount = write_count;
+    return write_count < available_count ? VK_INCOMPLETE : VK_SUCCESS;
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL GetPhysicalDeviceCalibrateableTimeDomainsKHR(VkPhysicalDevice physicalDevice,
                                                                                    uint32_t* pTimeDomainCount,
                                                                                    VkTimeDomainKHR* pTimeDomains) {

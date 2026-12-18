@@ -1243,9 +1243,9 @@ static bool IsFloatComponentType(VkComponentTypeKHR component_type) {
     }
 }
 
-bool Device::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList& objlist,
-                                                            const VkConvertCooperativeVectorMatrixInfoNV& info,
-                                                            const Location& info_loc) const {
+bool Device::ValidateVkConvertCooperativeVectorMatrixInfoEXT(const LogObjectList& objlist,
+                                                             const VkConvertCooperativeVectorMatrixInfoEXT& info,
+                                                             const Location& info_loc) const {
     bool skip = false;
 
     // size_t to match the stride used in the API
@@ -1254,45 +1254,51 @@ bool Device::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList&
 
     if (info.srcLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_NV) {
         if (info.srcStride < info.numColumns * src_element_size) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-srcLayout-10077", objlist, info_loc.dot(Field::srcStride),
-                             "(%zu) must be at least as large as numColumns (%" PRIu32 ") times source element size (%zu)",
-                             info.srcStride, info.numColumns, src_element_size);
+            skip |=
+                LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcLayout-10077", objlist, info_loc.dot(Field::srcStride),
+                         "(%zu) must be at least as large as numColumns (%" PRIu32 ") times source element size (%zu)",
+                         info.srcStride, info.numColumns, src_element_size);
         }
     }
     if (info.srcLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_NV) {
         if (info.srcStride < info.numRows * src_element_size) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-srcLayout-10077", objlist, info_loc.dot(Field::srcStride),
-                             "(%zu) must be at least as large as numRows (%" PRIu32 ") times source element size (%zu)",
-                             info.srcStride, info.numRows, src_element_size);
+            skip |=
+                LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcLayout-10077", objlist, info_loc.dot(Field::srcStride),
+                         "(%zu) must be at least as large as numRows (%" PRIu32 ") times source element size (%zu)", info.srcStride,
+                         info.numRows, src_element_size);
         }
     }
     if (info.srcLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_NV ||
         info.srcLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_NV) {
         if (!IsIntegerMultipleOf(info.srcStride, src_element_size)) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-srcLayout-10077", objlist, info_loc.dot(Field::srcStride),
-                             "(%zu) must be a multiple of source element size (%zu)", info.srcStride, src_element_size);
+            skip |=
+                LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcLayout-10077", objlist, info_loc.dot(Field::srcStride),
+                         "(%zu) must be a multiple of source element size (%zu)", info.srcStride, src_element_size);
         }
     }
 
     if (info.dstLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_NV) {
         if (info.dstStride < info.numColumns * dst_element_size) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-dstLayout-10078", objlist, info_loc.dot(Field::dstStride),
-                             "(%zu) must be at least as large as numColumns (%" PRIu32 ") times destination element size (%zu)",
-                             info.dstStride, info.numColumns, dst_element_size);
+            skip |=
+                LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-10078", objlist, info_loc.dot(Field::dstStride),
+                         "(%zu) must be at least as large as numColumns (%" PRIu32 ") times destination element size (%zu)",
+                         info.dstStride, info.numColumns, dst_element_size);
         }
     }
     if (info.dstLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_NV) {
         if (info.dstStride < info.numRows * dst_element_size) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-dstLayout-10078", objlist, info_loc.dot(Field::dstStride),
-                             "(%zu) must be at least as large as numRows (%" PRIu32 ") times destination element size (%zu)",
-                             info.dstStride, info.numRows, dst_element_size);
+            skip |=
+                LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-10078", objlist, info_loc.dot(Field::dstStride),
+                         "(%zu) must be at least as large as numRows (%" PRIu32 ") times destination element size (%zu)",
+                         info.dstStride, info.numRows, dst_element_size);
         }
     }
     if (info.dstLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_ROW_MAJOR_NV ||
         info.dstLayout == VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_COLUMN_MAJOR_NV) {
         if (!IsIntegerMultipleOf(info.dstStride, dst_element_size)) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-dstLayout-10078", objlist, info_loc.dot(Field::dstStride),
-                             "(%zu) must be a multiple of destination element size (%zu)", info.dstStride, dst_element_size);
+            skip |=
+                LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-10078", objlist, info_loc.dot(Field::dstStride),
+                         "(%zu) must be a multiple of destination element size (%zu)", info.dstStride, dst_element_size);
         }
     }
 
@@ -1302,7 +1308,7 @@ bool Device::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList&
             (info.srcComponentType == VK_COMPONENT_TYPE_FLOAT16_KHR || info.srcComponentType == VK_COMPONENT_TYPE_FLOAT32_KHR ||
              info.dstComponentType == VK_COMPONENT_TYPE_FLOAT16_KHR || info.dstComponentType == VK_COMPONENT_TYPE_FLOAT32_KHR);
         if (!ok) {
-            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-srcComponentType-10081", objlist, info_loc,
+            skip |= LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-srcComponentType-10081", objlist, info_loc,
                              "has an unsupported conversion from %s to %s.", string_VkComponentTypeKHR(info.srcComponentType),
                              string_VkComponentTypeKHR(info.dstComponentType));
         }
@@ -1311,7 +1317,7 @@ bool Device::ValidateVkConvertCooperativeVectorMatrixInfoNV(const LogObjectList&
         info.dstLayout != VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_INFERENCING_OPTIMAL_NV &&
         info.dstLayout != VK_COOPERATIVE_VECTOR_MATRIX_LAYOUT_TRAINING_OPTIMAL_NV) {
         skip |=
-            LogError("VUID-VkConvertCooperativeVectorMatrixInfoNV-dstComponentType-10082", objlist,
+            LogError("VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstComponentType-10082", objlist,
                      info_loc.dot(Field::dstComponentType), "is %s, which cannot be converted to destination layout %s.",
                      string_VkComponentTypeKHR(info.dstComponentType), string_VkCooperativeVectorMatrixLayoutEXT(info.dstLayout));
     }
@@ -1331,16 +1337,16 @@ static size_t ComputeMinSize(VkComponentTypeKHR component_type, VkCooperativeVec
     return min_size;
 }
 
-bool Device::manual_PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice device,
-                                                                    const VkConvertCooperativeVectorMatrixInfoNV* pInfo,
-                                                                    const Context& context) const {
+bool Device::manual_PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device,
+                                                                     const VkConvertCooperativeVectorMatrixInfoEXT* pInfo,
+                                                                     const Context& context) const {
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
     const Location info_loc = error_obj.location.dot(Field::pInfo);
 
     if (pInfo->srcData.hostAddress == nullptr && pInfo->dstData.hostAddress != nullptr) {
-        skip |= LogError("VUID-vkConvertCooperativeVectorMatrixNV-pInfo-10073", device,
+        skip |= LogError("VUID-vkConvertCooperativeVectorMatrixEXT-pInfo-10073", device,
                          info_loc.dot(Field::dstData).dot(Field::hostAddress),
                          "is %p, but must be NULL because srcData.hostAddress is NULL.", pInfo->dstData.hostAddress);
     }
@@ -1350,7 +1356,7 @@ bool Device::manual_PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice dev
             ComputeMinSize(pInfo->srcComponentType, pInfo->srcLayout, pInfo->numRows, pInfo->numColumns, pInfo->srcStride);
         if (pInfo->srcSize < min_src_size) {
             skip |=
-                LogError("VUID-vkConvertCooperativeVectorMatrixNV-pInfo-10074", device, info_loc.dot(Field::srcSize),
+                LogError("VUID-vkConvertCooperativeVectorMatrixEXT-pInfo-10074", device, info_loc.dot(Field::srcSize),
                          "(%zu) is less than the minimum size for a row/column-major layout (%zu).", pInfo->srcSize, min_src_size);
         }
     }
@@ -1359,7 +1365,7 @@ bool Device::manual_PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice dev
         size_t min_dst_size =
             ComputeMinSize(pInfo->dstComponentType, pInfo->dstLayout, pInfo->numRows, pInfo->numColumns, pInfo->dstStride);
         if (*pInfo->pDstSize < min_dst_size) {
-            skip |= LogError("VUID-vkConvertCooperativeVectorMatrixNV-pInfo-10075", device, info_loc.dot(Field::pDstSize),
+            skip |= LogError("VUID-vkConvertCooperativeVectorMatrixEXT-pInfo-10075", device, info_loc.dot(Field::pDstSize),
                              "(%zu) is less than the minimum size for a row/column-major layout (%zu).", *pInfo->pDstSize,
                              min_dst_size);
         }
@@ -1370,20 +1376,20 @@ bool Device::manual_PreCallValidateConvertCooperativeVectorMatrixNV(VkDevice dev
         vvl::range<size_t> dst_range((uintptr_t)pInfo->dstData.hostAddress,
                                      (uintptr_t)pInfo->dstData.hostAddress + *pInfo->pDstSize);
         if (src_range.intersects(dst_range)) {
-            skip |= LogError("VUID-vkConvertCooperativeVectorMatrixNV-pInfo-10076", device, info_loc,
+            skip |= LogError("VUID-vkConvertCooperativeVectorMatrixEXT-pInfo-10076", device, info_loc,
                              "has source [0x%zx,0x%zx) and destination [0x%zx,0x%zx) ranges that overlap.", src_range.begin,
                              src_range.end, dst_range.begin, dst_range.end);
         }
     }
 
-    skip |= ValidateVkConvertCooperativeVectorMatrixInfoNV(device, *pInfo, info_loc);
+    skip |= ValidateVkConvertCooperativeVectorMatrixInfoEXT(device, *pInfo, info_loc);
 
     return skip;
 }
 
-bool Device::manual_PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommandBuffer commandBuffer, uint32_t infoCount,
-                                                                       const VkConvertCooperativeVectorMatrixInfoNV* pInfos,
-                                                                       const Context& context) const {
+bool Device::manual_PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer commandBuffer, uint32_t infoCount,
+                                                                        const VkConvertCooperativeVectorMatrixInfoEXT* pInfos,
+                                                                        const Context& context) const {
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
@@ -1396,12 +1402,12 @@ bool Device::manual_PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommand
         const Location info_loc = error_obj.location.dot(Field::pInfos, i);
 
         if (!IsPointerAligned(info.srcData.deviceAddress, 64)) {
-            skip |= LogError("VUID-vkCmdConvertCooperativeVectorMatrixNV-pInfo-10084", commandBuffer,
+            skip |= LogError("VUID-vkCmdConvertCooperativeVectorMatrixEXT-pInfo-10084", commandBuffer,
                              info_loc.dot(Field::srcData).dot(Field::deviceAddress), "(0x%" PRIx64 ") must be 64 byte aligned",
                              info.srcData.deviceAddress);
         }
         if (!IsPointerAligned(info.dstData.deviceAddress, 64)) {
-            skip |= LogError("VUID-vkCmdConvertCooperativeVectorMatrixNV-pInfo-10085", commandBuffer,
+            skip |= LogError("VUID-vkCmdConvertCooperativeVectorMatrixEXT-pInfo-10085", commandBuffer,
                              info_loc.dot(Field::dstData).dot(Field::deviceAddress), "(0x%" PRIx64 ") must be 64 byte aligned",
                              info.dstData.deviceAddress);
         }
@@ -1409,21 +1415,21 @@ bool Device::manual_PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommand
         size_t min_src_size = ComputeMinSize(info.srcComponentType, info.srcLayout, info.numRows, info.numColumns, info.srcStride);
         if (info.srcSize < min_src_size) {
             skip |=
-                LogError("VUID-vkCmdConvertCooperativeVectorMatrixNV-pInfo-10086", commandBuffer, info_loc.dot(Field::srcSize),
+                LogError("VUID-vkCmdConvertCooperativeVectorMatrixEXT-pInfo-10086", commandBuffer, info_loc.dot(Field::srcSize),
                          "(%zu) is less than the minimum size for a row/column-major layout (%zu).", info.srcSize, min_src_size);
         }
 
         size_t min_dst_size = ComputeMinSize(info.dstComponentType, info.dstLayout, info.numRows, info.numColumns, info.dstStride);
         if (*info.pDstSize < min_dst_size) {
             skip |=
-                LogError("VUID-vkCmdConvertCooperativeVectorMatrixNV-pInfo-10087", commandBuffer, info_loc.dot(Field::pDstSize),
+                LogError("VUID-vkCmdConvertCooperativeVectorMatrixEXT-pInfo-10087", commandBuffer, info_loc.dot(Field::pDstSize),
                          "(%zu) is less than the minimum size for a row/column-major layout (%zu).", *info.pDstSize, min_dst_size);
         }
 
         src_memory_ranges.emplace_back(info.srcData.deviceAddress, info.srcData.deviceAddress + info.srcSize);
         dst_memory_ranges.emplace_back(info.dstData.deviceAddress, info.dstData.deviceAddress + *info.pDstSize);
 
-        skip |= ValidateVkConvertCooperativeVectorMatrixInfoNV(commandBuffer, info, info_loc);
+        skip |= ValidateVkConvertCooperativeVectorMatrixInfoEXT(commandBuffer, info, info_loc);
     }
 
     std::sort(src_memory_ranges.begin(), src_memory_ranges.end());
@@ -1435,7 +1441,7 @@ bool Device::manual_PreCallValidateCmdConvertCooperativeVectorMatrixNV(VkCommand
 
     while (src_ranges_it != src_memory_ranges.cend() && dst_ranges_it != dst_memory_ranges.cend()) {
         if (src_ranges_it->intersects(*dst_ranges_it)) {
-            skip |= LogError("VUID-vkCmdConvertCooperativeVectorMatrixNV-None-10088", commandBuffer, error_obj.location,
+            skip |= LogError("VUID-vkCmdConvertCooperativeVectorMatrixEXT-None-10088", commandBuffer, error_obj.location,
                              "has source [0x%" PRIx64 ", 0x%" PRIx64 ") and destination [0x%" PRIx64 ", 0x%" PRIx64
                              ") ranges that overlap.",
                              src_ranges_it->begin, src_ranges_it->end, dst_ranges_it->begin, dst_ranges_it->end);

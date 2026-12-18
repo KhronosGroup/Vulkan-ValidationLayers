@@ -478,8 +478,13 @@ StatelessDeviceData::StatelessDeviceData(DispatchInstance* instance, VkPhysicalD
                                              &phys_dev_ext_props.map_memory_placed_props);
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_khr_compute_shader_derivatives,
                                              &phys_dev_ext_props.compute_shader_derivatives_props);
-    instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_nv_cooperative_vector,
-                                             &phys_dev_ext_props.cooperative_vector_props_nv);
+    if (IsExtEnabled(extensions.vk_ext_cooperative_vector)) {
+        instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_ext_cooperative_vector,
+                                                 &phys_dev_ext_props.cooperative_vector_props);
+    } else {
+        instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_nv_cooperative_vector,
+                                                 &phys_dev_ext_props.cooperative_vector_props);
+    }
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_arm_render_pass_striped,
                                              &phys_dev_ext_props.renderpass_striped_props);
     instance->GetPhysicalDeviceExtProperties(physical_device, extensions.vk_arm_scheduling_controls,

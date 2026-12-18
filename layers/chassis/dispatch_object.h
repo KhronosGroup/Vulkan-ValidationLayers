@@ -111,7 +111,7 @@ struct DeviceExtensionProperties {
     VkPhysicalDevicePipelineBinaryPropertiesKHR pipeline_binary_props;
     VkPhysicalDeviceMapMemoryPlacedPropertiesEXT map_memory_placed_props;
     VkPhysicalDeviceComputeShaderDerivativesPropertiesKHR compute_shader_derivatives_props;
-    VkPhysicalDeviceCooperativeVectorPropertiesNV cooperative_vector_props_nv;
+    VkPhysicalDeviceCooperativeVectorPropertiesEXT cooperative_vector_props;
     VkPhysicalDeviceRenderPassStripedPropertiesARM renderpass_striped_props;
     VkPhysicalDeviceSchedulingControlsPropertiesARM scheduling_controls_props;
     VkPhysicalDeviceSchedulingControlsDispatchParametersPropertiesARM scheduling_controls_dispatch_props;

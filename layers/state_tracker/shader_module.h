@@ -600,6 +600,7 @@ struct EntryPoint {
     bool emit_vertex_geometry;
     // Any statically reachable OpCooperativeMatrix*KHR instruction
     bool uses_cooperative_matrix;
+    bool uses_cooperative_vector_ext;
 
     // With multiple entry points we want to make sure we only look for instructions found in those entrypoints. These are all the
     // list of various instructions that have been found looking through all statically reachable functions in the module

@@ -29362,6 +29362,7 @@ bool Device::PreCallValidateConvertCooperativeVectorMatrixEXT(VkDevice device, c
         skip |= context.ValidateRangedEnum(pInfo_loc.dot(Field::dstLayout), vvl::Enum::VkCooperativeVectorMatrixLayoutEXT,
                                            pInfo->dstLayout, "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-parameter");
     }
+    if (!skip) skip |= manual_PreCallValidateConvertCooperativeVectorMatrixEXT(device, pInfo, context);
     return skip;
 }
 
@@ -29415,6 +29416,7 @@ bool Device::PreCallValidateCmdConvertCooperativeVectorMatrixEXT(VkCommandBuffer
                                                "VUID-VkConvertCooperativeVectorMatrixInfoEXT-dstLayout-parameter");
         }
     }
+    if (!skip) skip |= manual_PreCallValidateCmdConvertCooperativeVectorMatrixEXT(commandBuffer, infoCount, pInfos, context);
     return skip;
 }
 
