@@ -311,6 +311,16 @@ void Instance::ReserveBindingSlot(VkPhysicalDevice physicalDevice, VkPhysicalDev
     }
 }
 
+void Instance::ReserveDescriptorHeapMemory(VkPhysicalDevice physicalDevice, VkPhysicalDeviceDescriptorHeapPropertiesEXT& desc_heap_props, const Location& loc) {
+    if (gpuav_settings.fake_resource_heap_reservation > 0) {
+        desc_heap_props.minResourceHeapReservedRange += gpuav_settings.fake_resource_heap_reservation;
+    }
+    if (gpuav_settings.fake_sampler_heap_reservation > 0) {
+        desc_heap_props.minSamplerHeapReservedRange += gpuav_settings.fake_sampler_heap_reservation;
+    }
+}
+
+
 void Instance::PostCallRecordGetPhysicalDeviceProperties(VkPhysicalDevice physicalDevice, VkPhysicalDeviceProperties* device_props,
                                                          const RecordObject& record_obj) {
     ReserveBindingSlot(physicalDevice, device_props->limits, record_obj.location);
@@ -381,7 +391,10 @@ void Instance::PostCallRecordGetPhysicalDeviceProperties2(VkPhysicalDevice physi
         AdjustmentWarning(physicalDevice, record_obj.location, adjustment_warnings.c_str());
     }
 
-    ReserveBindingSlot(physicalDevice, device_props2->properties.limits, record_obj.location);
+    const auto desc_heap_props = vku::FindStructInPNextChain<VkPhysicalDeviceDescriptorHeapPropertiesEXT>(device_props2->pNext);
+    if (desc_heap_props) {
+        ReserveDescriptorHeapMemory(physicalDevice, desc_heap_props, record_obj.location);
+    }
 }
 
 void Instance::PostCallRecordGetPhysicalDeviceProperties2KHR(VkPhysicalDevice physicalDevice,

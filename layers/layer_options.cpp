@@ -169,6 +169,8 @@ const char* VK_LAYER_GPUAV_VERTEX_ATTRIBUTE_FETCH_OOB = "gpuav_vertex_attribute_
 const char* VK_LAYER_GPUAV_SHADER_SANITIZER = "gpuav_shader_sanitizer";
 const char* VK_LAYER_GPUAV_SHARED_MEMORY_DATA_RACE = "gpuav_shared_memory_data_race";
 const char* VK_LAYER_GPUAV_MAX_INDICES_COUNT = "gpuav_max_indices_count";
+const char* VK_LAYER_GPUAV_FAKE_RESOURCE_HEAP_RESERVATION = "gpuav_fake_resource_heap_reservation";
+const char* VK_LAYER_GPUAV_FAKE_SAMPLER_HEAP_RESERVATION = "gpuav_fake_shader_heap_reservation";
 const char* VK_LAYER_GPUAV_SELECT_INSTRUMENTED_SHADERS = "gpuav_select_instrumented_shaders";
 const char* VK_LAYER_GPUAV_SHADERS_TO_INSTRUMENT = "gpuav_shaders_to_instrument";
 const char* VK_LAYER_GPUAV_CDL_DUMP_PATH = "gpuav_cdl_dump_path";
@@ -1103,6 +1105,14 @@ void ProcessConfigAndEnvSettings(ConfigAndEnvSettings* settings_data) {
                 gpuav_settings.invalid_index_command = 65534;
             }
             gpuav_settings.indices_buffer_count = gpuav_settings.invalid_index_command + 1;
+        }
+
+        if (vkuHasLayerSetting(layer_setting_set, VK_LAYER_GPUAV_FAKE_RESOURCE_HEAP_RESERVATION)) {
+            vkuGetLayerSettingValue(layer_setting_set, VK_LAYER_GPUAV_FAKE_RESOURCE_HEAP_RESERVATION, gpuav_settings.fake_resource_heap_reservation);
+        }
+
+        if (vkuHasLayerSetting(layer_setting_set, VK_LAYER_GPUAV_FAKE_SAMPLER_HEAP_RESERVATION)) {
+            vkuGetLayerSettingValue(layer_setting_set, VK_LAYER_GPUAV_FAKE_SAMPLER_HEAP_RESERVATION, gpuav_settings.fake_sampler_heap_reservation);
         }
 
         if (vkuHasLayerSetting(layer_setting_set, VK_LAYER_GPUAV_SELECT_INSTRUMENTED_SHADERS)) {

@@ -130,6 +130,13 @@ khronos_validation.gpuav_indirect_trace_rays_buffers = true
 # Number of indices held in the buffer used to index commands and validation resources (Max number of draws/dispatches in a command buffer that can be tracked). Can be lowered to save memory.
 khronos_validation.gpuav_max_indices_count = 8192
 
+# Fake Descriptor Heap Reservation
+# =====================
+# Reserve additional bytes in the resource and/or descriptor heaps, useful for emulating reservations on devices that don't need them, or devices that request a reservation that isn't a power of 2 or other nice multiple.
+khronos_validation.gpuav_fake_resource_heap_reservation = 128
+khronos_validation.gpuav_fake_shader_heap_reservation = 128
+
+
 # Mesh Shading SPIR-V instructions
 # =====================
 # Enable shader instrumentation on VK_EXT_mesh_shader

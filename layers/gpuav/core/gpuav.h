@@ -53,6 +53,7 @@ class Instance : public vvl::InstanceProxy {
                                    const VkAllocationCallbacks* pAllocator, VkDevice* pDevice, const RecordObject& record_obj,
                                    vku::safe_VkDeviceCreateInfo* modified_create_info) final;
     void ReserveBindingSlot(VkPhysicalDevice physicalDevice, VkPhysicalDeviceLimits& limits, const Location& loc);
+    void ReserveDescriptorHeapMemory(VkPhysicalDevice physicalDevice, VkPhysicalDeviceDescriptorHeapPropertiesEXT& desc_heap_props, const Location& loc);
     void PostCallRecordGetPhysicalDeviceProperties(VkPhysicalDevice physicalDevice,
                                                    VkPhysicalDeviceProperties* pPhysicalDeviceProperties,
                                                    const RecordObject& record_obj) override;

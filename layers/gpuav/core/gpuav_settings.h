@@ -93,4 +93,7 @@ struct GpuAVSettings {
     uint32_t debug_printf_buffer_size = 1024;
 
     void TracyLogSettings() const;
+
+    uint32_t fake_resource_heap_reservation = 0;
+    uint32_t fake_sampler_heap_reservation = 0;
 };

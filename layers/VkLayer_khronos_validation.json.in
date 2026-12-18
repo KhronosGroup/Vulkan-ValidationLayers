@@ -159,6 +159,8 @@
                             { "key": "gpuav_shader_sanitizer", "value": true },
                             { "key": "gpuav_shared_memory_data_race", "value": true },
                             { "key": "gpuav_max_indices_count", "value": 8192 },
+                            { "key": "gpuav_fake_resource_heap_reservation", "value": "128" }
+                            { "key": "gpuav_fake_shader_heap_reservation", "value": "128" }
                             { "key": "gpuav_buffers_validation", "value": true },
                             { "key": "gpuav_indirect_draws_buffers", "value": true },
                             { "key": "gpuav_indirect_dispatches_buffers", "value": true },
@@ -946,6 +948,20 @@
                                                     { "key": "gpuav_enable", "value": true }
                                                 ]
                                             }
+                                        },
+        ,                               {
+                                            "key": "gpuav_fake_resource_heap_reservation",
+                                            "label": "Additional Resource Heap Reserved Bytes",
+                                            "description": "Reserve additional resource descriptor heap bytes",
+                                            "type": "INT"
+                                            "default": 0
+                                        },
+                                        {
+                                            "key": "gpuav_fake_shader_heap_reservation",
+                                            "label": "Additional Shader Heap Reserved Bytes",
+                                            "description": "Reserve additional shader descriptor heap bytes",
+                                            "type": "INT"
+                                            "default": 0
                                         },
                                         {
                                             "key": "gpuav_debug_test_lower_limits",
