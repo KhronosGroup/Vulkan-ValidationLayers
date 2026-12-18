@@ -1137,9 +1137,6 @@ bool Instance::ValidateGetPhysicalDeviceFormatProperties2(VkPhysicalDevice physi
 bool Instance::manual_PreCallValidateGetPhysicalDeviceFormatProperties(VkPhysicalDevice physicalDevice, VkFormat format,
                                                                        VkFormatProperties* pFormatProperties,
                                                                        const Context& context) const {
-    if (!pFormatProperties) {
-        return false;
-    }
     VkFormatProperties2 format_props_2 = vku::InitStructHelper();
     format_props_2.formatProperties = *pFormatProperties;
     return ValidateGetPhysicalDeviceFormatProperties2(physicalDevice, format, &format_props_2, context);

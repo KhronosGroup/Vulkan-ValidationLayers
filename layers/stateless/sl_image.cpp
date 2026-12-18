@@ -36,9 +36,6 @@ bool Device::manual_PreCallValidateCreateImage(VkDevice device, const VkImageCre
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
-    if (pCreateInfo == nullptr) {
-        return skip;
-    }
     const Location create_info_loc = error_obj.location.dot(Field::pCreateInfo);
     const Location create_flags_loc = GetFlagsLocation(*pCreateInfo, create_info_loc);
     const Location usage_loc = GetUsageLocation(*pCreateInfo, create_info_loc);
@@ -1015,9 +1012,6 @@ bool Device::manual_PreCallValidateCreateImageView(VkDevice device, const VkImag
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
-    if (pCreateInfo == nullptr) {
-        return skip;
-    }
     const Location create_info_loc = error_obj.location.dot(Field::pCreateInfo);
     skip = ValidateImageViewCreateInfo(*pCreateInfo, create_info_loc);
     return skip;

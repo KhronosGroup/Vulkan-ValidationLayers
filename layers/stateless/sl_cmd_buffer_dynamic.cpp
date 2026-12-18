@@ -406,10 +406,6 @@ bool Device::manual_PreCallValidateCmdSetDiscardRectangleEXT(VkCommandBuffer com
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
-    if (!pDiscardRectangles) {
-        return skip;
-    }
-
     if (static_cast<uint64_t>(firstDiscardRectangle) + discardRectangleCount >
         phys_dev_ext_props.discard_rectangle_props.maxDiscardRectangles) {
         skip |=

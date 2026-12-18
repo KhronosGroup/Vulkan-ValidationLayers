@@ -491,43 +491,38 @@ static bool ValidateLayerSettingsCreateInfo(const VkLayerSettingsCreateInfoEXT* 
     if (!layer_settings) return valid;
     const Location loc(vvl::Func::vkCreateInstance, vvl::Field::pCreateInfo);
     const Location create_info_loc = loc.pNext(vvl::Struct::VkLayerSettingsCreateInfoEXT);
-    std::ostringstream ss;
 
     if (layer_settings->pSettings) {
         for (const auto [i, setting] : vvl::enumerate(layer_settings->pSettings, layer_settings->settingCount)) {
             const Location setting_loc = create_info_loc.dot(vvl::Field::pSettings, i);
             if (setting.valueCount > 0 && !setting.pValues) {
-                ss << "[ VUID-VkLayerSettingEXT-valueCount-10070 ] " << setting_loc.dot(vvl::Field::pValues).Message()
-                   << " is NULL";
-                printf("Validation Layer Error: %s\n", ss.str().c_str());
+                printf("Validation Layer Error: [ VUID-VkLayerSettingEXT-valueCount-10070 ] %s is NULL\n",
+                       setting_loc.dot(vvl::Field::pValues).Message().c_str());
                 valid = false;
             }
             if (!setting.pLayerName) {
-                ss << "[ VUID-VkLayerSettingEXT-pLayerName-parameter ] " << setting_loc.dot(vvl::Field::pLayerName).Message()
-                   << " is NULL";
-                printf("Validation Layer Error: %s\n", ss.str().c_str());
+                printf("Validation Layer Error: [ VUID-VkLayerSettingEXT-pLayerName-parameter ] %s is NULL\n",
+                       setting_loc.dot(vvl::Field::pLayerName).Message().c_str());
                 valid = false;
             }
             if (!setting.pSettingName) {
-                ss << "[ VUID-VkLayerSettingEXT-pSettingName-parameter ] " << setting_loc.dot(vvl::Field::pSettingName).Message()
-                   << " is NULL";
-                printf("Validation Layer Error: %s\n", ss.str().c_str());
+                printf("Validation Layer Error: [ VUID-VkLayerSettingEXT-pSettingName-parameter ] %s is NULL\n",
+                       setting_loc.dot(vvl::Field::pSettingName).Message().c_str());
                 valid = false;
             }
             // Can assume no new VkLayerSettingTypeEXT will be added
             const uint32_t casted_type = (uint32_t)setting.type;
             const uint32_t last_setting_type = (uint32_t)VK_LAYER_SETTING_TYPE_STRING_EXT;
             if (casted_type > last_setting_type) {
-                ss << "[ VUID-VkLayerSettingEXT-type-parameter ] " << setting_loc.dot(vvl::Field::type).Message() << " is "
-                   << casted_type << " which is not a valid VkLayerSettingTypeEXT enum value";
-                printf("Validation Layer Error: %s\n", ss.str().c_str());
+                printf("Validation Layer Error: [ VUID-VkLayerSettingEXT-type-parameter ] %s is %" PRIu32
+                       " which is not a valid VkLayerSettingTypeEXT enum value\n",
+                       setting_loc.dot(vvl::Field::type).Message().c_str(), casted_type);
                 valid = false;
             }
         }
     } else if (layer_settings->settingCount > 0) {
-        ss << "[ VUID-VkLayerSettingsCreateInfoEXT-pSettings-parameter ] " << create_info_loc.dot(vvl::Field::pSettings).Message()
-           << " is NULL";
-        printf("Validation Layer Error: %s\n", ss.str().c_str());
+        printf("Validation Layer Error: [ VUID-VkLayerSettingsCreateInfoEXT-pSettings-parameter ] %s is NULL\n",
+               create_info_loc.dot(vvl::Field::pSettings).Message().c_str());
         valid = false;
     }
     return valid;

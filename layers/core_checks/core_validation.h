@@ -698,9 +698,11 @@ class CoreChecks : public vvl::DeviceProxy {
     bool ValidateIndirectCountCmd(const vvl::CommandBuffer& cb_state, const vvl::Buffer& count_buffer_state,
                                   VkDeviceSize count_buffer_offset, const Location& loc) const;
     bool ValidateIndirectBufferDeviceAddress(const vvl::CommandBuffer& cb_state, VkDeviceAddress address, VkDeviceSize size,
-                                             bool strided, const Location& info_loc, const Location& loc) const;
-    bool ValidateIndirectCountBufferDeviceAddress(const vvl::CommandBuffer& cb_state, VkDeviceAddress address,
-                                                  const Location& info_loc, const Location& loc) const;
+                                             VkAddressCommandFlagsKHR flags, bool strided, const Location& info_loc,
+                                             const Location& loc) const;
+    bool ValidateIndirectCountBufferDeviceAddress(const vvl::CommandBuffer& cb_state, VkDeviceAddress address, VkDeviceSize size,
+                                                  VkAddressCommandFlagsKHR flags, const Location& info_loc,
+                                                  const Location& loc) const;
     bool ValidateDrawPipelineFramebuffer(const vvl::CommandBuffer& cb_state, const vvl::Pipeline& pipeline,
                                          const Location& loc) const;
     bool ValidateDrawPipelineFragmentDensityMapLayered(const vvl::CommandBuffer& cb_state, const vvl::Pipeline& pipeline,
@@ -1450,6 +1452,8 @@ class CoreChecks : public vvl::DeviceProxy {
                                       uint32_t data, const ErrorObject& error_obj) const override;
     bool ValidateDeviceAddressCommands(const LogObjectList& objlist, VkDeviceAddress address, VkDeviceSize size,
                                        VkAddressCommandFlagsKHR flags, const Location loc) const;
+    bool ValidateAddressFlagsProtected(const vvl::CommandBuffer& cb_state, VkAddressCommandFlagsKHR flags,
+                                       const Location& flags_loc) const;
     bool PreCallValidateCmdFillMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRangeKHR* pDstRange,
                                          VkAddressCommandFlagsKHR dstFlags, uint32_t data,
                                          const ErrorObject& error_obj) const override;
@@ -1990,8 +1994,8 @@ class CoreChecks : public vvl::DeviceProxy {
     bool PreCallValidateCmdPushDescriptorSet2KHR(VkCommandBuffer commandBuffer,
                                                  const VkPushDescriptorSetInfoKHR* pPushDescriptorSetInfo,
                                                  const ErrorObject& error_obj) const override;
-    bool ValidateCmdBindIndexBuffer(const vvl::CommandBuffer& cb_state, VkBuffer buffer, VkDeviceSize offset, VkIndexType indexType,
-                                    const Location& loc) const;
+    bool ValidateCmdBindIndexBuffer(const vvl::CommandBuffer& cb_state, const vvl::Buffer& buffer_state, VkDeviceSize offset,
+                                    VkIndexType indexType, const Location& loc) const;
     bool PreCallValidateCmdBindIndexBuffer(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset,
                                            VkIndexType indexType, const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdBindIndexBuffer2(VkCommandBuffer commandBuffer, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size,

@@ -903,10 +903,6 @@ bool Device::manual_PreCallValidateCreateGraphicsPipelines(VkDevice device, VkPi
     bool skip = false;
     const auto& error_obj = context.error_obj;
 
-    if (!pCreateInfos) {
-        return skip;
-    }
-
     for (uint32_t i = 0; i < createInfoCount; ++i) {
         const Location create_info_loc = error_obj.location.dot(Field::pCreateInfos, i);
         bool has_pre_raster_state = true;

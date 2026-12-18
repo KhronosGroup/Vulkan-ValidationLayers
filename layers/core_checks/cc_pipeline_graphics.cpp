@@ -2038,7 +2038,9 @@ bool CoreChecks::ValidatePipelineRasterizationConservativeStateCreateInfo(
 bool CoreChecks::ValidateGraphicsPipelineRasterizationState(const vvl::Pipeline& pipeline, const Location& create_info_loc) const {
     bool skip = false;
     const auto raster_state = pipeline.RasterizationState();
-    if (!raster_state) return skip;
+    if (!raster_state) {
+        return skip;
+    }
     const Location raster_loc = create_info_loc.dot(Field::pRasterizationState);
 
     if ((raster_state->depthClampEnable == VK_TRUE) && !enabled_features.depthClamp &&
