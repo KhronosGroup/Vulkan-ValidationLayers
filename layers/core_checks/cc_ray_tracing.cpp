@@ -1695,6 +1695,34 @@ bool CoreChecks::PreCallValidateCopyAccelerationStructureToMemoryKHR(VkDevice de
     return skip;
 }
 
+bool CoreChecks::ValidateAccelStructCopyAddress(VkCommandBuffer commandBuffer, VkDeviceAddress address,
+                                                const Location& address_loc) const {
+    bool skip = false;
+    const bool to_memory = address_loc.function == Func::vkCmdCopyAccelerationStructureToMemoryKHR;
+    if (address == 0) {
+        const char* zero_vuid = to_memory ? "VUID-vkCmdCopyAccelerationStructureToMemoryKHR-pInfo-03739"
+                                          : "VUID-vkCmdCopyMemoryToAccelerationStructureKHR-pInfo-03742";
+        skip |= LogError(zero_vuid, commandBuffer, address_loc, "is zero");
+    } else {
+        const char* buffer_vuid = to_memory ? "VUID-VkCopyAccelerationStructureToMemoryInfoKHR-mode-11715"
+                                            : "VUID-VkCopyMemoryToAccelerationStructureInfoKHR-dst-11716";
+        auto buffers = GetBuffersByAddress(address);
+        if (buffers.empty()) {
+            skip |=
+                LogError(buffer_vuid, commandBuffer, address_loc, "(0x%" PRIx64 ") does not refer to any known buffer.", address);
+        } else {
+            // More info at https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/7112#note_604035
+            for (const auto* buffer_state : buffers) {
+                skip |= ValidateMemoryIsBoundToBuffer(commandBuffer, *buffer_state, address_loc, buffer_vuid);
+            }
+        }
+    }
+
+    // TODO this likely is already covered by the buffer VUID and just bad spec VUs that need to get fix
+    skip |= ValidateDeviceAddress(address_loc, LogObjectList(commandBuffer), address);
+    return skip;
+}
+
 bool CoreChecks::PreCallValidateCmdCopyAccelerationStructureToMemoryKHR(VkCommandBuffer commandBuffer,
                                                                         const VkCopyAccelerationStructureToMemoryInfoKHR* pInfo,
                                                                         const ErrorObject& error_obj) const {
@@ -1729,28 +1757,8 @@ bool CoreChecks::PreCallValidateCmdCopyAccelerationStructureToMemoryKHR(VkComman
         }
     }
 
-    const VkDeviceAddress dst_address = pInfo->dst.deviceAddress;
-    if (dst_address == 0) {
-        skip |= LogError("VUID-vkCmdCopyAccelerationStructureToMemoryKHR-pInfo-03739", commandBuffer,
-                         info_loc.dot(Field::dst).dot(Field::deviceAddress), "is zero");
-    } else {
-        auto buffers = GetBuffersByAddress(dst_address);
-        if (buffers.empty()) {
-            skip |= LogError("VUID-VkCopyAccelerationStructureToMemoryInfoKHR-mode-11715", commandBuffer,
-                             info_loc.dot(Field::dst).dot(Field::deviceAddress),
-                             "(0x%" PRIx64 ") does not refer to any known buffer.", dst_address);
-        } else {
-            // More info at https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/7112#note_604035
-            for (const auto* buffer_state : buffers) {
-                skip |=
-                    ValidateMemoryIsBoundToBuffer(commandBuffer, *buffer_state, info_loc.dot(Field::dst).dot(Field::deviceAddress),
-                                                  "VUID-VkCopyAccelerationStructureToMemoryInfoKHR-mode-11715");
-            }
-        }
-    }
-
-    // TODO this likely is already covered by 11715 and just bad spec VUs that need to get fix
-    skip |= ValidateDeviceAddress(info_loc.dot(Field::dst).dot(Field::deviceAddress), LogObjectList(commandBuffer), dst_address);
+    skip |=
+        ValidateAccelStructCopyAddress(commandBuffer, pInfo->dst.deviceAddress, info_loc.dot(Field::dst).dot(Field::deviceAddress));
 
     return skip;
 }
@@ -1790,29 +1798,8 @@ bool CoreChecks::PreCallValidateCmdCopyMemoryToAccelerationStructureKHR(VkComman
     skip |= ValidateCmd(*cb_state, error_obj.location);
     const Location info_loc = error_obj.location.dot(Field::pInfo);
 
-    const VkDeviceAddress src_address = pInfo->src.deviceAddress;
-    if (src_address == 0) {
-        skip |= LogError("VUID-vkCmdCopyMemoryToAccelerationStructureKHR-pInfo-03742", commandBuffer,
-                         info_loc.dot(Field::src).dot(Field::deviceAddress), "is zero");
-    } else {
-        // handle if deviceAddress is null as well
-        auto buffers = GetBuffersByAddress(src_address);
-        if (buffers.empty()) {
-            skip |= LogError("VUID-VkCopyMemoryToAccelerationStructureInfoKHR-dst-11716", commandBuffer,
-                             info_loc.dot(Field::src).dot(Field::deviceAddress),
-                             "(0x%" PRIx64 ") does not refer to any known buffer.", src_address);
-        } else {
-            // More info at https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/7112#note_604035
-            for (const auto* buffer_state : buffers) {
-                skip |=
-                    ValidateMemoryIsBoundToBuffer(commandBuffer, *buffer_state, info_loc.dot(Field::src).dot(Field::deviceAddress),
-                                                  "VUID-VkCopyMemoryToAccelerationStructureInfoKHR-dst-11716");
-            }
-        }
-    }
-
-    // TODO this likely is already covered by 11715 and just bad spec VUs that need to get fix
-    skip |= ValidateDeviceAddress(info_loc.dot(Field::src).dot(Field::deviceAddress), LogObjectList(commandBuffer), src_address);
+    skip |=
+        ValidateAccelStructCopyAddress(commandBuffer, pInfo->src.deviceAddress, info_loc.dot(Field::src).dot(Field::deviceAddress));
 
     return skip;
 }
