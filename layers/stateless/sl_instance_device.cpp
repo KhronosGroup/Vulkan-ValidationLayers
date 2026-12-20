@@ -43,7 +43,7 @@ struct StringJoinSizeTrait<const char*> {
 
 template <typename ExtensionState>
 bool Instance::ValidateExtensionReqs(const ExtensionState& extensions, bool is_instance, vvl::Extension extension,
-                                     const Location& extension_loc) const {
+                                     const LogObjectList& objlist, const Location& extension_loc) const {
     bool skip = false;
     if (extension == vvl::Extension::Empty) {
         return skip;
@@ -96,7 +96,7 @@ bool Instance::ValidateExtensionReqs(const ExtensionState& extensions, bool is_i
         for (const auto& missing_name : missing) {
             ss << " - " << missing_name << "\n";
         }
-        skip |= LogError("VUID-vkCreateInstance-ppEnabledExtensionNames-01388", instance, extension_loc, "%s", ss.str().c_str());
+        skip |= LogError("VUID-vkCreateInstance-ppEnabledExtensionNames-01388", objlist, extension_loc, "%s", ss.str().c_str());
 
     } else {
         std::ostringstream ss;
@@ -105,7 +105,7 @@ bool Instance::ValidateExtensionReqs(const ExtensionState& extensions, bool is_i
         for (const auto& missing_name : missing) {
             ss << " - " << missing_name << "\n";
         }
-        skip |= LogError("VUID-vkCreateDevice-ppEnabledExtensionNames-01387", instance, extension_loc, "%s", ss.str().c_str());
+        skip |= LogError("VUID-vkCreateDevice-ppEnabledExtensionNames-01387", objlist, extension_loc, "%s", ss.str().c_str());
     }
 
     return skip;
@@ -186,7 +186,8 @@ bool Instance::PreCallValidateCreateInstance(const VkInstanceCreateInfo* pCreate
 
     for (uint32_t i = 0; i < pCreateInfo->enabledExtensionCount; i++) {
         vvl::Extension extension = GetExtension(pCreateInfo->ppEnabledExtensionNames[i]);
-        skip |= ValidateExtensionReqs(instance_extensions, true, extension, create_info_loc.dot(Field::ppEnabledExtensionNames, i));
+        skip |= ValidateExtensionReqs(instance_extensions, true, extension, LogObjectList(instance),
+                                      create_info_loc.dot(Field::ppEnabledExtensionNames, i));
     }
     if (pCreateInfo->flags & VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR &&
         !instance_extensions.vk_khr_portability_enumeration) {
@@ -392,7 +393,8 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
         skip |= context.ValidateString(create_info_loc.dot(Field::ppEnabledExtensionNames),
                                        "VUID-VkDeviceCreateInfo-ppEnabledExtensionNames-parameter",
                                        pCreateInfo->ppEnabledExtensionNames[i]);
-        skip |= ValidateExtensionReqs(extensions, false, extension, create_info_loc.dot(Field::ppEnabledExtensionNames, i));
+        skip |= ValidateExtensionReqs(extensions, false, extension, LogObjectList(physicalDevice),
+                                      create_info_loc.dot(Field::ppEnabledExtensionNames, i));
         if (extension == vvl::Extension::_VK_AMD_shader_fragment_mask) {
             fragmentmask_requested = true;
         }
@@ -491,7 +493,7 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
             if (IsValueIn(current->sType, illegal_feature_structs_with_11)) {
                 skip |= LogError("VUID-VkDeviceCreateInfo-pNext-02829", physicalDevice, create_info_loc.dot(Field::pNext),
                                  "chain includes a VkPhysicalDeviceVulkan11Features structure, then it must not "
-                                 "include a %s structure. The features in %s were promoted in Vulkan 1.1 and is also found in "
+                                 "include a %s structure. The features in %s were promoted in Vulkan 1.1 and are also found in "
                                  "VkPhysicalDeviceVulkan11Features. To prevent one feature setting something to VK_TRUE and the "
                                  "other to VK_FALSE, only one struct containing the feature is allowed.\n%s",
                                  string_VkStructureName(current->sType), string_VkStructureName(current->sType),
@@ -531,7 +533,7 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
             if (IsValueIn(current->sType, illegal_feature_structs_with_12)) {
                 skip |= LogError("VUID-VkDeviceCreateInfo-pNext-02830", physicalDevice, create_info_loc.dot(Field::pNext),
                                  "chain includes a VkPhysicalDeviceVulkan12Features structure, then it must not "
-                                 "include a %s structure. The features in %s were promoted in Vulkan 1.2 and is also found in "
+                                 "include a %s structure. The features in %s were promoted in Vulkan 1.2 and are also found in "
                                  "VkPhysicalDeviceVulkan12Features. To prevent one feature setting something to VK_TRUE and the "
                                  "other to VK_FALSE, only one struct containing the feature is allowed.\n%s",
                                  string_VkStructureName(current->sType), string_VkStructureName(current->sType),
@@ -569,8 +571,8 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
         if ((vulkan_12_features->shaderOutputViewportIndex == VK_FALSE || vulkan_12_features->shaderOutputLayer == VK_FALSE) &&
             enabled_extensions.find(vvl::Extension::_VK_EXT_shader_viewport_index_layer) != enabled_extensions.end()) {
             skip |= LogError("VUID-VkDeviceCreateInfo-ppEnabledExtensionNames-02835", physicalDevice, error_obj.location,
-                             "%s is enabled but both VkPhysicalDeviceVulkan12Features::shaderOutputViewportIndex "
-                             "and VkPhysicalDeviceVulkan12Features::shaderOutputLayer are not VK_TRUE.",
+                             "%s is enabled but VkPhysicalDeviceVulkan12Features::shaderOutputViewportIndex "
+                             "and VkPhysicalDeviceVulkan12Features::shaderOutputLayer are not both VK_TRUE.",
                              VK_EXT_SHADER_VIEWPORT_INDEX_LAYER_EXTENSION_NAME);
         }
 
@@ -609,7 +611,7 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
             if (IsValueIn(current->sType, illegal_feature_structs_with_13)) {
                 skip |= LogError("VUID-VkDeviceCreateInfo-pNext-06532", physicalDevice, create_info_loc.dot(Field::pNext),
                                  "chain includes a VkPhysicalDeviceVulkan13Features structure, then it must not "
-                                 "include a %s structure. The features in %s were promoted in Vulkan 1.3 and is also found in "
+                                 "include a %s structure. The features in %s were promoted in Vulkan 1.3 and are also found in "
                                  "VkPhysicalDeviceVulkan13Features. To prevent one feature setting something to VK_TRUE and the "
                                  "other to VK_FALSE, only one struct containing the feature is allowed.\n%s",
                                  string_VkStructureName(current->sType), string_VkStructureName(current->sType),
@@ -642,7 +644,7 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
             if (IsValueIn(current->sType, illegal_feature_structs_with_14)) {
                 skip |= LogError("VUID-VkDeviceCreateInfo-pNext-10360", physicalDevice, create_info_loc.dot(Field::pNext),
                                  "chain includes a VkPhysicalDeviceVulkan14Features structure, then it must not "
-                                 "include a %s structure. The features in %s were promoted in Vulkan 1.4 and is also found in "
+                                 "include a %s structure. The features in %s were promoted in Vulkan 1.4 and are also found in "
                                  "VkPhysicalDeviceVulkan14Features. To prevent one feature setting something to VK_TRUE and the "
                                  "other to VK_FALSE, only one struct containing the feature is allowed.\n%s",
                                  string_VkStructureName(current->sType), string_VkStructureName(current->sType),
@@ -1099,7 +1101,7 @@ bool Instance::manual_PreCallValidateGetPhysicalDeviceProperties2(VkPhysicalDevi
                         skip |= LogError("VUID-VkPhysicalDeviceLayeredApiVulkanPropertiesKHR-pNext-10011", physicalDevice,
                                          error_obj.location.dot(Field::pProperties)
                                              .pNext(Struct::VkPhysicalDeviceLayeredApiPropertiesListKHR, Field::pLayeredApis, i)
-                                             .dot(Field::properties)
+                                             .pNext(Struct::VkPhysicalDeviceLayeredApiVulkanPropertiesKHR, Field::properties)
                                              .dot(Field::pNext),
                                          "contains an invalid struct (%s).", string_VkStructureType(current->sType));
                     }

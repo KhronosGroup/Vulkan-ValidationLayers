@@ -303,9 +303,10 @@ bool CoreChecks::ValidateCmdBindPipelineRenderPassMultisample(const vvl::Command
                 const LogObjectList objlist(cb_state.Handle(), pipeline_state.Handle(), rp_state.Handle());
                 skip |= LogError("VUID-vkCmdBindPipeline-variableSampleLocations-01525", objlist, loc,
                                  "the current render pass was not begun with any element of "
-                                 "pPostSubpassSampleLocations subpassIndex "
+                                 "pPostSubpassSampleLocations with a subpassIndex "
                                  "matching the current subpass index (%" PRIu32
-                                 ") and sampleLocationsInfo from VkPipelineMultisampleStateCreateInfo of the pipeline.",
+                                 ") and a sampleLocationsInfo matching the one in "
+                                 "VkPipelineSampleLocationsStateCreateInfoEXT of the pipeline.",
                                  cb_state.GetActiveSubpass());
             }
         }
@@ -353,8 +354,8 @@ bool CoreChecks::PreCallValidateCmdBindPipeline(VkCommandBuffer commandBuffer, V
     if (pipelineBindPoint != pipeline_state.pipeline_type) {
         const LogObjectList objlist(cb_state->Handle(), pipeline);
         const char* vuid =
-            pipelineBindPoint == VK_PIPELINE_BIND_POINT_GRAPHICS          ? "VUID-vkCmdBindPipeline-pipelineBindPoint-00779"
-            : pipelineBindPoint == VK_PIPELINE_BIND_POINT_COMPUTE         ? "VUID-vkCmdBindPipeline-pipelineBindPoint-00780"
+            pipelineBindPoint == VK_PIPELINE_BIND_POINT_GRAPHICS          ? "VUID-vkCmdBindPipeline-pipelineBindPoint-00780"
+            : pipelineBindPoint == VK_PIPELINE_BIND_POINT_COMPUTE         ? "VUID-vkCmdBindPipeline-pipelineBindPoint-00779"
             : pipelineBindPoint == VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR ? "VUID-vkCmdBindPipeline-pipelineBindPoint-02392"
             : pipelineBindPoint == VK_PIPELINE_BIND_POINT_DATA_GRAPH_ARM  ? "VUID-vkCmdBindPipeline-pipelineBindPoint-09911"
                                                                           : kVUIDUndefined;
@@ -591,7 +592,7 @@ bool CoreChecks::ValidateShaderStageMaxResources(VkShaderStageFlagBits stage, co
         const char* vuid = nullptr;
         if (stage == VK_SHADER_STAGE_COMPUTE_BIT) {
             vuid = "VUID-VkComputePipelineCreateInfo-layout-01687";
-        } else if ((stage & VK_SHADER_STAGE_ALL_GRAPHICS) == 0) {
+        } else if ((stage & kShaderStageAllGraphics) == 0) {
             vuid = "VUID-VkRayTracingPipelineCreateInfoKHR-layout-03428";
         } else {
             vuid = "VUID-VkGraphicsPipelineCreateInfo-layout-01688";
@@ -628,7 +629,7 @@ bool CoreChecks::ValidatePipelineShaderStage(const vvl::Pipeline& pipeline,
                              PrintPNextChain(Struct::VkPipelineShaderStageCreateInfo, stage_ci.pNext).c_str());
         }
         if (!(pipeline.create_flags & VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT)) {
-            skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06851", pipeline.Handle(),
+            skip |= LogError("VUID-VkPipelineShaderStageModuleIdentifierCreateInfoEXT-pNext-06851", device,
                              loc.pNext(Struct::VkPipelineShaderStageModuleIdentifierCreateInfoEXT, Field::identifierSize),
                              "(%" PRIu32
                              "), but the pipeline was created with %s. (stage %s)\nHint: A shader module identifier gives the "
@@ -800,13 +801,14 @@ bool CoreChecks::PreCallValidateReleaseCapturedPipelineDataKHR(VkDevice device, 
         skip |= LogError(
             "VUID-VkReleaseCapturedPipelineDataInfoKHR-pipeline-09613", pInfo->pipeline,
             error_obj.location.dot(Field::pInfo).dot(Field::pipeline),
-            "called on a pipeline created without the "
+            "was created without the "
             "VK_PIPELINE_CREATE_2_CAPTURE_DATA_BIT_KHR flag set. (Make sure you set it with VkPipelineCreateFlags2CreateInfo)");
     }
 
     if (pipeline_state->binary_data_released) {
         skip |= LogError("VUID-VkReleaseCapturedPipelineDataInfoKHR-pipeline-09618", pInfo->pipeline,
-                         error_obj.location.dot(Field::pInfo).dot(Field::pipeline), "has been called multiple times.");
+                         error_obj.location.dot(Field::pInfo).dot(Field::pipeline),
+                         "was already released by a previous call to vkReleaseCapturedPipelineDataKHR().");
     }
 
     return skip;

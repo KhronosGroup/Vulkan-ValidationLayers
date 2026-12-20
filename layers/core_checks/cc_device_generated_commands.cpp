@@ -338,12 +338,14 @@ bool CoreChecks::ValidateIndirectExecutionSetPipelineInfo(const VkIndirectExecut
         for (uint32_t j = 0; j < bindings.size(); j++) {
             if (bindings[j].descriptorType == VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC ||
                 bindings[j].descriptorType == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC) {
-                const LogObjectList objlist(pipeline_layout->Handle(), pipeline_layout->set_layouts.list[i]->Handle());
+                const LogObjectList objlist(initial_pipeline->Handle(), pipeline_layout->Handle(),
+                                            pipeline_layout->set_layouts.list[i]->Handle());
                 skip |= LogError("VUID-VkIndirectExecutionSetPipelineInfoEXT-initialPipeline-11019", objlist,
                                  pipeline_info_loc.dot(Field::initialPipeline),
                                  "was created with a VkPipelineLayout that contains a descriptor type of %s in pSetLayouts[%" PRIu32
                                  "], VkDescriptorSetLayoutCreateInfo::pBindings[%" PRIu32 "].",
-                                 string_VkDescriptorType(bindings[j].descriptorType), i, j);
+                                 string_VkDescriptorType(bindings[j].descriptorType), i,
+                                 pipeline_layout->set_layouts.list[i]->GetOriginalIndexFromBinding(bindings[j].binding));
             }
         }
     }
@@ -429,7 +431,8 @@ bool CoreChecks::ValidateIndirectExecutionSetShaderInfo(const VkIndirectExecutio
                                      shader_info_loc.dot(Field::pSetLayoutInfos, i).dot(Field::pSetLayouts, layout_i),
                                      "was created with binding %" PRIu32
                                      " having a VkDescriptorType of %s in VkDescriptorSetLayoutCreateInfo::pBindings[%" PRIu32 "].",
-                                     bindings[k].binding, string_VkDescriptorType(bindings[k].descriptorType), k);
+                                     bindings[k].binding, string_VkDescriptorType(bindings[k].descriptorType),
+                                     ies_dsl->GetOriginalIndexFromBinding(bindings[k].binding));
                     }
                 }
             }
@@ -437,8 +440,7 @@ bool CoreChecks::ValidateIndirectExecutionSetShaderInfo(const VkIndirectExecutio
     }
 
     if (descriptor_mode_same && first_mode_shader && first_mode_shader->descriptor_heap_mode && shader_info.pSetLayoutInfos) {
-        const LogObjectList objlist;
-        skip |= LogError("VUID-VkIndirectExecutionSetShaderInfoEXT-pInitialShaders-11323", objlist,
+        skip |= LogError("VUID-VkIndirectExecutionSetShaderInfoEXT-pInitialShaders-11323", device,
                          shader_info_loc.dot(Field::pSetLayoutInfos), "(%p) is not null", shader_info.pSetLayoutInfos);
     }
 
@@ -494,7 +496,8 @@ bool CoreChecks::ValidateGeneratedCommandsShaderInfo(const LogObjectList objlist
         const auto it = seen_stages.find(current_stage);
         if (it != seen_stages.end()) {
             const auto previous_shader_object = Get<vvl::ShaderObject>(command_shader_info.pShaders[it->second]);
-            skip |= LogError("VUID-VkGeneratedCommandsShaderInfoEXT-pShaders-11127", objlist,
+            const LogObjectList shader_objlist(objlist, shader_object->Handle(), previous_shader_object->Handle());
+            skip |= LogError("VUID-VkGeneratedCommandsShaderInfoEXT-pShaders-11127", shader_objlist,
                              loc.pNext(Struct::VkGeneratedCommandsShaderInfoEXT, Field::pShaders, i),
                              "(%s) was created with stage %s which is the same as pShaders[%" PRIu32 "] (%s)",
                              FormatHandle(shader_object->Handle()).c_str(), string_VkShaderStageFlagBits(current_stage), it->second,
@@ -590,7 +593,8 @@ bool CoreChecks::ValidateGeneratedCommandsInfo(const vvl::CommandBuffer& cb_stat
                 PrintPNextChain(Struct::VkGeneratedCommandsInfoEXT, generated_commands_info.pNext).c_str());
             valid_dispatch = false;
         } else if (indirect_commands_layout.has_execution_set_token) {
-            skip |= LogError("VUID-VkGeneratedCommandsInfoEXT-indirectCommandsLayout-11083", indirect_commands_layout.Handle(),
+            const LogObjectList objlist(cb_state.Handle(), indirect_commands_layout.Handle());
+            skip |= LogError("VUID-VkGeneratedCommandsInfoEXT-indirectCommandsLayout-11083", objlist,
                              info_loc.dot(Field::indirectExecutionSet),
                              "is VK_NULL_HANDLE but indirectCommandsLayout was created with a "
                              "VK_INDIRECT_COMMANDS_TOKEN_TYPE_EXECUTION_SET_EXT token.");
@@ -598,7 +602,9 @@ bool CoreChecks::ValidateGeneratedCommandsInfo(const vvl::CommandBuffer& cb_stat
         }
     } else {
         if (!indirect_commands_layout.has_execution_set_token) {
-            skip |= LogError("VUID-VkGeneratedCommandsInfoEXT-indirectCommandsLayout-10241", indirect_commands_layout.Handle(),
+            const LogObjectList objlist(cb_state.Handle(), indirect_commands_layout.Handle(),
+                                        generated_commands_info.indirectExecutionSet);
+            skip |= LogError("VUID-VkGeneratedCommandsInfoEXT-indirectCommandsLayout-10241", objlist,
                              info_loc.dot(Field::indirectExecutionSet),
                              "is not VK_NULL_HANDLE but indirectCommandsLayout was not created with a "
                              "VK_INDIRECT_COMMANDS_TOKEN_TYPE_EXECUTION_SET_EXT token.");
@@ -607,8 +613,9 @@ bool CoreChecks::ValidateGeneratedCommandsInfo(const vvl::CommandBuffer& cb_stat
             auto indirect_execution_set = Get<vvl::IndirectExecutionSet>(generated_commands_info.indirectExecutionSet);
             ASSERT_AND_RETURN_SKIP(indirect_execution_set);
             if (indirect_execution_set->shader_stage_flags != indirect_commands_layout.execution_set_token_shader_stage_flags) {
+                const LogObjectList objlist(cb_state.Handle(), indirect_commands_layout.Handle(), indirect_execution_set->Handle());
                 skip |=
-                    LogError("VUID-VkGeneratedCommandsInfoEXT-indirectCommandsLayout-11002", indirect_commands_layout.Handle(),
+                    LogError("VUID-VkGeneratedCommandsInfoEXT-indirectCommandsLayout-11002", objlist,
                              info_loc.dot(Field::indirectExecutionSet),
                              "was created with shader stage %s but indirectCommandsLayout was created with shader stage %s.",
                              string_VkShaderStageFlags(indirect_execution_set->shader_stage_flags).c_str(),
@@ -743,7 +750,7 @@ bool CoreChecks::PreCallValidateCmdExecuteGeneratedCommandsEXT(VkCommandBuffer c
     if (cb_state.begin_info_flags & VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT) {
         skip |= LogError("VUID-vkCmdExecuteGeneratedCommandsEXT-commandBuffer-11143", commandBuffer,
                          error_obj.location.dot(Field::commandBuffer),
-                         "was created with VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT.");
+                         "was recorded with VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT.");
     }
 
     const Location info_loc = error_obj.location.dot(Field::pGeneratedCommandsInfo);
@@ -767,7 +774,8 @@ bool CoreChecks::PreCallValidateCmdExecuteGeneratedCommandsEXT(VkCommandBuffer c
 
     uint32_t view_mask = cb_state.GetViewMask();
     if (view_mask != 0 && pGeneratedCommandsInfo->indirectExecutionSet != VK_NULL_HANDLE) {
-        skip |= LogError("VUID-vkCmdExecuteGeneratedCommandsEXT-None-11062", commandBuffer, error_obj.location,
+        const LogObjectList objlist(commandBuffer, pGeneratedCommandsInfo->indirectExecutionSet);
+        skip |= LogError("VUID-vkCmdExecuteGeneratedCommandsEXT-None-11062", objlist, error_obj.location,
                          "The active render pass contains a non-zero viewMask (0x%" PRIx32
                          ") but pGeneratedCommandsInfo->indirectExecutionSet (%s) is not VK_NULL_HANDLE.",
                          view_mask, FormatHandle(pGeneratedCommandsInfo->indirectExecutionSet).c_str());
@@ -847,7 +855,8 @@ bool CoreChecks::ValidateGeneratedCommandsInitialShaderState(const vvl::CommandB
         if (!pipeline) {
             skip |= LogError(vuid, objlist, cb_loc, "has not had a pipeline bound for %s.", string_VkPipelineBindPoint(bind_point));
         } else if (pipeline->Handle() != indirect_execution_set.initial_pipeline->Handle()) {
-            skip |= LogError(vuid, objlist, cb_loc,
+            const LogObjectList pipeline_objlist(objlist, pipeline->Handle(), indirect_execution_set.initial_pipeline->Handle());
+            skip |= LogError(vuid, pipeline_objlist, cb_loc,
                              "bound %s at %s does not match the VkIndirectExecutionSetPipelineInfoEXT::initialPipeline (%s).",
                              FormatHandle(*pipeline).c_str(), string_VkPipelineBindPoint(bind_point),
                              FormatHandle(*indirect_execution_set.initial_pipeline).c_str());
@@ -993,9 +1002,10 @@ bool CoreChecks::PreCallValidateGetGeneratedCommandsMemoryRequirementsEXT(VkDevi
             auto indirect_execution_set = Get<vvl::IndirectExecutionSet>(pInfo->indirectExecutionSet);
             ASSERT_AND_RETURN_SKIP(indirect_execution_set);
             if (indirect_execution_set->shader_stage_flags != indirect_commands_layout->execution_set_token_shader_stage_flags) {
+                const LogObjectList objlist(indirect_commands_layout->Handle(), indirect_execution_set->Handle());
                 skip |=
-                    LogError("VUID-VkGeneratedCommandsMemoryRequirementsInfoEXT-indirectCommandsLayout-11151",
-                             indirect_commands_layout->Handle(), info_loc.dot(Field::indirectExecutionSet),
+                    LogError("VUID-VkGeneratedCommandsMemoryRequirementsInfoEXT-indirectCommandsLayout-11151", objlist,
+                             info_loc.dot(Field::indirectExecutionSet),
                              "was created with shader stage %s but indirectCommandsLayout was created with shader stage %s.",
                              string_VkShaderStageFlags(indirect_execution_set->shader_stage_flags).c_str(),
                              string_VkShaderStageFlags(indirect_commands_layout->execution_set_token_shader_stage_flags).c_str());
@@ -1258,7 +1268,8 @@ bool CoreChecks::PreCallValidateUpdateIndirectExecutionSetShaderEXT(VkDevice dev
             skip |= LogError(
                 "VUID-VkWriteIndirectExecutionSetShaderEXT-pInitialShaders-11033", update_shader_object->Handle(),
                 set_write_loc.dot(Field::shader),
-                "was created with %s but none of the VkIndirectExecutionSetShaderInfoEXT::pShaderStages contained that stage (%s).",
+                "was created with %s but none of the VkIndirectExecutionSetShaderInfoEXT::pInitialShaders contained that stage "
+                "(%s).",
                 string_VkShaderStageFlagBits(update_shader_object->GetStage()),
                 string_VkShaderStageFlags(indirect_execution_set->shader_stage_flags).c_str());
         }

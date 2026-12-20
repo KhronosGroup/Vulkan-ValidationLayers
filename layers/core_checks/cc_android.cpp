@@ -181,7 +181,7 @@ bool CoreChecks::PreCallValidateGetMemoryAndroidHardwareBufferANDROID(VkDevice d
     if (dedicated_image != VK_NULL_HANDLE) {
         auto image_state = Get<vvl::Image>(dedicated_image);
         if (!image_state || (0 == (image_state->CountDeviceMemory(mem_info->VkHandle())))) {
-            const LogObjectList objlist(device, pInfo->memory, dedicated_image);
+            const LogObjectList objlist(pInfo->memory, dedicated_image);
             skip |= LogError("VUID-VkMemoryGetAndroidHardwareBufferInfoANDROID-pNext-01883", objlist,
                              error_obj.location.dot(Field::pInfo).dot(Field::memory),
                              "(%s) was allocated using a dedicated "

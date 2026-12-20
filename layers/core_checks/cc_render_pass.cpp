@@ -433,7 +433,7 @@ bool CoreChecks::ValidateDependencyCompatibility(const VulkanTypedHandle& rp1_ob
             LogError(vvl::GetRenderPassCompatibilityVUID(loc, vuid), objlist, loc,
                      "pDependencies[%" PRIu32
                      "].viewOffset is incompatible between %s (from %s) and %s (from %s), "
-                     "%" PRIu32 " != %" PRIu32 ".",
+                     "%" PRId32 " != %" PRId32 ".",
                      dependency, FormatHandle(rp1_state).c_str(), FormatHandle(rp1_object).c_str(), FormatHandle(rp2_state).c_str(),
                      FormatHandle(rp2_object).c_str(), primary_dep.viewOffset, secondary_dep.viewOffset);
     }
@@ -792,10 +792,13 @@ bool CoreChecks::ValidateRenderPassPerformanceCountersByRegionBeginInfo(
         auto address = counters_begin_info.pCounterAddresses[i];
         const vvl::range<VkDeviceSize> counter_address_range(address, address + counter_buffer_size);
         if (!buffer_range.includes(counter_address_range)) {
-            skip |= LogError("VUID-VkRenderPassPerformanceCountersByRegionBeginInfoARM-pCounterAddresses-11817", objlist,
-                             begin_loc.pNext(Struct::VkRenderPassPerformanceCountersByRegionBeginInfoARM, Field::pCounterAddresses),
-                             "%s does not fully fit into the address range of the buffer %s.",
-                             string_range_hex(counter_address_range).c_str(), FormatHandle(*first_buffer).c_str());
+            LogObjectList buffer_objlist(objlist);
+            buffer_objlist.add(first_buffer->Handle());
+            skip |=
+                LogError("VUID-VkRenderPassPerformanceCountersByRegionBeginInfoARM-pCounterAddresses-11817", buffer_objlist,
+                         begin_loc.pNext(Struct::VkRenderPassPerformanceCountersByRegionBeginInfoARM, Field::pCounterAddresses, i),
+                         "%s does not fully fit into the address range of the buffer %s.",
+                         string_range_hex(counter_address_range).c_str(), FormatHandle(*first_buffer).c_str());
         }
     }
 
@@ -942,7 +945,7 @@ bool CoreChecks::ValidateFragmentDensityMapOffsetEnd(const vvl::CommandBuffer& c
         if (has_offset_flag) continue;
 
         if (attachment_info.IsDepthOrStencil()) {
-            const LogObjectList objlist(cb_state.Handle(), attachment->Handle());
+            const LogObjectList objlist(cb_state.Handle(), attachment->Handle(), attachment->image_state->Handle());
             skip |= LogError("VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-pDepthStencilAttachment-06505", objlist,
                              end_info_loc.dot(Field::fragmentDensityOffsetCount),
                              "is %" PRIu32
@@ -952,7 +955,7 @@ bool CoreChecks::ValidateFragmentDensityMapOffsetEnd(const vvl::CommandBuffer& c
         }
 
         if (attachment_info.IsInput()) {
-            const LogObjectList objlist(cb_state.Handle(), attachment->Handle());
+            const LogObjectList objlist(cb_state.Handle(), attachment->Handle(), attachment->image_state->Handle());
             skip |= LogError("VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-pInputAttachments-06506", objlist,
                              end_info_loc.dot(Field::fragmentDensityOffsetCount),
                              "is %" PRIu32
@@ -962,7 +965,7 @@ bool CoreChecks::ValidateFragmentDensityMapOffsetEnd(const vvl::CommandBuffer& c
         }
 
         if (attachment_info.IsColor()) {
-            const LogObjectList objlist(cb_state.Handle(), attachment->Handle());
+            const LogObjectList objlist(cb_state.Handle(), attachment->Handle(), attachment->image_state->Handle());
             skip |= LogError("VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-pColorAttachments-06507", objlist,
                              end_info_loc.dot(Field::fragmentDensityOffsetCount),
                              "is %" PRIu32
@@ -972,7 +975,7 @@ bool CoreChecks::ValidateFragmentDensityMapOffsetEnd(const vvl::CommandBuffer& c
         }
 
         if (attachment_info.IsResolve()) {
-            const LogObjectList objlist(cb_state.Handle(), attachment->Handle());
+            const LogObjectList objlist(cb_state.Handle(), attachment->Handle(), attachment->image_state->Handle());
             skip |= LogError("VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-pResolveAttachments-06508", objlist,
                              end_info_loc.dot(Field::fragmentDensityOffsetCount),
                              "is %" PRIu32
@@ -982,7 +985,7 @@ bool CoreChecks::ValidateFragmentDensityMapOffsetEnd(const vvl::CommandBuffer& c
         }
 
         if (attachment_info.IsFragmentDensityMap()) {
-            const LogObjectList objlist(cb_state.Handle(), attachment->Handle());
+            const LogObjectList objlist(cb_state.Handle(), attachment->Handle(), attachment->image_state->Handle());
             skip |= LogError("VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-fragmentDensityMapAttachment-06504", objlist,
                              end_info_loc.dot(Field::fragmentDensityOffsetCount),
                              "is %" PRIu32
@@ -1029,11 +1032,12 @@ bool CoreChecks::ValidateFragmentDensityMapOffsetEnd(const vvl::CommandBuffer& c
             for (uint32_t k = 0; k < subpass.preserveAttachmentCount; k++) {
                 const uint32_t preserve_index = subpass.pPreserveAttachments[k];
                 if (preserve_index != VK_ATTACHMENT_UNUSED && preserve_index == i && !has_offset_flag) {
-                    const LogObjectList objlist(cb_state.Handle(), rp_state.Handle(), attachment->Handle());
+                    const LogObjectList objlist(cb_state.Handle(), rp_state.Handle(), attachment->Handle(),
+                                                attachment->image_state->Handle());
                     skip |= LogError(
                         "VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-pPreserveAttachments-06509", objlist,
                         end_info_loc.dot(Field::fragmentDensityOffsetCount),
-                        "is %" PRIu32 " but preserveAttachmentCount[%" PRIu32 "] (pAttachments[%" PRIu32
+                        "is %" PRIu32 " but pPreserveAttachments[%" PRIu32 "] (pAttachments[%" PRIu32
                         "] %s) references %s which was not created with VK_IMAGE_CREATE_FRAGMENT_DENSITY_MAP_OFFSET_BIT_EXT",
                         fdm_offset_end_info.fragmentDensityOffsetCount, k, i, FormatHandle(*attachment).c_str(),
                         FormatHandle(*attachment->image_state).c_str());
@@ -1223,8 +1227,8 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
             skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-04627", objlist,
                              GetUsageLocation(*framebuffer_attachment_image_info, attachment_loc),
                              "is (%s), but the VkFramebuffer was created with "
-                             "vkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32 "].usage = %s.\n%s",
-                             string_VkImageUsageFlags2KHR(image_state->usage).c_str(), i,
+                             "VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32 "].usage = %s.\n%s",
+                             string_VkImageUsageFlags2KHR(image_view_state->inherited_usage).c_str(), i,
                              string_VkImageUsageFlags2KHR(fb_att_image_usage_flags).c_str(),
                              image_view_state->DescribeImageUsage(*this).c_str());
         }
@@ -1234,7 +1238,7 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
         if (framebuffer_attachment_image_info->width != view_width) {
             skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-03211", objlist, attachment_loc,
                              "has VkImageView width (%" PRIu32 ") at mip level %" PRIu32 " (%" PRIu32
-                             ") != VkFramebufferAttachmentsCreateInfo::pAttachments[%" PRIu32 "].width (%" PRIu32 ").",
+                             ") != VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32 "].width (%" PRIu32 ").",
                              image_state->GetExtent().width, subresource_range.baseMipLevel, view_width, i,
                              framebuffer_attachment_image_info->width);
         }
@@ -1247,7 +1251,7 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
         if (framebuffer_attachment_image_info->height != view_height) {
             skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-03212", objlist, attachment_loc,
                              "has VkImageView height (%" PRIu32 ") at mip level %" PRIu32 " (%" PRIu32
-                             ") != VkFramebufferAttachmentsCreateInfo::pAttachments[%" PRIu32 "].height (%" PRIu32 ").",
+                             ") != VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32 "].height (%" PRIu32 ").",
                              image_state->GetExtent().height, subresource_range.baseMipLevel, view_height, i,
                              framebuffer_attachment_image_info->height);
         }
@@ -1256,21 +1260,22 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
         // vk_khr_maintenance9 where this logic isn't true for pipeline barriers
         const uint32_t layer_count = subresource_range.layerCount;
         if (framebuffer_attachment_image_info->layerCount != layer_count) {
-            skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-03213", objlist, attachment_loc,
-                             "has a subresource range with a layerCount of %" PRIu32
-                             ", but VkFramebufferAttachmentsCreateInfo::pAttachments[%" PRIu32 "].layerCount is %" PRIu32 ".",
-                             layer_count, i, framebuffer_attachment_image_info->layerCount);
+            skip |=
+                LogError("VUID-VkRenderPassBeginInfo-framebuffer-03213", objlist, attachment_loc,
+                         "has a subresource range with a layerCount of %" PRIu32
+                         ", but VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32 "].layerCount is %" PRIu32 ".",
+                         layer_count, i, framebuffer_attachment_image_info->layerCount);
         }
 
         const auto* image_format_list_create_info =
             vku::FindStructInPNextChain<VkImageFormatListCreateInfo>(image_state->GetPNext());
         if (image_format_list_create_info) {
             if (image_format_list_create_info->viewFormatCount != framebuffer_attachment_image_info->viewFormatCount) {
-                skip |=
-                    LogError("VUID-VkRenderPassBeginInfo-framebuffer-03214", objlist, attachment_loc,
-                             "internal VkImage was created with a VkImageFormatListCreateInfo::viewFormatCount of %" PRIu32
-                             " but VkFramebufferAttachmentsCreateInfo::pAttachments[%" PRIu32 "].viewFormatCount is %" PRIu32 ".",
-                             image_format_list_create_info->viewFormatCount, i, framebuffer_attachment_image_info->viewFormatCount);
+                skip |= LogError(
+                    "VUID-VkRenderPassBeginInfo-framebuffer-03214", objlist, attachment_loc,
+                    "internal VkImage was created with a VkImageFormatListCreateInfo::viewFormatCount of %" PRIu32
+                    " but VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32 "].viewFormatCount is %" PRIu32 ".",
+                    image_format_list_create_info->viewFormatCount, i, framebuffer_attachment_image_info->viewFormatCount);
             }
 
             for (uint32_t j = 0; j < image_format_list_create_info->viewFormatCount; ++j) {
@@ -1284,7 +1289,7 @@ bool CoreChecks::VerifyFramebufferAndRenderPassImageViews(const VkRenderPassBegi
                     skip |= LogError("VUID-VkRenderPassBeginInfo-framebuffer-03215", objlist, attachment_loc,
                                      "internal VkImage was created with VkImageFormatListCreateInfo::pViewFormats[%" PRIu32
                                      "] = %s, "
-                                     "but now found in vkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32
+                                     "but not found in VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32
                                      "].pViewFormats.",
                                      j, string_VkFormat(image_format_list_create_info->pViewFormats[j]), i);
                 }
@@ -1469,7 +1474,7 @@ bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, c
         case VK_IMAGE_LAYOUT_PRESENT_SRC_KHR:
         case VK_IMAGE_LAYOUT_ZERO_INITIALIZED_EXT:
             vuid = (use_rp2) ? "VUID-VkAttachmentReference2-layout-03077" : "VUID-VkAttachmentReference-layout-03077";
-            skip |= LogError(vuid, device, loc, "is %s.", string_VkImageLayout(reference.layout));
+            skip |= LogError(vuid, device, loc.dot(Field::layout), "is %s.", string_VkImageLayout(reference.layout));
             break;
 
         // Only other layouts in VUs to be checked
@@ -1481,7 +1486,7 @@ bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, c
             if (!enabled_features.separateDepthStencilLayouts) {
                 vuid = (use_rp2) ? "VUID-VkAttachmentReference2-separateDepthStencilLayouts-03313"
                                  : "VUID-VkAttachmentReference-separateDepthStencilLayouts-03313";
-                skip |= LogError(vuid, device, loc, "is %s (and separateDepthStencilLayouts was not enabled).",
+                skip |= LogError(vuid, device, loc.dot(Field::layout), "is %s (and separateDepthStencilLayouts was not enabled).",
                                  string_VkImageLayout(reference.layout));
             } else if (IsImageLayoutDepthOnly(reference.layout)) {
                 if (attachment_reference_stencil_layout) {
@@ -1508,7 +1513,7 @@ bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, c
             if (!enabled_features.synchronization2) {
                 vuid = (use_rp2) ? "VUID-VkAttachmentReference2-synchronization2-06910"
                                  : "VUID-VkAttachmentReference-synchronization2-06910";
-                skip |= LogError(vuid, device, loc, "is %s (and synchronization2 was not enabled).",
+                skip |= LogError(vuid, device, loc.dot(Field::layout), "is %s (and synchronization2 was not enabled).",
                                  string_VkImageLayout(reference.layout));
             }
             break;
@@ -1516,7 +1521,7 @@ bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, c
             if (!enabled_features.attachmentFeedbackLoopLayout) {
                 vuid = (use_rp2) ? "VUID-VkAttachmentReference2-attachmentFeedbackLoopLayout-07311"
                                  : "VUID-VkAttachmentReference-attachmentFeedbackLoopLayout-07311";
-                skip |= LogError(vuid, device, loc,
+                skip |= LogError(vuid, device, loc.dot(Field::layout),
                                  "is VK_IMAGE_LAYOUT_ATTACHMENT_FEEDBACK_LOOP_OPTIMAL_EXT, but the "
                                  "attachmentFeedbackLoopLayout feature was not enabled.");
             }
@@ -1525,7 +1530,7 @@ bool CoreChecks::ValidateAttachmentReference(VkAttachmentReference2 reference, c
             if (!enabled_features.dynamicRenderingLocalRead) {
                 vuid = (use_rp2) ? "VUID-VkAttachmentReference2-dynamicRenderingLocalRead-09546"
                                  : "VUID-VkAttachmentReference-dynamicRenderingLocalRead-09546";
-                skip |= LogError(vuid, device, loc,
+                skip |= LogError(vuid, device, loc.dot(Field::layout),
                                  "is VK_IMAGE_LAYOUT_RENDERING_LOCAL_READ, but the "
                                  "dynamicRenderingLocalRead feature was not enabled.");
             }
@@ -1711,7 +1716,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
         }
 
         for (uint32_t j = 0; j < subpass.preserveAttachmentCount; ++j) {
-            const Location preserve_loc = subpass_loc.dot(Field::preserveAttachmentCount, j);
+            const Location preserve_loc = subpass_loc.dot(Field::pPreserveAttachments, j);
             const uint32_t preserve_index = subpass.pPreserveAttachments[j];
             if (preserve_index == VK_ATTACHMENT_UNUSED) {
                 const char* vuid =
@@ -1861,9 +1866,10 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                      {VK_IMAGE_LAYOUT_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_STENCIL_READ_ONLY_OPTIMAL})) {
                 if (vku::FindStructInPNextChain<VkAttachmentReferenceStencilLayout>(subpass.pDepthStencilAttachment->pNext)) {
                     const char* vuid = "VUID-VkSubpassDescription2-attachment-06251";
-                    skip |=
-                        LogError(vuid, device, ds_loc.dot(Field::layout), "(%s) must not be used for a depth/stencil attachment.",
-                                 string_VkImageLayout(attachment_layout));
+                    skip |= LogError(vuid, device, ds_loc.dot(Field::layout),
+                                     "(%s) must not be used for a depth/stencil attachment when its pNext chain includes "
+                                     "VkAttachmentReferenceStencilLayout.",
+                                     string_VkImageLayout(attachment_layout));
                 }
             }
 
@@ -1910,19 +1916,20 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                           subpass_depth_stencil_resolve->pDepthStencilResolveAttachment->attachment != VK_ATTACHMENT_UNUSED))) {
                         std::ostringstream message;
                         message << "has a VkMultisampledRenderToSingleSampledInfoEXT struct in its "
-                                   "VkSubpassDescription2 pNext chain with multisampledRenderToSingleSampled set to "
+                                   "VkSubpassDescription2 pNext chain with multisampledRenderToSingleSampledEnable set to "
                                    "VK_TRUE and pDepthStencilAttachment has a sample count of VK_SAMPLE_COUNT_1_BIT ";
                         if (!subpass_depth_stencil_resolve) {
                             message << "but there is no VkSubpassDescriptionDepthStencilResolve in the pNext chain of "
                                        "the VkSubpassDescription2 struct for this subpass";
                         } else {
-                            message << "but the pSubpassResolveAttachment member of the "
+                            message << "but the pDepthStencilResolveAttachment member of the "
                                        "VkSubpassDescriptionDepthStencilResolve in the pNext chain of "
                                        "the VkSubpassDescription2 struct for this subpass is not NULL, and its attachment "
                                        "is not VK_ATTACHMENT_UNUSED";
                         }
                         message << "\n" << PrintPNextChain(Struct::VkSubpassDescription2, subpass.pNext);
-                        skip |= LogError("VUID-VkSubpassDescription2-pNext-06871", device, ds_loc, "%s", message.str().c_str());
+                        skip |=
+                            LogError("VUID-VkSubpassDescription2-pNext-06871", device, subpass_loc, "%s", message.str().c_str());
                     }
                     if (subpass_depth_stencil_resolve) {
                         if (subpass_depth_stencil_resolve->depthResolveMode == VK_RESOLVE_MODE_NONE &&
@@ -1931,7 +1938,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                 "VUID-VkSubpassDescriptionDepthStencilResolve-pNext-06873", device,
                                 subpass_loc.pNext(Struct::VkSubpassDescriptionDepthStencilResolve, Field::depthResolveMode),
                                 "and stencilResolveMode are VK_RESOLVE_MODE_NONE, and "
-                                "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampled was set to "
+                                "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampledEnable was set to "
                                 "VK_TRUE.");
                         }
                         if (vkuFormatHasDepth(attachment_format)) {
@@ -1942,8 +1949,8 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                     "VUID-VkSubpassDescriptionDepthStencilResolve-pNext-06874", device,
                                     subpass_loc.pNext(Struct::VkSubpassDescriptionDepthStencilResolve, Field::depthResolveMode),
                                     "(%s) is not supported in supportedDepthResolveModes (%s), and %s is %s, and "
-                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampled was set to "
-                                    "VK_TRUE.",
+                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampledEnable was "
+                                    "set to VK_TRUE.",
                                     string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->depthResolveMode),
                                     string_VkResolveModeFlags(phys_dev_props_core12.supportedDepthResolveModes).c_str(),
                                     attachment_loc.dot(Field::format).Fields().c_str(), string_VkFormat(attachment_format));
@@ -1957,8 +1964,8 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                     "VUID-VkSubpassDescriptionDepthStencilResolve-pNext-06875", device,
                                     subpass_loc.pNext(Struct::VkSubpassDescriptionDepthStencilResolve, Field::stencilResolveMode),
                                     "(%s) is not supported in supportedStencilResolveModes (%s), and %s is %s, and "
-                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampled was set to "
-                                    "VK_TRUE.",
+                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampledEnable was "
+                                    "set to VK_TRUE.",
                                     string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->stencilResolveMode),
                                     string_VkResolveModeFlags(phys_dev_props_core12.supportedStencilResolveModes).c_str(),
                                     attachment_loc.dot(Field::format).Fields().c_str(), string_VkFormat(attachment_format));
@@ -1973,10 +1980,10 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                     "VUID-VkSubpassDescriptionDepthStencilResolve-pNext-06876", device,
                                     subpass_loc.pNext(Struct::VkSubpassDescriptionDepthStencilResolve, Field::depthResolveMode),
                                     "(%s) is different from stencilResolveMode (%s), and %s is %s, and "
-                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampled was set to "
-                                    "VK_TRUE.",
-                                    string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->stencilResolveMode),
+                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampledEnable was "
+                                    "set to VK_TRUE.",
                                     string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->depthResolveMode),
+                                    string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->stencilResolveMode),
                                     attachment_loc.dot(Field::format).Fields().c_str(), string_VkFormat(attachment_format));
                             }
                             if (phys_dev_props_core12.independentResolve == VK_FALSE &&
@@ -1989,10 +1996,10 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                                     "VUID-VkSubpassDescriptionDepthStencilResolve-pNext-06877", device,
                                     subpass_loc.pNext(Struct::VkSubpassDescriptionDepthStencilResolve, Field::depthResolveMode),
                                     "(%s) is different from stencilResolveMode (%s), and %s is %s, and "
-                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampled was set to "
-                                    "VK_TRUE.",
-                                    string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->stencilResolveMode),
+                                    "VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampledEnable was "
+                                    "set to VK_TRUE.",
                                     string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->depthResolveMode),
+                                    string_VkResolveModeFlagBits(subpass_depth_stencil_resolve->stencilResolveMode),
                                     attachment_loc.dot(Field::format).Fields().c_str(), string_VkFormat(attachment_format));
                             }
                         }
@@ -2249,20 +2256,19 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                         if (input_attachment_index == VK_ATTACHMENT_UNUSED) {
                             continue;
                         }
-                        if (input_attachment_index == resolve_attachment_index &&
-                            IsAnyPlaneAspect(resolve_attachment_ref.aspectMask)) {
+                        const VkImageAspectFlags input_aspect_mask = subpass.pInputAttachments[k].aspectMask;
+                        if (input_attachment_index == resolve_attachment_index && IsAnyPlaneAspect(input_aspect_mask)) {
                             skip |= LogError("VUID-VkSubpassDescription2-externalFormatResolve-09348", device,
                                              resolve_loc.dot(Field::attachment),
-                                             "is %" PRIu32 " (reference also by pInputAttachments[%" PRIu32
-                                             "]), but the resolve aspectMask is %s.",
-                                             resolve_attachment_index, k,
-                                             string_VkImageAspectFlags(resolve_attachment_ref.aspectMask).c_str());
-                        } else if (input_attachment_index == attachment_index && IsAnyPlaneAspect(attachment_ref.aspectMask)) {
+                                             "is %" PRIu32 " (also referenced by pInputAttachments[%" PRIu32
+                                             "]), but pInputAttachments[%" PRIu32 "].aspectMask is %s.",
+                                             resolve_attachment_index, k, k, string_VkImageAspectFlags(input_aspect_mask).c_str());
+                        } else if (input_attachment_index == attachment_index && IsAnyPlaneAspect(input_aspect_mask)) {
                             skip |= LogError("VUID-VkSubpassDescription2-externalFormatResolve-09348", device,
                                              color_loc.dot(Field::attachment),
-                                             "is %" PRIu32 " (reference also by pInputAttachments[%" PRIu32
-                                             "]), but the resolve aspectMask is %s.",
-                                             attachment_index, k, string_VkImageAspectFlags(attachment_ref.aspectMask).c_str());
+                                             "is %" PRIu32 " (also referenced by pInputAttachments[%" PRIu32
+                                             "]), but pInputAttachments[%" PRIu32 "].aspectMask is %s.",
+                                             attachment_index, k, k, string_VkImageAspectFlags(input_aspect_mask).c_str());
                         }
                     }
 
@@ -2282,7 +2288,7 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
                         fragment_density_map_info->fragmentDensityMapAttachment.attachment != VK_ATTACHMENT_UNUSED) {
                         skip |= LogError(
                             "VUID-VkRenderPassCreateInfo2-pResolveAttachments-09331", device,
-                            create_info_loc.dot(Field::pAttachments, attachment_index).dot(Field::format),
+                            create_info_loc.dot(Field::pAttachments, resolve_attachment_index).dot(Field::format),
                             "is VK_FORMAT_UNDEFINED (referenced by %s) but %s is %" PRIu32 ".", resolve_loc.Fields().c_str(),
                             create_info_loc
                                 .pNext(Struct::VkRenderPassFragmentDensityMapCreateInfoEXT, Field::fragmentDensityMapAttachment)
@@ -2314,10 +2320,9 @@ bool CoreChecks::ValidateRenderpassAttachmentUsage(const VkRenderPassCreateInfo2
 
         if (use_rp2 && enabled_features.multisampledRenderToSingleSampled && ms_render_to_single_sample) {
             if (ms_render_to_single_sample->rasterizationSamples == VK_SAMPLE_COUNT_1_BIT) {
-                skip |=
-                    LogError("VUID-VkMultisampledRenderToSingleSampledInfoEXT-rasterizationSamples-06878", device,
-                             create_info_loc.pNext(Struct::VkMultisampledRenderToSingleSampledInfoEXT, Field::rasterizationSamples),
-                             "is VK_SAMPLE_COUNT_1_BIT, which is not allowed.");
+                skip |= LogError("VUID-VkMultisampledRenderToSingleSampledInfoEXT-rasterizationSamples-06878", device,
+                                 subpass_loc.pNext(Struct::VkMultisampledRenderToSingleSampledInfoEXT, Field::rasterizationSamples),
+                                 "is VK_SAMPLE_COUNT_1_BIT, which is not allowed.");
             }
         }
     }
@@ -2340,12 +2345,12 @@ bool CoreChecks::ValidateRenderPassDAG(const VkRenderPassCreateInfo2& create_inf
                              "specifies the VK_DEPENDENCY_VIEW_LOCAL_BIT, but multiview is not enabled for this render pass.");
         } else if (use_rp2 && !(dependency.dependencyFlags & VK_DEPENDENCY_VIEW_LOCAL_BIT) && dependency.viewOffset != 0) {
             skip |= LogError("VUID-VkSubpassDependency2-dependencyFlags-03092", device, dependencies_loc,
-                             "specifies the VK_DEPENDENCY_VIEW_LOCAL_BIT, but also specifies a view offset of %" PRIu32 ".",
+                             "does not specify VK_DEPENDENCY_VIEW_LOCAL_BIT, but specifies a view offset of %" PRId32 ".",
                              dependency.viewOffset);
         } else if (dependency.srcSubpass == VK_SUBPASS_EXTERNAL || dependency.dstSubpass == VK_SUBPASS_EXTERNAL) {
             if (dependency.srcSubpass == dependency.dstSubpass) {
                 vuid = use_rp2 ? "VUID-VkSubpassDependency2-srcSubpass-03085" : "VUID-VkSubpassDependency-srcSubpass-00865";
-                skip |= LogError(vuid, device, dependencies_loc, "srcSubpass and dstSubpass both VK_SUBPASS_EXTERNAL.");
+                skip |= LogError(vuid, device, dependencies_loc, "srcSubpass and dstSubpass are both VK_SUBPASS_EXTERNAL.");
             } else if (dependency.dependencyFlags & VK_DEPENDENCY_VIEW_LOCAL_BIT) {
                 if (dependency.srcSubpass == VK_SUBPASS_EXTERNAL) {
                     vuid = "VUID-VkSubpassDependency-dependencyFlags-02520";
@@ -2446,7 +2451,7 @@ bool CoreChecks::ValidateCreateRenderPass(const VkRenderPassCreateInfo2& create_
             }
             int highest_view_bit = MostSignificantBit(subpass.viewMask);
             if (highest_view_bit > 0 && static_cast<uint32_t>(highest_view_bit) >= phys_dev_props_core11.maxMultiviewViewCount) {
-                skip |= LogError("VUID-VkSubpassDescription2-viewMask-06706", device, subpass_loc,
+                skip |= LogError("VUID-VkSubpassDescription2-viewMask-06706", device, subpass_loc.dot(Field::viewMask),
                                  "highest bit (%" PRIu32
                                  ") is not less than VkPhysicalDeviceMultiviewProperties::maxMultiviewViewCount (%" PRIu32 ").",
                                  highest_view_bit, phys_dev_props_core11.maxMultiviewViewCount);
@@ -2523,7 +2528,7 @@ bool CoreChecks::PreCallValidateCreateRenderPass(VkDevice device, const VkRender
             if (!enabled_features.multiview && multiview_info->pViewMasks[i] != 0) {
                 skip |= LogError("VUID-VkRenderPassMultiviewCreateInfo-multiview-06555", device, error_obj.location,
                                  "multiview feature is not enabled, but "
-                                 "VkRenderPassMultiviewCreateInfo->pViewMask[%" PRIu32 "] is 0x%" PRIx32 ".",
+                                 "VkRenderPassMultiviewCreateInfo::pViewMasks[%" PRIu32 "] is 0x%" PRIx32 ".",
                                  i, multiview_info->pViewMasks[i]);
             }
             all_zero &= multiview_info->pViewMasks[i] == 0;
@@ -2532,8 +2537,8 @@ bool CoreChecks::PreCallValidateCreateRenderPass(VkDevice device, const VkRender
                 static_cast<int32_t>(phys_dev_props_core11.maxMultiviewViewCount)) {
                 skip |= LogError("VUID-VkRenderPassMultiviewCreateInfo-pViewMasks-06697", device, error_obj.location,
                                  "Most significant bit (%d) in "
-                                 "VkRenderPassMultiviewCreateInfo->pViewMask[%" PRIu32 "] (0x%" PRIx32
-                                 ") must be less than maxMultiviewViewCount(%" PRIu32 ").",
+                                 "VkRenderPassMultiviewCreateInfo::pViewMasks[%" PRIu32 "] (0x%" PRIx32
+                                 ") must be less than maxMultiviewViewCount (%" PRIu32 ").",
                                  MostSignificantBit(multiview_info->pViewMasks[i]), i, multiview_info->pViewMasks[i],
                                  phys_dev_props_core11.maxMultiviewViewCount);
             }
@@ -2544,22 +2549,25 @@ bool CoreChecks::PreCallValidateCreateRenderPass(VkDevice device, const VkRender
         }
         if (all_zero && multiview_info->correlationMaskCount != 0) {
             skip |= LogError("VUID-VkRenderPassCreateInfo-pNext-02515", device, error_obj.location,
-                             "VkRenderPassCreateInfo::correlationMaskCount is %" PRIu32 ", but all elements of pViewMasks are 0.",
+                             "VkRenderPassMultiviewCreateInfo::correlationMaskCount is %" PRIu32
+                             ", but all elements of pViewMasks are 0.",
                              multiview_info->correlationMaskCount);
         }
         for (uint32_t i = 0; i < pCreateInfo->dependencyCount; ++i) {
             if ((pCreateInfo->pDependencies[i].dependencyFlags & VK_DEPENDENCY_VIEW_LOCAL_BIT) == 0) {
                 if (i < multiview_info->dependencyCount && multiview_info->pViewOffsets[i] != 0) {
-                    skip |= LogError("VUID-VkRenderPassCreateInfo-pNext-02512", device,
-                                     error_obj.location.dot(Field::pDependencies, i).dot(Field::dependencyFlags),
-                                     "does not have VK_DEPENDENCY_VIEW_LOCAL_BIT bit set, but the corresponding "
-                                     "VkRenderPassMultiviewCreateInfo::pViewOffsets[%" PRIu32 "] is %" PRId32 ".",
-                                     i, multiview_info->pViewOffsets[i]);
+                    skip |= LogError(
+                        "VUID-VkRenderPassCreateInfo-pNext-02512", device,
+                        error_obj.location.dot(Field::pCreateInfo).dot(Field::pDependencies, i).dot(Field::dependencyFlags),
+                        "does not have VK_DEPENDENCY_VIEW_LOCAL_BIT bit set, but the corresponding "
+                        "VkRenderPassMultiviewCreateInfo::pViewOffsets[%" PRIu32 "] is %" PRId32 ".",
+                        i, multiview_info->pViewOffsets[i]);
                 }
             } else if (all_zero) {
-                skip |= LogError("VUID-VkRenderPassCreateInfo-pNext-02514", device,
-                                 error_obj.location.dot(Field::pDependencies, i).dot(Field::dependencyFlags),
-                                 "contains VK_DEPENDENCY_VIEW_LOCAL_BIT bit, but all elements of pViewMasks are 0.");
+                skip |=
+                    LogError("VUID-VkRenderPassCreateInfo-pNext-02514", device,
+                             error_obj.location.dot(Field::pCreateInfo).dot(Field::pDependencies, i).dot(Field::dependencyFlags),
+                             "contains VK_DEPENDENCY_VIEW_LOCAL_BIT bit, but all elements of pViewMasks are 0.");
             }
         }
     }
@@ -2570,20 +2578,20 @@ bool CoreChecks::PreCallValidateCreateRenderPass(VkDevice device, const VkRender
             uint32_t subpass = input_attachment_aspect_info->pAspectReferences[i].subpass;
             uint32_t attachment = input_attachment_aspect_info->pAspectReferences[i].inputAttachmentIndex;
             if (subpass >= pCreateInfo->subpassCount) {
-                skip |= LogError(
-                    "VUID-VkRenderPassCreateInfo-pNext-01926", device,
-                    error_obj.location.pNext(Struct::VkRenderPassInputAttachmentAspectCreateInfo, Field::pAspectReferences, i)
-                        .dot(Field::subpass),
-                    "is %" PRIu32 " which is not less than pCreateInfo->subpassCount (%" PRIu32 ").", subpass,
-                    pCreateInfo->subpassCount);
+                skip |= LogError("VUID-VkRenderPassCreateInfo-pNext-01926", device,
+                                 error_obj.location.dot(Field::pCreateInfo)
+                                     .pNext(Struct::VkRenderPassInputAttachmentAspectCreateInfo, Field::pAspectReferences, i)
+                                     .dot(Field::subpass),
+                                 "is %" PRIu32 " which is not less than pCreateInfo->subpassCount (%" PRIu32 ").", subpass,
+                                 pCreateInfo->subpassCount);
             } else if (pCreateInfo->pSubpasses && attachment >= pCreateInfo->pSubpasses[subpass].inputAttachmentCount) {
-                skip |= LogError(
-                    "VUID-VkRenderPassCreateInfo-pNext-01927", device,
-                    error_obj.location.pNext(Struct::VkRenderPassInputAttachmentAspectCreateInfo, Field::pAspectReferences, i)
-                        .dot(Field::inputAttachmentIndex),
-                    "is %" PRIu32 " which is not less than pCreateInfo->pSubpasses[%" PRIu32 "].inputAttachmentCount (%" PRIu32
-                    ").",
-                    attachment, subpass, pCreateInfo->pSubpasses[subpass].inputAttachmentCount);
+                skip |= LogError("VUID-VkRenderPassCreateInfo-pNext-01927", device,
+                                 error_obj.location.dot(Field::pCreateInfo)
+                                     .pNext(Struct::VkRenderPassInputAttachmentAspectCreateInfo, Field::pAspectReferences, i)
+                                     .dot(Field::inputAttachmentIndex),
+                                 "is %" PRIu32 " which is not less than pCreateInfo->pSubpasses[%" PRIu32
+                                 "].inputAttachmentCount (%" PRIu32 ").",
+                                 attachment, subpass, pCreateInfo->pSubpasses[subpass].inputAttachmentCount);
             }
         }
     }
@@ -2644,7 +2652,7 @@ bool CoreChecks::ValidateDepthStencilResolve(const VkRenderPassCreateInfo2& crea
     const Location ds_resolve_loc =
         subpass_loc.pNext(Struct::VkSubpassDescriptionDepthStencilResolve, Field::pDepthStencilResolveAttachment);
     if (resolve_attachment >= create_info.attachmentCount) {
-        skip |= LogError("VUID-VkRenderPassCreateInfo2-pSubpasses-06473", device, ds_resolve_loc,
+        skip |= LogError("VUID-VkRenderPassCreateInfo2-pSubpasses-06473", device, ds_resolve_loc.dot(Field::attachment),
                          "must be less than attachmentCount (%" PRIu32 ") of this render pass.", create_info.attachmentCount);
         // if the index is invalid need to skip everything else to prevent out of bounds index accesses crashing
         return skip;
@@ -2739,7 +2747,7 @@ bool CoreChecks::ValidateDepthStencilResolve(const VkRenderPassCreateInfo2& crea
          (vkuFormatDepthNumericalType(ds_attachment_format) != vkuFormatDepthNumericalType(resolve_attachment_format)))) {
         skip |= LogError(
             "VUID-VkSubpassDescriptionDepthStencilResolve-pDepthStencilResolveAttachment-03181", device, ds_resolve_loc,
-            "has a depth component (size %" PRIu32 ") for pAttachments[%" PRIu32
+            "has a depth component (size %" PRIu32 ") because pAttachments[%" PRIu32
             "].format is %s.\nThe depth component "
             "of pDepthStencilAttachment must have the same number of bits (currently %" PRIu32 ") and the same numerical type.",
             resolve_depth_size, resolve_attachment, string_VkFormat(resolve_attachment_format),
@@ -2751,7 +2759,7 @@ bool CoreChecks::ValidateDepthStencilResolve(const VkRenderPassCreateInfo2& crea
          (vkuFormatStencilNumericalType(ds_attachment_format) != vkuFormatStencilNumericalType(resolve_attachment_format)))) {
         skip |= LogError(
             "VUID-VkSubpassDescriptionDepthStencilResolve-pDepthStencilResolveAttachment-03182", device, ds_resolve_loc,
-            "has a stencil component (size %" PRIu32 ") for pAttachments[%" PRIu32
+            "has a stencil component (size %" PRIu32 ") because pAttachments[%" PRIu32
             "].format is %s.\nThe stencil component "
             "of pDepthStencilAttachment must have the same number of bits (currently %" PRIu32 ") and the same numerical type.",
             resolve_stencil_size, resolve_attachment, string_VkFormat(resolve_attachment_format),
@@ -2765,7 +2773,8 @@ bool CoreChecks::ValidateDepthStencilResolve(const VkRenderPassCreateInfo2& crea
 
     if (create_info.pAttachments[resolve_attachment].samples != VK_SAMPLE_COUNT_1_BIT) {
         skip |= LogError("VUID-VkSubpassDescriptionDepthStencilResolve-pDepthStencilResolveAttachment-03180", device,
-                         ds_resolve_loc, "has sample count of VK_SAMPLE_COUNT_1_BIT.");
+                         ds_resolve_loc, "has sample count of %s, but it must be VK_SAMPLE_COUNT_1_BIT.",
+                         string_VkSampleCountFlagBits(create_info.pAttachments[resolve_attachment].samples));
     }
 
     const VkFormatFeatureFlags2 potential_format_features = GetPotentialFormatFeatures(resolve_attachment_format);
@@ -2778,8 +2787,8 @@ bool CoreChecks::ValidateDepthStencilResolve(const VkRenderPassCreateInfo2& crea
 
     if ((subpass.flags & VK_SUBPASS_DESCRIPTION_CUSTOM_RESOLVE_BIT_EXT) != 0) {
         skip |= LogError("VUID-VkSubpassDescription2-flags-04908", device, subpass_loc,
-                         "enables shader resolve, which requires the depth/stencil resolve attachment"
-                         " must be VK_ATTACHMENT_UNUSED, but a reference to attachment %" PRIu32 " was found instead.",
+                         "includes VK_SUBPASS_DESCRIPTION_CUSTOM_RESOLVE_BIT_EXT, which requires the depth/stencil resolve "
+                         "attachment to be VK_ATTACHMENT_UNUSED, but a reference to attachment %" PRIu32 " was found instead.",
                          resolve_attachment);
     }
 
@@ -2963,7 +2972,7 @@ bool CoreChecks::ValidateFragmentShadingRateAttachments(const VkRenderPassCreate
         const uint32_t aspect_ratio = static_cast<uint32_t>(SafeDivision(texel_size.width, texel_size.height));
         if (aspect_ratio > phys_dev_ext_props.fragment_shading_rate_props.maxFragmentShadingRateAttachmentTexelSizeAspectRatio) {
             skip |= LogError("VUID-VkFragmentShadingRateAttachmentInfoKHR-pFragmentShadingRateAttachment-04531", device, texel_loc,
-                             "has a texel size of %" PRIu32 " by %" PRIu32 ", which has an aspect ratio %" PRIu32
+                             "has a texel size of %" PRIu32 " by %" PRIu32 ", which has an aspect ratio of %" PRIu32
                              ", which is greater than maxFragmentShadingRateAttachmentTexelSizeAspectRatio (%" PRIu32 ").",
                              texel_size.width, texel_size.height, aspect_ratio,
                              phys_dev_ext_props.fragment_shading_rate_props.maxFragmentShadingRateAttachmentTexelSizeAspectRatio);
@@ -3191,7 +3200,7 @@ bool CoreChecks::ValidateRenderingAttachmentInfo(const core::RenderingAttachment
         const char* vuid = vvl_attachment.IsColor()   ? "VUID-VkRenderingInfo-viewMask-12403"
                            : vvl_attachment.IsDepth() ? "VUID-VkRenderingInfo-viewMask-12404"
                                                       : "VUID-VkRenderingInfo-viewMask-12405";
-        skip |= LogError(vuid, vvl_attachment.GetObjectList(), vvl_attachment.Loc(),
+        skip |= LogError(vuid, vvl_attachment.GetObjectList(), vvl_attachment.Loc().dot(Field::imageView),
                          "must have a layerCount (%" PRIu32
                          ") greater than the most significant bit index (%d) in viewMask (0x%" PRIx32 ")",
                          image_view_state.normalized_subresource_range.layerCount, MostSignificantBit(rendering_info.viewMask),
@@ -3298,11 +3307,14 @@ bool CoreChecks::ValidateRenderingAttachmentInfoResolveMode(const core::Renderin
     if (enabled_features.tileMemoryHeap && !resolve_view_state.image_state->GetBoundMemoryStates().empty()) {
         for (const auto& bound_memory : resolve_view_state.image_state->GetBoundMemoryStates()) {
             if (bound_memory && HasTileMemoryType(bound_memory->allocate_info.memoryTypeIndex)) {
-                skip |= LogError(
-                    "VUID-VkRenderingAttachmentInfo-resolveImageView-10728", vvl_attachment.GetObjectList(), vvl_attachment.Loc(),
-                    "was created with %s which is bound to %s created from a VkMemoryHeap with"
-                    " VK_MEMORY_HEAP_TILE_MEMORY_BIT_QCOM",
-                    FormatHandle(resolve_view_state.image_state->Handle()).c_str(), FormatHandle(bound_memory->Handle()).c_str());
+                LogObjectList objlist = vvl_attachment.GetObjectList();
+                objlist.add(bound_memory->Handle());
+                skip |= LogError("VUID-VkRenderingAttachmentInfo-resolveImageView-10728", objlist,
+                                 vvl_attachment.Loc().dot(Field::resolveImageView),
+                                 "was created with %s which is bound to %s created from a VkMemoryHeap with"
+                                 " VK_MEMORY_HEAP_TILE_MEMORY_BIT_QCOM",
+                                 FormatHandle(resolve_view_state.image_state->Handle()).c_str(),
+                                 FormatHandle(bound_memory->Handle()).c_str());
             }
         }
     }
@@ -3382,8 +3394,7 @@ bool CoreChecks::ValidateRenderingAttachmentInfoMultisampledResolveMode(const co
                     vvl_attachment.Loc().dot(Field::resolveMode),
                     "is %s and VkMultisampledRenderToSingleSampledInfoEXT::multisampledRenderToSingleSampledEnable is VK_TRUE, and "
                     "%s.imageView has a sample count of VK_SAMPLE_COUNT_1_BIT, and resolveImageView (%s) is not VK_NULL_HANDLE.",
-                    string_VkResolveModeFlagBits(vvl_attachment.info.resolveMode),
-                    vvl_attachment.Loc().dot(Field::resolveMode).Fields().c_str(),
+                    string_VkResolveModeFlagBits(vvl_attachment.info.resolveMode), vvl_attachment.Loc().Fields().c_str(),
                     FormatHandle(vvl_attachment.info.resolveImageView).c_str());
             }
         }
@@ -3851,7 +3862,7 @@ bool CoreChecks::ValidateBeginRenderingSampleCount(const LogObjectList& objlist,
                                              rendering_info.pColorAttachments[first_color_index].imageView);
             skip |= LogError("VUID-VkRenderingInfo-multisampledRenderToSingleSampled-06857", view_objlist,
                              rendering_info_loc.dot(Field::pDepthAttachment).dot(Field::imageView),
-                             "was created with %s, but the pColorAttachments[%" PRId32 "]->imageView was created with %s.",
+                             "was created with %s, but the pColorAttachments[%" PRIu32 "].imageView was created with %s.",
                              string_VkSampleCountFlagBits(depth_sample_count), first_color_index,
                              string_VkSampleCountFlagBits(color_sample_count));
         } else if (stencil_sample_count != color_sample_count && stencil_sample_count != unused && color_sample_count != unused) {
@@ -3859,7 +3870,7 @@ bool CoreChecks::ValidateBeginRenderingSampleCount(const LogObjectList& objlist,
                                              rendering_info.pColorAttachments[first_color_index].imageView);
             skip |= LogError("VUID-VkRenderingInfo-multisampledRenderToSingleSampled-06857", view_objlist,
                              rendering_info_loc.dot(Field::pStencilAttachment).dot(Field::imageView),
-                             "was created with %s, but the pColorAttachments[%" PRId32 "]->imageView was created with %s.",
+                             "was created with %s, but the pColorAttachments[%" PRIu32 "].imageView was created with %s.",
                              string_VkSampleCountFlagBits(stencil_sample_count), first_color_index,
                              string_VkSampleCountFlagBits(color_sample_count));
         }
@@ -3867,6 +3878,7 @@ bool CoreChecks::ValidateBeginRenderingSampleCount(const LogObjectList& objlist,
     } else if (!enabled_features.multisampledRenderToSingleSampled) {
         // If all things are disabled, everything must match
         VkSampleCountFlagBits first_sample_count = unused;
+        uint32_t first_color_index = 0;
         for (uint32_t j = 0; j < rendering_info.colorAttachmentCount; ++j) {
             const VkRenderingAttachmentInfo& color_attachment = rendering_info.pColorAttachments[j];
             if (color_attachment.imageView == VK_NULL_HANDLE) {
@@ -3875,14 +3887,20 @@ bool CoreChecks::ValidateBeginRenderingSampleCount(const LogObjectList& objlist,
 
             const auto image_view = Get<vvl::ImageView>(color_attachment.imageView);
             ASSERT_AND_CONTINUE(image_view);
-            first_sample_count = (first_sample_count == unused) ? image_view->samples : first_sample_count;
+            if (first_sample_count == unused) {
+                first_sample_count = image_view->samples;
+                first_color_index = j;
+            }
             if (first_sample_count != image_view->samples) {
-                skip |=
-                    LogError("VUID-VkRenderingInfo-imageView-09429", LogObjectList(objlist, color_attachment.imageView),
-                             rendering_info_loc.dot(Field::pColorAttachments, j).dot(Field::imageView),
-                             "was created with %s, but pColorAttachments[0].imageView was created with %s.\nHint: This can be "
-                             "allowed in some cases if the multisampledRenderToSingleSampled feature is enabled.",
-                             string_VkSampleCountFlagBits(image_view->samples), string_VkSampleCountFlagBits(first_sample_count));
+                const LogObjectList view_objlist(objlist, color_attachment.imageView,
+                                                 rendering_info.pColorAttachments[first_color_index].imageView);
+                skip |= LogError("VUID-VkRenderingInfo-imageView-09429", view_objlist,
+                                 rendering_info_loc.dot(Field::pColorAttachments, j).dot(Field::imageView),
+                                 "was created with %s, but pColorAttachments[%" PRIu32
+                                 "].imageView was created with %s.\nHint: This can be "
+                                 "allowed in some cases if the multisampledRenderToSingleSampled feature is enabled.",
+                                 string_VkSampleCountFlagBits(image_view->samples), first_color_index,
+                                 string_VkSampleCountFlagBits(first_sample_count));
             }
         }
     } else if (enabled_features.multisampledRenderToSingleSampled) {
@@ -3982,22 +4000,24 @@ bool CoreChecks::ValidateBeginRenderingDeviceGroup(const LogObjectList& objlist,
             ASSERT_AND_CONTINUE(image_view_state);
             vvl::Image* image_state = image_view_state->image_state.get();
             if (image_state->GetExtent().width < offset_x + width) {
-                skip |= LogError("VUID-VkRenderingInfo-pNext-06083",
-                                 LogObjectList(objlist, image_view_state->Handle(), image_state->Handle()),
-                                 rendering_info_loc.dot(Field::pColorAttachments, j).dot(Field::imageView),
-                                 "width (%" PRIu32
-                                 ") must be greater than or equal to "
-                                 "renderArea.offset.x (%" PRId32 ") + renderArea.extent.width (%" PRIu32 ").",
-                                 image_state->GetExtent().width, offset_x, width);
+                skip |= LogError(
+                    "VUID-VkRenderingInfo-pNext-06083", LogObjectList(objlist, image_view_state->Handle(), image_state->Handle()),
+                    rendering_info_loc.dot(Field::pColorAttachments, j).dot(Field::imageView),
+                    "width (%" PRIu32
+                    ") must be greater than or equal to "
+                    "VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].offset.x (%" PRId32
+                    ") + VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].extent.width (%" PRIu32 ").",
+                    image_state->GetExtent().width, dra_i, offset_x, dra_i, width);
             }
             if (image_state->GetExtent().height < offset_y + height) {
-                skip |= LogError("VUID-VkRenderingInfo-pNext-06084",
-                                 LogObjectList(objlist, image_view_state->Handle(), image_state->Handle()),
-                                 rendering_info_loc.dot(Field::pColorAttachments, j).dot(Field::imageView),
-                                 "height (%" PRIu32
-                                 ") must be greater than or equal to "
-                                 "renderArea.offset.y (%" PRId32 ") + renderArea.extent.height (%" PRIu32 ").",
-                                 image_state->GetExtent().height, offset_y, height);
+                skip |= LogError(
+                    "VUID-VkRenderingInfo-pNext-06084", LogObjectList(objlist, image_view_state->Handle(), image_state->Handle()),
+                    rendering_info_loc.dot(Field::pColorAttachments, j).dot(Field::imageView),
+                    "height (%" PRIu32
+                    ") must be greater than or equal to "
+                    "VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].offset.y (%" PRId32
+                    ") + VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].extent.height (%" PRIu32 ").",
+                    image_state->GetExtent().height, dra_i, offset_y, dra_i, height);
             }
         }
 
@@ -4006,22 +4026,24 @@ bool CoreChecks::ValidateBeginRenderingDeviceGroup(const LogObjectList& objlist,
             ASSERT_AND_RETURN_SKIP(depth_view_state);
             vvl::Image* image_state = depth_view_state->image_state.get();
             if (image_state->GetExtent().width < offset_x + width) {
-                skip |= LogError("VUID-VkRenderingInfo-pNext-06083",
-                                 LogObjectList(objlist, depth_view_state->Handle(), image_state->Handle()),
-                                 rendering_info_loc.dot(Field::pDepthAttachment).dot(Field::imageView),
-                                 "width (%" PRIu32
-                                 ") must be greater than or equal to "
-                                 "renderArea.offset.x (%" PRId32 ") + renderArea.extent.width (%" PRIu32 ").",
-                                 image_state->GetExtent().width, offset_x, width);
+                skip |= LogError(
+                    "VUID-VkRenderingInfo-pNext-06083", LogObjectList(objlist, depth_view_state->Handle(), image_state->Handle()),
+                    rendering_info_loc.dot(Field::pDepthAttachment).dot(Field::imageView),
+                    "width (%" PRIu32
+                    ") must be greater than or equal to "
+                    "VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].offset.x (%" PRId32
+                    ") + VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].extent.width (%" PRIu32 ").",
+                    image_state->GetExtent().width, dra_i, offset_x, dra_i, width);
             }
             if (image_state->GetExtent().height < offset_y + height) {
-                skip |= LogError("VUID-VkRenderingInfo-pNext-06084",
-                                 LogObjectList(objlist, depth_view_state->Handle(), image_state->Handle()),
-                                 rendering_info_loc.dot(Field::pDepthAttachment).dot(Field::imageView),
-                                 "height (%" PRIu32
-                                 ") must be greater than or equal to "
-                                 "renderArea.offset.y (%" PRId32 ") + renderArea.extent.height (%" PRIu32 ").",
-                                 image_state->GetExtent().height, offset_y, height);
+                skip |= LogError(
+                    "VUID-VkRenderingInfo-pNext-06084", LogObjectList(objlist, depth_view_state->Handle(), image_state->Handle()),
+                    rendering_info_loc.dot(Field::pDepthAttachment).dot(Field::imageView),
+                    "height (%" PRIu32
+                    ") must be greater than or equal to "
+                    "VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].offset.y (%" PRId32
+                    ") + VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].extent.height (%" PRIu32 ").",
+                    image_state->GetExtent().height, dra_i, offset_y, dra_i, height);
             }
         }
 
@@ -4030,22 +4052,24 @@ bool CoreChecks::ValidateBeginRenderingDeviceGroup(const LogObjectList& objlist,
             ASSERT_AND_RETURN_SKIP(stencil_view_state);
             vvl::Image* image_state = stencil_view_state->image_state.get();
             if (image_state->GetExtent().width < offset_x + width) {
-                skip |= LogError("VUID-VkRenderingInfo-pNext-06083",
-                                 LogObjectList(objlist, stencil_view_state->Handle(), image_state->Handle()),
-                                 rendering_info_loc.dot(Field::pStencilAttachment).dot(Field::imageView),
-                                 "width (%" PRIu32
-                                 ") must be greater than or equal to "
-                                 "renderArea.offset.x (%" PRId32 ") + renderArea.extent.width (%" PRIu32 ").",
-                                 image_state->GetExtent().width, offset_x, width);
+                skip |= LogError(
+                    "VUID-VkRenderingInfo-pNext-06083", LogObjectList(objlist, stencil_view_state->Handle(), image_state->Handle()),
+                    rendering_info_loc.dot(Field::pStencilAttachment).dot(Field::imageView),
+                    "width (%" PRIu32
+                    ") must be greater than or equal to "
+                    "VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].offset.x (%" PRId32
+                    ") + VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].extent.width (%" PRIu32 ").",
+                    image_state->GetExtent().width, dra_i, offset_x, dra_i, width);
             }
             if (image_state->GetExtent().height < offset_y + height) {
-                skip |= LogError("VUID-VkRenderingInfo-pNext-06084",
-                                 LogObjectList(objlist, stencil_view_state->Handle(), image_state->Handle()),
-                                 rendering_info_loc.dot(Field::pStencilAttachment).dot(Field::imageView),
-                                 "height (%" PRIu32
-                                 ") must be greater than or equal to "
-                                 "renderArea.offset.y (%" PRId32 ") + renderArea.extent.height (%" PRIu32 ").",
-                                 image_state->GetExtent().height, offset_y, height);
+                skip |= LogError(
+                    "VUID-VkRenderingInfo-pNext-06084", LogObjectList(objlist, stencil_view_state->Handle(), image_state->Handle()),
+                    rendering_info_loc.dot(Field::pStencilAttachment).dot(Field::imageView),
+                    "height (%" PRIu32
+                    ") must be greater than or equal to "
+                    "VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].offset.y (%" PRId32
+                    ") + VkDeviceGroupRenderPassBeginInfo::pDeviceRenderAreas[%" PRIu32 "].extent.height (%" PRIu32 ").",
+                    image_state->GetExtent().height, dra_i, offset_y, dra_i, height);
             }
         }
 
@@ -4266,7 +4290,8 @@ static bool CheckAttachmentInfoMismatch(const CoreChecks& validator, const char*
         const Location loc = resume_attachment_loc.dot(vvl::Field::imageView);
         const std::string resume_handle = validator.FormatHandle(resume_attachment.imageView);
         const std::string suspend_handle = validator.FormatHandle(suspend_attachment.imageView);
-        skip |= validator.LogError(vuid, objlist, loc, message, resume_handle.c_str(), suspend_handle.c_str());
+        const LogObjectList view_objlist(objlist, resume_attachment.imageView, suspend_attachment.imageView);
+        skip |= validator.LogError(vuid, view_objlist, loc, message, resume_handle.c_str(), suspend_handle.c_str());
     } else if (resume_attachment.imageLayout != suspend_attachment.imageLayout) {
         const Location loc = resume_attachment_loc.dot(vvl::Field::imageLayout);
         skip |= validator.LogError(vuid, objlist, loc, message, string_VkImageLayout(resume_attachment.imageLayout),
@@ -4279,7 +4304,8 @@ static bool CheckAttachmentInfoMismatch(const CoreChecks& validator, const char*
         const Location loc = resume_attachment_loc.dot(vvl::Field::resolveImageView);
         const std::string resume_handle = validator.FormatHandle(resume_attachment.resolveImageView);
         const std::string suspend_handle = validator.FormatHandle(suspend_attachment.resolveImageView);
-        skip |= validator.LogError(vuid, objlist, loc, message, resume_handle.c_str(), suspend_handle.c_str());
+        const LogObjectList view_objlist(objlist, resume_attachment.resolveImageView, suspend_attachment.resolveImageView);
+        skip |= validator.LogError(vuid, view_objlist, loc, message, resume_handle.c_str(), suspend_handle.c_str());
     } else if (resume_attachment.resolveImageLayout != suspend_attachment.resolveImageLayout) {
         const Location loc = resume_attachment_loc.dot(vvl::Field::resolveImageLayout);
         skip |= validator.LogError(vuid, objlist, loc, message, string_VkImageLayout(resume_attachment.resolveImageLayout),
@@ -4289,7 +4315,7 @@ static bool CheckAttachmentInfoMismatch(const CoreChecks& validator, const char*
         skip |= validator.LogError(vuid, objlist, loc, message, string_VkAttachmentLoadOp(resume_attachment.loadOp),
                                    string_VkAttachmentLoadOp(suspend_attachment.loadOp));
     } else if (resume_attachment.storeOp != suspend_attachment.storeOp) {
-        const Location loc = resume_attachment_loc.dot(vvl::Field::loadOp);
+        const Location loc = resume_attachment_loc.dot(vvl::Field::storeOp);
         skip |= validator.LogError(vuid, objlist, loc, message, string_VkAttachmentStoreOp(resume_attachment.storeOp),
                                    string_VkAttachmentStoreOp(suspend_attachment.storeOp));
     } else if (auto view_state = validator.Get<vvl::ImageView>(resume_attachment.imageView)) {
@@ -4438,8 +4464,9 @@ bool CoreChecks::ValidateBeginRenderingExternalDownsample(const core::RenderingA
     const auto* fragment_density_info_ext =
         vku::FindStructInPNextChain<VkRenderingFragmentDensityMapAttachmentInfoEXT>(rendering_info.pNext);
     if (fragment_density_info_ext && fragment_density_info_ext->imageView != VK_NULL_HANDLE) {
-        skip |= LogError("VUID-VkRenderingInfo-resolveMode-09321", vvl_attachment.GetObjectList(),
-                         vvl_attachment.Loc().dot(Field::resolveMode),
+        LogObjectList objlist = vvl_attachment.GetObjectList();
+        objlist.add(fragment_density_info_ext->imageView);
+        skip |= LogError("VUID-VkRenderingInfo-resolveMode-09321", objlist, vvl_attachment.Loc().dot(Field::resolveMode),
                          "is VK_RESOLVE_MODE_EXTERNAL_FORMAT_DOWNSAMPLE_BIT_ANDROID but "
                          "VkRenderingFragmentDensityMapAttachmentInfoEXT::imageView is not null (%s).",
                          FormatHandle(fragment_density_info_ext->imageView).c_str());
@@ -4447,8 +4474,9 @@ bool CoreChecks::ValidateBeginRenderingExternalDownsample(const core::RenderingA
     const auto* fragment_shading_rate_info_khr =
         vku::FindStructInPNextChain<VkRenderingFragmentShadingRateAttachmentInfoKHR>(rendering_info.pNext);
     if (fragment_shading_rate_info_khr && fragment_shading_rate_info_khr->imageView != VK_NULL_HANDLE) {
-        skip |= LogError("VUID-VkRenderingInfo-resolveMode-09322", vvl_attachment.GetObjectList(),
-                         vvl_attachment.Loc().dot(Field::resolveMode),
+        LogObjectList objlist = vvl_attachment.GetObjectList();
+        objlist.add(fragment_shading_rate_info_khr->imageView);
+        skip |= LogError("VUID-VkRenderingInfo-resolveMode-09322", objlist, vvl_attachment.Loc().dot(Field::resolveMode),
                          "is VK_RESOLVE_MODE_EXTERNAL_FORMAT_DOWNSAMPLE_BIT_ANDROID but "
                          "VkRenderingFragmentShadingRateAttachmentInfoKHR::imageView is not null (%s).",
                          FormatHandle(fragment_shading_rate_info_khr->imageView).c_str());
@@ -4489,10 +4517,10 @@ bool CoreChecks::ValidateBeginRenderingExternalDownsample(const core::RenderingA
                     ahb_resolve_format != vvl_attachment.image_view_state->create_info.format) {
                     skip |= LogError("VUID-VkRenderingAttachmentInfo-resolveMode-09330", vvl_attachment.GetObjectList(),
                                      vvl_attachment.Loc().dot(Field::imageView),
-                                     "has externalFormat %" PRIu64
-                                     " which corresponds to needing a color attachment format of %s, but the format is %s.",
-                                     resolve_view_state.image_state->ahb_format, string_VkFormat(ahb_resolve_format),
-                                     string_VkFormat(vvl_attachment.image_view_state->create_info.format));
+                                     "was created with format %s, but resolveImageView has externalFormat %" PRIu64
+                                     " which corresponds to needing a color attachment format of %s.",
+                                     string_VkFormat(vvl_attachment.image_view_state->create_info.format),
+                                     resolve_view_state.image_state->ahb_format, string_VkFormat(ahb_resolve_format));
                 }
             }
         } else if (!device_state->android_external_format_resolve_null_color_attachment_prop) {
@@ -4871,7 +4899,8 @@ bool CoreChecks::InsideRenderPass(const vvl::CommandBuffer& cb_state, const Loca
                          "VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT and viewed as being inside a render pass instance begun "
                          "with vkCmdBeginRendering.");
     } else {
-        skip |= LogError(final_vuid, cb_state.Handle(), loc, "It is invalid to issue this call inside an active %s.",
+        const LogObjectList objlist(cb_state.Handle(), cb_state.active_render_pass->Handle());
+        skip |= LogError(final_vuid, objlist, loc, "It is invalid to issue this call inside an active %s.",
                          FormatHandle(cb_state.active_render_pass->Handle()).c_str());
     }
     return skip;
@@ -4913,7 +4942,7 @@ bool CoreChecks::ValidateCmdEndRendering(const vvl::CommandBuffer& cb_state, con
     if (cb_state.transform_feedback_active) {
         const char* vuid = is_2 ? "VUID-vkCmdEndRendering2KHR-None-10612" : "VUID-vkCmdEndRendering-None-06781";
         skip |= LogError(vuid, cb_state.Handle(), error_obj.location,
-                         "in a render pass instance that was not begun in this command buffer.");
+                         "transform feedback is still active (it must be ended before the render pass instance is ended).");
     }
     for (const auto& query : cb_state.render_pass_queries) {
         const LogObjectList objlist(cb_state.Handle(), query.pool);
@@ -4974,7 +5003,7 @@ bool CoreChecks::PreCallValidateCmdEndRendering2KHR(VkCommandBuffer commandBuffe
                             "VUID-VkRenderPassFragmentDensityMapOffsetEndInfoEXT-pFragmentDensityOffsets-10730", commandBuffer,
                             error_obj.location.dot(Field::pRenderingEndInfo)
                                 .pNext(Struct::VkRenderPassFragmentDensityMapOffsetEndInfoEXT, Field::pFragmentDensityOffsets, i),
-                            "is (%s) which does not match previous fragmentDensityOffsetCount[%" PRIu32
+                            "is (%s) which does not match previous pFragmentDensityOffsets[%" PRIu32
                             "] used in the render pass (%s)",
                             string_VkOffset2D(fdm_offset_end_info->pFragmentDensityOffsets[i]).c_str(), i,
                             string_VkOffset2D(cb_sub_state.fragment_density_offsets[i]).c_str());
@@ -5008,8 +5037,7 @@ bool CoreChecks::ValidateMultisampledRenderToSingleSampleView(const LogObjectLis
     if ((image_view_state.samples != VK_SAMPLE_COUNT_1_BIT) && (image_view_state.samples != msrtss_info.rasterizationSamples)) {
         const LogObjectList view_objlist(objlist, image_view_state.Handle());
         skip |= LogError("VUID-VkRenderingInfo-imageView-06858", view_objlist,
-                         rendering_info_loc.pNext(Struct::VkMultisampledRenderToSingleSampledInfoEXT,
-                                                  Field::multisampledRenderToSingleSampledEnable),
+                         rendering_info_loc.pNext(Struct::VkMultisampledRenderToSingleSampledInfoEXT, Field::rasterizationSamples),
                          "is %s, but %s was created with %s, which is not VK_SAMPLE_COUNT_1_BIT.",
                          string_VkSampleCountFlagBits(msrtss_info.rasterizationSamples), attachment_loc.Fields().c_str(),
                          string_VkSampleCountFlagBits(image_view_state.samples));
@@ -5017,7 +5045,7 @@ bool CoreChecks::ValidateMultisampledRenderToSingleSampleView(const LogObjectLis
     vvl::Image* image_state = image_view_state.image_state.get();
     if ((image_view_state.samples == VK_SAMPLE_COUNT_1_BIT) &&
         !(image_state->create_flags & VK_IMAGE_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT)) {
-        const LogObjectList view_objlist(objlist, image_view_state.Handle());
+        const LogObjectList view_objlist(objlist, image_view_state.Handle(), image_state->Handle());
         skip |= LogError("VUID-VkRenderingInfo-imageView-06859", view_objlist, attachment_loc,
                          "was created with VK_SAMPLE_COUNT_1_BIT but "
                          "VK_IMAGE_CREATE_MULTISAMPLED_RENDER_TO_SINGLE_SAMPLED_BIT_EXT was not set in "
@@ -5059,11 +5087,11 @@ bool CoreChecks::ValidateCmdSubpassState(const vvl::CommandBuffer& cb_state, con
         !IsValueIn(loc.function,
                    {Func::vkCmdExecuteCommands, Func::vkCmdNextSubpass, Func::vkCmdEndRenderPass, Func::vkCmdNextSubpass2,
                     Func::vkCmdNextSubpass2KHR, Func::vkCmdEndRenderPass2, Func::vkCmdEndRenderPass2KHR})) {
-        skip |=
-            LogError(vuid, cb_state.Handle(), loc,
-                     "cannot be called on this primary command buffer because vkCmdBeginRenderPass was called with "
-                     "VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS.\nOnly vkCmdExecuteCommands is allowed in the first subpass "
-                     "until vkCmdNextSubpass or vkCmdEndRenderPass is called.");
+        skip |= LogError(
+            vuid, cb_state.Handle(), loc,
+            "cannot be called on this primary command buffer because the current subpass was begun with "
+            "VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS (by vkCmdBeginRenderPass or vkCmdNextSubpass).\n"
+            "Only vkCmdExecuteCommands is allowed in this subpass until vkCmdNextSubpass or vkCmdEndRenderPass is called.");
     }
     return skip;
 }
@@ -5145,7 +5173,9 @@ bool CoreChecks::MatchUsage(uint32_t count, const VkAttachmentReference2* attach
                 const VkImageUsageFlags2KHR image_usage = GetImageUsageFlags(fbaci->pAttachmentImageInfos[fb_attachment]);
                 if ((image_usage & usage_flag) == 0) {
                     skip |= LogError(
-                        vuid, device, create_info_loc.dot(Field::pAttachments, fb_attachment),
+                        vuid, device,
+                        create_info_loc.pNext(Struct::VkFramebufferAttachmentsCreateInfo, Field::pAttachmentImageInfos,
+                                              fb_attachment),
                         "expected usage (%s) conflicts with the VkFramebufferAttachmentsCreateInfo::pAttachmentImageInfos[%" PRIu32
                         "].usage flags (%s).",
                         string_VkImageUsageFlagBits(usage_flag), fb_attachment, string_VkImageUsageFlags2KHR(image_usage).c_str());
@@ -5396,7 +5426,7 @@ bool CoreChecks::ValidateFrameBufferAttachments(const VkFramebufferCreateInfo& c
                                          "width (%" PRIu32
                                          ") and the "
                                          "specified shading rate texel width (%" PRIu32
-                                         ") are smaller than the "
+                                         ") is smaller than the "
                                          "corresponding framebuffer width (%" PRIu32 ").%s",
                                          subresource_range.baseMipLevel, j, mip_width,
                                          fsr_attachment->shadingRateAttachmentTexelSize.width, create_info.width,
@@ -5415,7 +5445,7 @@ bool CoreChecks::ValidateFrameBufferAttachments(const VkFramebufferCreateInfo& c
                                          "height (%" PRIu32
                                          ") and the "
                                          "specified shading rate texel height (%" PRIu32
-                                         ") are smaller than the corresponding "
+                                         ") is smaller than the corresponding "
                                          "framebuffer height (%" PRIu32 ").%s",
                                          subresource_range.baseMipLevel, j, mip_height,
                                          fsr_attachment->shadingRateAttachmentTexelSize.height, create_info.height,
@@ -5489,31 +5519,21 @@ bool CoreChecks::ValidateFrameBufferAttachments(const VkFramebufferCreateInfo& c
                     if (mip_width < ceiling_width) {
                         LogObjectList objlist(create_info.renderPass, image_views[i], ivci.image);
                         skip |= LogError("VUID-VkFramebufferCreateInfo-pAttachments-02555", objlist, attachment_loc,
-                                         "mip level %" PRIu32
-                                         " has width "
-                                         "smaller than the ceiling of framebuffer width / "
-                                         "maxFragmentDensityTexelSize.width.\n"
-                                         "Here are the respective dimensions for attachment #%" PRIu32
-                                         ", the ceiling value:\n "
-                                         "attachment #%" PRIu32
-                                         ", framebuffer:\n"
-                                         "width: %" PRIu32 ", the ceiling value: %" PRIu32 "\n",
-                                         subresource_range.baseMipLevel, i, i, mip_width, ceiling_width);
+                                         "mip level %" PRIu32 " has width (%" PRIu32 ") smaller than the ceiling (%" PRIu32
+                                         ") of framebuffer width (%" PRIu32 ") / maxFragmentDensityTexelSize.width (%" PRIu32 ").",
+                                         subresource_range.baseMipLevel, mip_width, ceiling_width, create_info.width,
+                                         phys_dev_ext_props.fragment_density_map_props.maxFragmentDensityTexelSize.width);
                     }
                     uint32_t ceiling_height = vvl::GetQuotientCeil(
                         create_info.height, phys_dev_ext_props.fragment_density_map_props.maxFragmentDensityTexelSize.height);
                     if (mip_height < ceiling_height) {
                         LogObjectList objlist(create_info.renderPass, image_views[i], ivci.image);
-                        skip |= LogError("VUID-VkFramebufferCreateInfo-pAttachments-02556", objlist, attachment_loc,
-                                         "mip level %" PRIu32
-                                         " has height smaller than the ceiling of framebuffer height / "
-                                         "maxFragmentDensityTexelSize.height.\n"
-                                         "Here are the respective dimensions for attachment #%" PRIu32
-                                         ", the ceiling value:\n "
-                                         "attachment #%" PRIu32
-                                         ", framebuffer:\n"
-                                         "height: %" PRIu32 ", the ceiling value: %" PRIu32 "\n",
-                                         subresource_range.baseMipLevel, i, i, mip_height, ceiling_height);
+                        skip |=
+                            LogError("VUID-VkFramebufferCreateInfo-pAttachments-02556", objlist, attachment_loc,
+                                     "mip level %" PRIu32 " has height (%" PRIu32 ") smaller than the ceiling (%" PRIu32
+                                     ") of framebuffer height (%" PRIu32 ") / maxFragmentDensityTexelSize.height (%" PRIu32 ").",
+                                     subresource_range.baseMipLevel, mip_height, ceiling_height, create_info.height,
+                                     phys_dev_ext_props.fragment_density_map_props.maxFragmentDensityTexelSize.height);
                     }
                     if (!per_layer_fdm && view_state->normalized_subresource_range.layerCount != 1 &&
                         !IsExtEnabled(extensions.vk_khr_multiview)) {
@@ -5646,8 +5666,8 @@ bool CoreChecks::ValidateTileMemoryAttachments(const VkImageView* image_views, c
                                                 : "VUID-VkFramebufferCreateInfo-pAttachments-12327";
                 LogObjectList objlist(rp_state.VkHandle(), image_views[i], bound_memory->VkHandle());
                 skip |= LogError(vuid, objlist, attachment_loc,
-                                 "%s (corresponding to pResolveAttachment[%" PRIu32
-                                 "])"
+                                 "%s (attachment %" PRIu32
+                                 ", used as a resolve attachment by renderPass)"
                                  " is bound to %s created from a VkMemoryHeap with"
                                  " VK_MEMORY_HEAP_TILE_MEMORY_BIT_QCOM.",
                                  FormatHandle(image_view_state->Handle()).c_str(), i, FormatHandle(bound_memory->Handle()).c_str());
@@ -5722,7 +5742,7 @@ bool CoreChecks::ValidateFrameBufferAttachmentsImageless(
                                          ", but the product of its width (%" PRIu32
                                          ") and the "
                                          "specified shading rate texel width (%" PRIu32
-                                         ") are smaller than the corresponding framebuffer "
+                                         ") is smaller than the corresponding framebuffer "
                                          "width (%" PRIu32 ").%s",
                                          j, aii.width, fsr_attachment->shadingRateAttachmentTexelSize.width, create_info.width,
                                          enabled_features.maintenance7
@@ -5737,7 +5757,7 @@ bool CoreChecks::ValidateFrameBufferAttachmentsImageless(
                                          "height (%" PRIu32
                                          ") and the "
                                          "specified shading rate texel height (%" PRIu32
-                                         ") are smaller than the corresponding "
+                                         ") is smaller than the corresponding "
                                          "framebuffer height (%" PRIu32 ").%s",
                                          j, aii.height, fsr_attachment->shadingRateAttachmentTexelSize.height, create_info.height,
                                          enabled_features.maintenance7
@@ -6069,7 +6089,7 @@ bool CoreChecks::ValidateRenderingAttachmentLocations(const VkRenderingAttachmen
 
             if (location >= phys_dev_props.limits.maxColorAttachments) {
                 skip |= LogError("VUID-VkRenderingAttachmentLocationInfo-pColorAttachmentLocations-09515", objlist, loc,
-                                 "(%" PRIu32 ") is greater than maxColorAttachments (%" PRIu32 ")", location,
+                                 "(%" PRIu32 ") is greater than or equal to maxColorAttachments (%" PRIu32 ")", location,
                                  phys_dev_props.limits.maxColorAttachments);
             }
         }

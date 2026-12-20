@@ -151,7 +151,7 @@ bool Device::manual_PreCallValidateCreateIndirectExecutionSetEXT(VkDevice device
             skip |= LogError("VUID-VkIndirectExecutionSetCreateInfoEXT-maxIndirectShaderObjectCount-11014", device,
                              create_info_loc.dot(Field::type),
                              "is VK_INDIRECT_EXECUTION_SET_INFO_TYPE_SHADER_OBJECTS_EXT but maxIndirectShaderObjectCount is zero "
-                             "(so is no support for device generated commands via shader object).");
+                             "(so there is no support for device generated commands via shader object).");
         }
 
         if (!pCreateInfo->info.pShaderInfo) {
@@ -182,8 +182,8 @@ bool Device::ValidateIndirectCommandsPushConstantToken(const Context& context,
         push_constant_token.updateRange.size != 4) {
         skip |= LogError("VUID-VkIndirectCommandsPushConstantTokenEXT-size-11133", device,
                          push_constant_token_loc.dot(Field::updateRange).dot(Field::size),
-                         "is %" PRIu32 ", but needs to be 4 when using VK_INDIRECT_COMMANDS_TOKEN_TYPE_SEQUENCE_INDEX_EXT.",
-                         push_constant_token.updateRange.size);
+                         "is %" PRIu32 ", but needs to be 4 when the token type is %s.", push_constant_token.updateRange.size,
+                         string_VkIndirectCommandsTokenTypeEXT(token_type));
     }
     if (token_type == VK_INDIRECT_COMMANDS_TOKEN_TYPE_PUSH_DATA_EXT ||
         token_type == VK_INDIRECT_COMMANDS_TOKEN_TYPE_PUSH_DATA_SEQUENCE_INDEX_EXT) {

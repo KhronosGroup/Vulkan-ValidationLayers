@@ -929,7 +929,8 @@ void CommandBufferSubState::RecordCopyQueryPoolResults(vvl::QueryPool& pool_stat
                                                string_QueryResultType(result_type));
                 }
             }
-            skip |= validator.ValidateQueryPoolWasReset(pool_state, first_query, query_count, loc,
+            skip |= validator.ValidateQueryPoolWasReset(pool_state, first_query, query_count,
+                                                        LogObjectList(cb_state_arg.Handle(), pool_state.Handle()), loc,
                                                         query_update.local_query_to_state_map, query_update.perf_query_pass);
             return skip;
         });
@@ -957,7 +958,8 @@ void CommandBufferSubState::RecordCopyQueryPoolResultsToMemory(vvl::QueryPool& p
                                                string_QueryResultType(result_type));
                 }
             }
-            skip |= validator.ValidateQueryPoolWasReset(pool_state, first_query, query_count, loc,
+            skip |= validator.ValidateQueryPoolWasReset(pool_state, first_query, query_count,
+                                                        LogObjectList(cb_state_arg.Handle(), pool_state.Handle()), loc,
                                                         query_update.local_query_to_state_map, query_update.perf_query_pass);
             return skip;
         });

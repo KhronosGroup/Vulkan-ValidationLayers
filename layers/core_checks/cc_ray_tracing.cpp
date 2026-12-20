@@ -452,7 +452,8 @@ bool CoreChecks::PreCallValidateGetAccelerationStructureDeviceAddressKHR(VkDevic
                                           "VUID-vkGetAccelerationStructureDeviceAddressKHR-pInfo-09541");
 
         if (!(as_buffer.state->usage & VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT)) {
-            skip |= LogError("VUID-vkGetAccelerationStructureDeviceAddressKHR-pInfo-09542", LogObjectList(device),
+            const LogObjectList objlist(pInfo->accelerationStructure, as_buffer.state->VkHandle());
+            skip |= LogError("VUID-vkGetAccelerationStructureDeviceAddressKHR-pInfo-09542", objlist,
                              info_loc.dot(Field::accelerationStructure).dot(Field::buffer), "was created with usage flag(s) %s.",
                              string_VkBufferUsageFlags2(as_buffer.state->usage).c_str());
         }
@@ -588,7 +589,9 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                     vku::FindStructInPNextChain<VkAccelerationStructureTrianglesOpacityMicromapEXT>(triangles.pNext)) {
                 if (micromap_ext->indexType == VK_INDEX_TYPE_NONE_KHR) {
                     if (micromap_ext->indexBuffer.deviceAddress != 0) {
-                        skip |= LogError("VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-10904", device,
+                        skip |= LogError(pick_vuid("VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-10904",
+                                                   "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-pInfos-10904"),
+                                         cmd_buffer,
                                          p_geom_geom_triangles_loc
                                              .pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapEXT, Field::indexBuffer)
                                              .dot(Field::deviceAddress),
@@ -662,7 +665,8 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                     skip |= LogError("VUID-VkAccelerationStructureTrianglesOpacityMicromapKHR-micromap-parameter", cb_objlist,
                                      p_geom_geom_triangles_loc.pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapKHR,
                                                                      Field::micromap),
-                                     "(%s) is not a valid VkMicromapEXT handle.", FormatHandle(micromap_khr->micromap).c_str());
+                                     "(%s) is not a valid VkAccelerationStructureKHR handle.",
+                                     FormatHandle(micromap_khr->micromap).c_str());
                 }
             }
         } else if (geom.geometryType == VK_GEOMETRY_TYPE_INSTANCES_KHR) {
@@ -916,7 +920,8 @@ bool CoreChecks::ValidateAccelerationStructureBuildScratch(VkCommandBuffer cmd_b
                                                                  "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-pInfos-12261")
                                                      : pick_vuid("VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-12260",
                                                                  "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-pInfos-12260");
-        skip |= LogError(scratch_address_range_vuid, device, info_loc.dot(Field::scratchData).dot(Field::deviceAddress), "is zero");
+        skip |=
+            LogError(scratch_address_range_vuid, cmd_buffer, info_loc.dot(Field::scratchData).dot(Field::deviceAddress), "is zero");
     } else {
         // Hardcoded value of 1 for indirect calls because scratch size cannot be computed on the CPU in this case
         // (need to access build ranges). Easier to hardcode than to add the logic to not perform scratch buffer size
@@ -960,8 +965,9 @@ bool CoreChecks::ValidateAccelerationStructureBuildDst(const vvl::AccelerationSt
     if (info.type == VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR) {
         if (dst_as_type != VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR &&
             dst_as_type != VK_ACCELERATION_STRUCTURE_TYPE_GENERIC_KHR) {
+            const LogObjectList objlist(handle, dst_as_state.VkHandle());
             skip |= LogError(
-                GetBuildASVUID(info_loc, vvl::BuildASError::DstBottom_03700), handle, info_loc.dot(Field::type),
+                GetBuildASVUID(info_loc, vvl::BuildASError::DstBottom_03700), objlist, info_loc.dot(Field::type),
                 "is VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, but its dstAccelerationStructure was created with %s.",
                 string_VkAccelerationStructureTypeKHR(dst_as_type));
         }
@@ -969,8 +975,9 @@ bool CoreChecks::ValidateAccelerationStructureBuildDst(const vvl::AccelerationSt
     if (info.type == VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR) {
         if (dst_as_type != VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR &&
             dst_as_type != VK_ACCELERATION_STRUCTURE_TYPE_GENERIC_KHR) {
+            const LogObjectList objlist(handle, dst_as_state.VkHandle());
             skip |=
-                LogError(GetBuildASVUID(info_loc, vvl::BuildASError::DstTop_03699), handle, info_loc.dot(Field::type),
+                LogError(GetBuildASVUID(info_loc, vvl::BuildASError::DstTop_03699), objlist, info_loc.dot(Field::type),
                          "is VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR, but its dstAccelerationStructure was created with %s.",
                          string_VkAccelerationStructureTypeKHR(dst_as_type));
         }
@@ -1018,12 +1025,12 @@ bool CoreChecks::PreCallValidateCmdBuildAccelerationStructuresKHR(
         if (const auto dst_as_state = Get<vvl::AccelerationStructureKHR>(info.dstAccelerationStructure)) {
             const auto dst_as_buffer = dst_as_state->GetFirstValidBuffer(*device_state);
             if (!dst_as_buffer || dst_as_buffer.state->Destroyed()) {
-                const LogObjectList objlist(commandBuffer, info.srcAccelerationStructure);
+                const LogObjectList objlist(commandBuffer, info.dstAccelerationStructure);
                 skip |= LogError("VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-03707", objlist,
                                  info_loc.dot(Field::dstAccelerationStructure), "is backed by an invalid or destroyed buffer.");
             } else {
                 skip |= ValidateMemoryIsBoundToBuffer(commandBuffer, *dst_as_buffer.state,
-                                                      info_loc.dot(Field::srcAccelerationStructure),
+                                                      info_loc.dot(Field::dstAccelerationStructure),
                                                       "VUID-vkCmdBuildAccelerationStructuresKHR-pInfos-03707");
             }
 
@@ -1220,7 +1227,7 @@ bool CoreChecks::PreCallValidateBuildAccelerationStructuresKHR(
         for (auto [other_info_j, other_info] : vvl::enumerate(pInfos + info_i + 1, infoCount - (info_i + 1))) {
             const Location other_info_j_loc = error_obj.location.dot(Field::pInfos, other_info_j + info_i + 1);
             const VkDeviceSize other_scratch_size =
-                rt::ComputeScratchSize(rt::BuildType::Host, device, other_info, ppBuildRangeInfos[other_info_j]);
+                rt::ComputeScratchSize(rt::BuildType::Host, device, other_info, ppBuildRangeInfos[other_info_j + info_i + 1]);
             auto other_scratch_host_addr = reinterpret_cast<uint64_t>(other_info.scratchData.hostAddress);
             const vvl::range<uint64_t> other_scratch_addr_range(other_scratch_host_addr,
                                                                 other_scratch_host_addr + other_scratch_size);
@@ -1242,10 +1249,10 @@ bool CoreChecks::PreCallValidateBuildAccelerationStructuresKHR(
 
         if (src_as_state && src_as_state->UsesCreateInfo2()) {
             if (info.mode == VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR) {
-                skip |=
-                    LogError("VUID-vkBuildAccelerationStructuresKHR-pInfos-11706", device, info_loc.dot(Field::mode),
-                             "is VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR, but srcAccelerationStructure was created with "
-                             "vkCreateAccelerationStructure2KHR (needs to be created with vkCreateAccelerationStructureKHR)");
+                skip |= LogError(
+                    "VUID-vkBuildAccelerationStructuresKHR-pInfos-11706", info.srcAccelerationStructure, info_loc.dot(Field::mode),
+                    "is VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR, but srcAccelerationStructure was created with "
+                    "vkCreateAccelerationStructure2KHR (needs to be created with vkCreateAccelerationStructureKHR)");
             }
         }
 
@@ -1269,13 +1276,6 @@ bool CoreChecks::PreCallValidateBuildAccelerationStructuresKHR(
 
             if (geom.geometryType != VK_GEOMETRY_TYPE_INSTANCES_KHR) {
                 continue;
-            }
-
-            if (src_as_state && src_as_state->UsesCreateInfo2()) {
-                skip |=
-                    LogError("VUID-vkBuildAccelerationStructuresKHR-pInfos-11704", device, geometry_loc.dot(Field::geometryType),
-                             "is VK_GEOMETRY_TYPE_INSTANCES_KHR, but srcAccelerationStructure was created with "
-                             "vkCreateAccelerationStructure2KHR (needs to be created with vkCreateAccelerationStructureKHR)");
             }
 
             const VkAccelerationStructureBuildRangeInfoKHR& build_range = ppBuildRangeInfos[info_i][geom_i];
@@ -1328,6 +1328,18 @@ bool CoreChecks::PreCallValidateBuildAccelerationStructuresKHR(
                         geometry_loc.dot(Field::geometry).dot(Field::instances).dot(Field::arrayOfPointers).Fields().c_str(),
                         string_VkBool32(geom.geometry.instances.arrayOfPointers).c_str());
                 }
+
+                if (accel_struct_state && accel_struct_state->UsesCreateInfo2()) {
+                    skip |= LogError("VUID-vkBuildAccelerationStructuresKHR-pInfos-11704", LogObjectList(device, accel_struct),
+                                     geometry_loc.dot(Field::geometry)
+                                         .dot(Field::instances)
+                                         .dot(Field::data)
+                                         .dot(Field::hostAddress, instance_i)
+                                         .dot(Field::accelerationStructureReference),
+                                     "(%s) was created with vkCreateAccelerationStructure2KHR, but needs to be created with "
+                                     "vkCreateAccelerationStructureKHR.",
+                                     FormatHandle(accel_struct).c_str());
+                }
             }
         }
     }
@@ -1371,12 +1383,12 @@ bool CoreChecks::PreCallValidateCmdBuildAccelerationStructuresIndirectKHR(VkComm
         if (auto dst_as_state = Get<vvl::AccelerationStructureKHR>(info.dstAccelerationStructure)) {
             const auto dst_as_buffer = dst_as_state->GetFirstValidBuffer(*device_state);
             if (!dst_as_buffer || dst_as_buffer.state->Destroyed()) {
-                const LogObjectList objlist(commandBuffer, info.srcAccelerationStructure);
+                const LogObjectList objlist(commandBuffer, info.dstAccelerationStructure);
                 skip |= LogError("VUID-vkCmdBuildAccelerationStructuresIndirectKHR-pInfos-03707", objlist,
                                  info_loc.dot(Field::dstAccelerationStructure), "is backed by an invalid or destroyed buffer.");
             } else {
                 skip |= ValidateMemoryIsBoundToBuffer(commandBuffer, *dst_as_buffer.state,
-                                                      info_loc.dot(Field::srcAccelerationStructure),
+                                                      info_loc.dot(Field::dstAccelerationStructure),
                                                       "VUID-vkCmdBuildAccelerationStructuresIndirectKHR-pInfos-03707");
             }
             skip |= ValidateAccelerationStructureBuildDst(*dst_as_state, info, info_loc, error_obj.handle);
@@ -1458,14 +1470,15 @@ bool CoreChecks::PreCallValidateCmdWriteAccelerationStructuresPropertiesKHR(
     auto query_pool_state = Get<vvl::QueryPool>(queryPool);
     ASSERT_AND_RETURN_SKIP(query_pool_state);
     const auto& query_pool_ci = query_pool_state->create_info;
+    const LogObjectList objlist(commandBuffer, queryPool);
     if (query_pool_ci.queryType != queryType) {
-        skip |= LogError("VUID-vkCmdWriteAccelerationStructuresPropertiesKHR-queryPool-02493", commandBuffer,
+        skip |= LogError("VUID-vkCmdWriteAccelerationStructuresPropertiesKHR-queryPool-02493", objlist,
                          error_obj.location.dot(Field::queryType),
-                         "was created with %s which is different from the type queryPool was created with (%s).",
-                         string_VkQueryType(queryType), string_VkQueryType(query_pool_ci.queryType));
+                         "is %s which is different from the type queryPool was created with (%s).", string_VkQueryType(queryType),
+                         string_VkQueryType(query_pool_ci.queryType));
     }
     if (firstQuery + accelerationStructureCount > query_pool_state->create_info.queryCount) {
-        skip |= LogError("VUID-vkCmdWriteAccelerationStructuresPropertiesKHR-query-04880", commandBuffer,
+        skip |= LogError("VUID-vkCmdWriteAccelerationStructuresPropertiesKHR-query-04880", objlist,
                          error_obj.location.dot(Field::firstQuery),
                          "(%" PRIu32 ") + accelerationStructureCount (%" PRIu32 "), or %" PRIu32
                          ", is greater than the number of queries in queryPool (%" PRIu32 ").",
@@ -1487,8 +1500,8 @@ bool CoreChecks::PreCallValidateCmdWriteAccelerationStructuresPropertiesKHR(
 
         if (queryType == VK_QUERY_TYPE_ACCELERATION_STRUCTURE_SERIALIZATION_BOTTOM_LEVEL_POINTERS_KHR) {
             if (as_state->GetType() == VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR) {
-                skip |= LogError("VUID-vkCmdWriteAccelerationStructuresPropertiesKHR-pAccelerationStructures-12425", commandBuffer,
-                                 as_loc,
+                skip |= LogError("VUID-vkCmdWriteAccelerationStructuresPropertiesKHR-pAccelerationStructures-12425",
+                                 LogObjectList(commandBuffer, pAccelerationStructures[i]), as_loc,
                                  "was created with type %s, but queryType is "
                                  "VK_QUERY_TYPE_ACCELERATION_STRUCTURE_SERIALIZATION_BOTTOM_LEVEL_POINTERS_KHR which requires "
                                  "VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR.",
@@ -1755,7 +1768,7 @@ bool CoreChecks::PreCallValidateCopyMemoryToAccelerationStructureKHR(VkDevice de
         skip |= ValidateAccelStructBufferMemoryIsNotMultiInstance(*dst_as_state, dst_as_loc,
                                                                   "VUID-vkCopyMemoryToAccelerationStructureKHR-buffer-03782");
         if (dst_as_state->UsesCreateInfo2()) {
-            skip |= LogError("VUID-vkCopyMemoryToAccelerationStructureKHR-dst-11677", device, dst_as_loc,
+            skip |= LogError("VUID-vkCopyMemoryToAccelerationStructureKHR-dst-11677", pInfo->dst, dst_as_loc,
                              "was created with vkCreateAccelerationStructure2KHR, but needs to be created with "
                              "vkCreateAccelerationStructureKHR");
         }
@@ -1827,13 +1840,13 @@ bool CoreChecks::PreCallValidateGetRayTracingShaderGroupHandlesKHR(VkDevice devi
     const uint32_t total_group_count = CalcTotalShaderGroupCount(*this, pipeline_state);
 
     if (firstGroup >= total_group_count) {
-        skip |= LogError("VUID-vkGetRayTracingShaderGroupHandlesKHR-firstGroup-04050", device,
+        skip |= LogError("VUID-vkGetRayTracingShaderGroupHandlesKHR-firstGroup-04050", pipeline,
                          error_obj.location.dot(Field::firstGroup),
                          "(%" PRIu32 ") must be less than the number of shader groups in pipeline (%" PRIu32 ").", firstGroup,
                          total_group_count);
     }
     if ((firstGroup + groupCount) > total_group_count) {
-        skip |= LogError("VUID-vkGetRayTracingShaderGroupHandlesKHR-firstGroup-02419", device,
+        skip |= LogError("VUID-vkGetRayTracingShaderGroupHandlesKHR-firstGroup-02419", pipeline,
                          error_obj.location.dot(Field::firstGroup),
                          "(%" PRIu32 ") + groupCount (%" PRIu32
                          ") must be less than or equal to the number "
@@ -1876,7 +1889,7 @@ bool CoreChecks::PreCallValidateGetRayTracingCaptureReplayShaderGroupHandlesKHR(
     const uint32_t total_group_count = CalcTotalShaderGroupCount(*this, *pipeline_state);
 
     if (firstGroup >= total_group_count) {
-        skip |= LogError("VUID-vkGetRayTracingCaptureReplayShaderGroupHandlesKHR-firstGroup-04051", device,
+        skip |= LogError("VUID-vkGetRayTracingCaptureReplayShaderGroupHandlesKHR-firstGroup-04051", pipeline,
                          error_obj.location.dot(Field::firstGroup),
                          "(%" PRIu32
                          ") must be less than the number of shader "
@@ -1884,7 +1897,7 @@ bool CoreChecks::PreCallValidateGetRayTracingCaptureReplayShaderGroupHandlesKHR(
                          firstGroup, total_group_count);
     }
     if ((firstGroup + groupCount) > total_group_count) {
-        skip |= LogError("VUID-vkGetRayTracingCaptureReplayShaderGroupHandlesKHR-firstGroup-03483", device,
+        skip |= LogError("VUID-vkGetRayTracingCaptureReplayShaderGroupHandlesKHR-firstGroup-03483", pipeline,
                          error_obj.location.dot(Field::firstGroup),
                          "(%" PRIu32 ") + groupCount (%" PRIu32
                          ") must be less than or equal to the number of shader groups in pipeline (%" PRIu32 ").",
@@ -1980,8 +1993,7 @@ bool CoreChecks::PreCallValidateGetRayTracingShaderGroupStackSizeKHR(VkDevice de
                     break;
             }
             if (unused_group) {
-                const LogObjectList objlist(device, pipeline);
-                skip |= LogError("VUID-vkGetRayTracingShaderGroupStackSizeKHR-groupShader-03609", objlist,
+                skip |= LogError("VUID-vkGetRayTracingShaderGroupStackSizeKHR-groupShader-03609", pipeline,
                                  error_obj.location.dot(Field::groupShader),
                                  "is %s but the corresponding shader in shader group %" PRIu32 " is VK_SHADER_UNUSED_KHR.",
                                  string_VkShaderGroupShaderKHR(groupShader), group);

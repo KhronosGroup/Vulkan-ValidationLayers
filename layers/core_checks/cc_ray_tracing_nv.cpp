@@ -286,14 +286,15 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
     skip |= ValidateClusterAccelerationStructureCommandsInfoNV(*pCommandInfos, objlist, command_infos_loc);
     if (!enabled_features.clusterAccelerationStructure) {
         skip |= LogError("VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-clusterAccelerationStructure-10443", objlist,
-                         error_obj.location, "clusterAccelerationStructures feature was not enabled.");
+                         error_obj.location, "clusterAccelerationStructure feature was not enabled.");
     }
 
     const auto& last_bound_state = cb_state->GetLastBoundRayTracing();
     const auto* pipeline_state = last_bound_state.pipeline_state;
     if (pipeline_state && !vku::FindStructInPNextChain<VkRayTracingPipelineClusterAccelerationStructureCreateInfoNV>(
                               pipeline_state->RayTracingCreateInfo().pNext)) {
-        skip |= LogError("VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-pNext-10444", objlist, error_obj.location,
+        const LogObjectList pipeline_objlist(objlist, pipeline_state->Handle());
+        skip |= LogError("VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-pNext-10444", pipeline_objlist, error_obj.location,
                          "The pNext chain of the bound ray tracing pipeline must include a "
                          "VkRayTracingPipelineClusterAccelerationStructureCreateInfoNV structure.\n%s",
                          PrintPNextChain(Struct::VkRayTracingPipelineClusterAccelerationStructureCreateInfoNV,
@@ -326,12 +327,13 @@ bool CoreChecks::PreCallValidateCmdBuildClusterAccelerationStructureIndirectNV(
     }
 
     if (!IsPointerAligned(pCommandInfos->scratchData, phys_dev_ext_props.cluster_acceleration_props.clusterScratchByteAlignment)) {
-        skip |= LogError(
-            "VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-scratchData-12301", commandBuffer,
-            command_infos_loc.dot(Field::scratchData),
-            "(0x%" PRIx64
-            ") must be aligned to VkPhysicalDeviceClusterAccelerationPropertiesNV::clusterScratchByteAlignment (%" PRIu32 ")",
-            pCommandInfos->scratchData, phys_dev_ext_props.cluster_acceleration_props.clusterScratchByteAlignment);
+        skip |=
+            LogError("VUID-vkCmdBuildClusterAccelerationStructureIndirectNV-scratchData-12301", commandBuffer,
+                     command_infos_loc.dot(Field::scratchData),
+                     "(0x%" PRIx64
+                     ") must be aligned to VkPhysicalDeviceClusterAccelerationStructurePropertiesNV::clusterScratchByteAlignment "
+                     "(%" PRIu32 ")",
+                     pCommandInfos->scratchData, phys_dev_ext_props.cluster_acceleration_props.clusterScratchByteAlignment);
     }
 
     {
@@ -435,7 +437,7 @@ bool CoreChecks::PreCallValidateGetClusterAccelerationStructureBuildSizesNV(VkDe
     bool skip = false;
     if (!enabled_features.clusterAccelerationStructure) {
         skip |= LogError("VUID-vkGetClusterAccelerationStructureBuildSizesNV-clusterAccelerationStructure-10438", device,
-                         error_obj.location, "clusterAccelerationStructures feature was not enabled.");
+                         error_obj.location, "clusterAccelerationStructure feature was not enabled.");
     }
 
     if (IsValueIn(pinfo->opType, {VK_CLUSTER_ACCELERATION_STRUCTURE_OP_TYPE_BUILD_TRIANGLE_CLUSTER_NV,
@@ -633,12 +635,13 @@ bool CoreChecks::ValidateClusterAccelerationStructureCommandsInfoNV(
     }
 
     if (!IsPointerAligned(command_infos.scratchData, phys_dev_ext_props.cluster_acceleration_props.clusterScratchByteAlignment)) {
-        skip |= LogError(
-            "VUID-VkClusterAccelerationStructureCommandsInfoNV-scratchData-12320", objlist,
-            command_infos_loc.dot(Field::scratchData),
-            "(0x%" PRIx64
-            ") must be aligned to VkPhysicalDeviceClusterAccelerationPropertiesNV::clusterScratchByteAlignment (%" PRIu32 ")",
-            command_infos.scratchData, phys_dev_ext_props.cluster_acceleration_props.clusterScratchByteAlignment);
+        skip |=
+            LogError("VUID-VkClusterAccelerationStructureCommandsInfoNV-scratchData-12320", objlist,
+                     command_infos_loc.dot(Field::scratchData),
+                     "(0x%" PRIx64
+                     ") must be aligned to VkPhysicalDeviceClusterAccelerationStructurePropertiesNV::clusterScratchByteAlignment "
+                     "(%" PRIu32 ")",
+                     command_infos.scratchData, phys_dev_ext_props.cluster_acceleration_props.clusterScratchByteAlignment);
     }
 
     if (accelerationStructure_size.buildScratchSize != 0) {

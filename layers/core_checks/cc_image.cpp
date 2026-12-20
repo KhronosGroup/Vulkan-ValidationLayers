@@ -119,7 +119,7 @@ bool CoreChecks::ValidateImageFormatFeatures(const VkImageCreateInfo& create_inf
     // Lack of disjoint format feature support while using the flag
     if (vkuFormatIsMultiplane(image_format) && ((create_flags & VK_IMAGE_CREATE_DISJOINT_BIT) != 0) &&
         ((tiling_features & VK_FORMAT_FEATURE_2_DISJOINT_BIT) == 0)) {
-        skip |= LogError("VUID-VkImageCreateInfo-imageCreateFormatFeatures-02260", device, loc.dot(Field::flags),
+        skip |= LogError("VUID-VkImageCreateInfo-imageCreateFormatFeatures-02260", device, GetFlagsLocation(create_info, loc),
                          "includes VK_IMAGE_CREATE_DISJOINT_BIT, but %s doesn't support "
                          "VK_FORMAT_FEATURE_DISJOINT_BIT.\n"
                          "(supported features: %s)",
@@ -128,7 +128,7 @@ bool CoreChecks::ValidateImageFormatFeatures(const VkImageCreateInfo& create_inf
 
     if (((tiling_features & VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT) == 0) && (usage & VK_IMAGE_USAGE_HOST_TRANSFER_BIT) &&
         GetExternalFormat(create_info.pNext) == 0) {
-        skip |= LogError("VUID-VkImageCreateInfo-imageCreateFormatFeatures-09048", device, loc.dot(Field::usage),
+        skip |= LogError("VUID-VkImageCreateInfo-imageCreateFormatFeatures-09048", device, GetUsageLocation(create_info, loc),
                          "includes VK_IMAGE_USAGE_HOST_TRANSFER_BIT, but %s doesn't support "
                          "VK_FORMAT_FEATURE_2_HOST_IMAGE_TRANSFER_BIT.\n"
                          "(supported features: %s)",
@@ -281,7 +281,7 @@ bool CoreChecks::ValidateImageVideo(const VkImageCreateInfo& create_info, const 
             skip |= LogError("VUID-VkImageCreateInfo-usage-10253", device, usage_loc,
                              "has VK_IMAGE_USAGE_VIDEO_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR or "
                              "VK_IMAGE_USAGE_VIDEO_ENCODE_EMPHASIS_MAP_BIT_KHR set but samples (%s) "
-                             "is not VK_SAMPLE_COUNT_1_BIT_KHR.",
+                             "is not VK_SAMPLE_COUNT_1_BIT.",
                              string_VkSampleCountFlagBits(create_info.samples));
             valid_quantization_map_format = false;
         }
@@ -419,57 +419,64 @@ bool CoreChecks::ValidateImageSwapchain(const VkImageCreateInfo& create_info, co
     const char* vuid = "VUID-VkImageSwapchainCreateInfoKHR-swapchain-00995";
     if (((swapchain_flags & VK_SWAPCHAIN_CREATE_SPLIT_INSTANCE_BIND_REGIONS_BIT_KHR) != 0) &&
         ((create_flags & VK_IMAGE_CREATE_SPLIT_INSTANCE_BIND_REGIONS_BIT) == 0)) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+        skip |= LogError(vuid, swapchain_state->Handle(),
+                         create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                          "was created with VK_SWAPCHAIN_CREATE_SPLIT_INSTANCE_BIND_REGIONS_BIT_KHR flag so "
                          "all swapchain images must have the VK_IMAGE_CREATE_SPLIT_INSTANCE_BIND_REGIONS_BIT flag set.");
     }
     if (((swapchain_flags & VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR) != 0) &&
         ((create_flags & VK_IMAGE_CREATE_PROTECTED_BIT) == 0)) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+        skip |= LogError(vuid, swapchain_state->Handle(),
+                         create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                          "was created with VK_SWAPCHAIN_CREATE_PROTECTED_BIT_KHR flag so all "
                          "swapchain images must have the VK_IMAGE_CREATE_PROTECTED_BIT flag set.");
     }
     const VkImageCreateFlags mutable_flags = (VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT);
     if (((swapchain_flags & VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR) != 0) &&
         ((create_flags & mutable_flags) != mutable_flags)) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+        skip |= LogError(vuid, swapchain_state->Handle(),
+                         create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                          "was created with VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR flag so "
                          "all swapchain images must have the VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT and "
                          "VK_IMAGE_CREATE_EXTENDED_USAGE_BIT flags both set.");
     }
     if (create_info.format != swapchain_state->create_info.imageFormat) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+        skip |= LogError(vuid, swapchain_state->Handle(),
+                         create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                          "was created with format %s which doesn't match pCreateInfo->format %s.",
                          string_VkFormat(swapchain_state->create_info.imageFormat), string_VkFormat(create_info.format));
     }
     if (create_info.extent.width != swapchain_state->create_info.imageExtent.width ||
         create_info.extent.height != swapchain_state->create_info.imageExtent.height || create_info.extent.depth != 1u) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+        skip |= LogError(vuid, swapchain_state->Handle(),
+                         create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                          "was created with extent (%" PRIu32 ", %" PRIu32 ", 1) which doesn't match pCreateInfo->extent (%" PRIu32
                          ", %" PRIu32 ", %" PRIu32 ").",
                          swapchain_state->create_info.imageExtent.width, swapchain_state->create_info.imageExtent.height,
                          create_info.extent.width, create_info.extent.height, create_info.extent.depth);
     }
     if (create_info.arrayLayers != swapchain_state->create_info.imageArrayLayers) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+        skip |= LogError(vuid, swapchain_state->Handle(),
+                         create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                          "was created with imageArrayLayers %" PRIu32 " which doesn't match pCreateInfo->arrayLayers %" PRIu32 ".",
                          swapchain_state->create_info.imageArrayLayers, create_info.arrayLayers);
     }
     if (usage != swapchain_state->image_usage) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
-                         "was created with imageUsage %s which doesn't match pCreateInfo->usage %s.",
-                         string_VkImageUsageFlags2KHR(swapchain_state->image_usage).c_str(),
-                         string_VkImageUsageFlags2KHR(usage).c_str());
+        skip |= LogError(
+            vuid, swapchain_state->Handle(), create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+            "was created with imageUsage %s which doesn't match pCreateInfo->usage %s.",
+            string_VkImageUsageFlags2KHR(swapchain_state->image_usage).c_str(), string_VkImageUsageFlags2KHR(usage).c_str());
     }
     if (create_info.sharingMode != swapchain_state->create_info.imageSharingMode) {
-        skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
-                         "was created with imageSharingMode %s which doesn't match pCreateInfo->sharingMode %s.",
-                         string_VkSharingMode(swapchain_state->create_info.imageSharingMode),
-                         string_VkSharingMode(create_info.sharingMode));
+        skip |= LogError(
+            vuid, swapchain_state->Handle(), create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+            "was created with imageSharingMode %s which doesn't match pCreateInfo->sharingMode %s.",
+            string_VkSharingMode(swapchain_state->create_info.imageSharingMode), string_VkSharingMode(create_info.sharingMode));
     }
     if (create_info.sharingMode == VK_SHARING_MODE_CONCURRENT) {
         if (create_info.queueFamilyIndexCount != swapchain_state->create_info.queueFamilyIndexCount) {
-            skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+            skip |= LogError(vuid, swapchain_state->Handle(),
+                             create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                              "was created with queueFamilyIndexCount %" PRIu32
                              " which doesn't match pCreateInfo->queueFamilyIndexCount %" PRIu32 ".",
                              swapchain_state->create_info.queueFamilyIndexCount, create_info.queueFamilyIndexCount);
@@ -483,10 +490,11 @@ bool CoreChecks::ValidateImageSwapchain(const VkImageCreateInfo& create_info, co
                     }
                 }
                 if (!found) {
-                    skip |= LogError(vuid, device, create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
+                    skip |= LogError(vuid, swapchain_state->Handle(),
+                                     create_info_loc.pNext(Struct::VkImageSwapchainCreateInfoKHR, Field::swapchain),
                                      "was created with pQueueFamilyIndices containing index %" PRIu32
                                      " which is not included in pCreateInfo->pQueueFamilyIndices.",
-                                     i);
+                                     swapchain_state->create_info.pQueueFamilyIndices[i]);
                 }
             }
         }
@@ -841,7 +849,7 @@ bool CoreChecks::PreCallValidateCreateImage(VkDevice device, const VkImageCreate
             if (total_size > format_limits.maxResourceSize) {
                 skip |= LogWarning("WARNING-VkImageCreateInfo-maxResourceSize", device, error_obj.location,
                                    "will be %" PRIu64 " bytes and the VkImageFormatProperties::maxResourceSize is %" PRIu64
-                                   ".\nThe total was calulated from format %s having a texel block size of %" PRIu32
+                                   ".\nThe total was calculated from format %s having a texel block size of %" PRIu32
                                    " bytes with %" PRIu64 " texel blocks and a bufferImageGranularity of %" PRIu64 ".",
                                    total_size, format_limits.maxResourceSize, string_VkFormat(pCreateInfo->format),
                                    (uint32_t)vkuFormatTexelBlockSize(pCreateInfo->format), texel_block_count, image_granularity);
@@ -882,7 +890,7 @@ bool CoreChecks::PreCallValidateCreateImage(VkDevice device, const VkImageCreate
 
     // Tests for "Formats requiring sampler YCBCR conversion for VK_IMAGE_ASPECT_COLOR_BIT image views"
     if (FormatRequiresYcbcrConversionExplicitly(pCreateInfo->format)) {
-        if (pCreateInfo->mipLevels != 1) {
+        if (pCreateInfo->mipLevels != 1 && !enabled_features.ycbcrImageMipmaps) {
             skip |= LogError("VUID-VkImageCreateInfo-format-06410", device, create_info_loc.dot(Field::mipLevels),
                              "(%" PRIu32 "), but when using a YCbCr Conversion format (%s), mipLevels must be 1.",
                              pCreateInfo->mipLevels, string_VkFormat(pCreateInfo->format));
@@ -1887,7 +1895,7 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
         }
     } else if ((image_usage & VK_IMAGE_USAGE_VIDEO_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR) &&
                !(tiling_features & VK_FORMAT_FEATURE_2_VIDEO_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR)) {
-        skip |= LogError("VUID-VkImageViewCreateInfo-usage-10259", image_state.Handle(), create_info_loc.dot(Field::usage),
+        skip |= LogError("VUID-VkImageViewCreateInfo-usage-10259", image_state.Handle(), create_info_loc.dot(Field::format),
                          "%s and tiling %s doesn't support VK_FORMAT_FEATURE_2_VIDEO_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR.\n"
                          "(supported features: %s)\n%s",
                          string_VkFormat(view_format), string_VkImageTiling(image_tiling),
@@ -1895,7 +1903,7 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
                          DescribeImageViewUsage(image_state, create_info, image_usage).c_str());
     } else if ((image_usage & VK_IMAGE_USAGE_VIDEO_ENCODE_EMPHASIS_MAP_BIT_KHR) &&
                !(tiling_features & VK_FORMAT_FEATURE_2_VIDEO_ENCODE_EMPHASIS_MAP_BIT_KHR)) {
-        skip |= LogError("VUID-VkImageViewCreateInfo-usage-10260", image_state.Handle(), create_info_loc.dot(Field::usage),
+        skip |= LogError("VUID-VkImageViewCreateInfo-usage-10260", image_state.Handle(), create_info_loc.dot(Field::format),
                          "%s and tiling %s doesn't support VK_FORMAT_FEATURE_2_VIDEO_ENCODE_EMPHASIS_MAP_BIT_KHR.\n"
                          "(supported features: %s)\n%s",
                          string_VkFormat(view_format), string_VkImageTiling(image_tiling),
@@ -1906,7 +1914,7 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
     if ((image_usage & VK_IMAGE_USAGE_VIDEO_DECODE_DST_BIT_KHR) &&
         !(tiling_features & VK_FORMAT_FEATURE_VIDEO_DECODE_OUTPUT_BIT_KHR)) {
         skip |= LogError("VUID-VkImageViewCreateInfo-image-08333", image_state.Handle(), create_info_loc.dot(Field::format),
-                         "%s and tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_DECODE_OUTPUT_BIT_KHR.\n"
+                         "%s with tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_DECODE_OUTPUT_BIT_KHR.\n"
                          "(supported features: %s)\n%s",
                          string_VkFormat(view_format), string_VkImageTiling(image_tiling),
                          string_VkFormatFeatureFlags2(tiling_features).c_str(),
@@ -1914,7 +1922,7 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
     } else if ((image_usage & VK_IMAGE_USAGE_VIDEO_DECODE_DPB_BIT_KHR) &&
                !(tiling_features & VK_FORMAT_FEATURE_VIDEO_DECODE_DPB_BIT_KHR)) {
         skip |= LogError("VUID-VkImageViewCreateInfo-image-08334", image_state.Handle(), create_info_loc.dot(Field::format),
-                         "%s and tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_DECODE_DPB_BIT_KHR.\n"
+                         "%s with tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_DECODE_DPB_BIT_KHR.\n"
                          "(supported features: %s)\n%s",
                          string_VkFormat(view_format), string_VkImageTiling(image_tiling),
                          string_VkFormatFeatureFlags2(tiling_features).c_str(),
@@ -1927,7 +1935,7 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
     } else if ((image_usage & VK_IMAGE_USAGE_VIDEO_ENCODE_SRC_BIT_KHR) &&
                !(tiling_features & VK_FORMAT_FEATURE_VIDEO_ENCODE_INPUT_BIT_KHR)) {
         skip |= LogError("VUID-VkImageViewCreateInfo-image-08336", image_state.Handle(), create_info_loc.dot(Field::format),
-                         "%s and tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_ENCODE_INPUT_BIT_KHR.\n"
+                         "%s with tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_ENCODE_INPUT_BIT_KHR.\n"
                          "(supported features: %s)\n%s",
                          string_VkFormat(view_format), string_VkImageTiling(image_tiling),
                          string_VkFormatFeatureFlags2(tiling_features).c_str(),
@@ -1935,7 +1943,7 @@ bool CoreChecks::ValidateImageViewFormatFeatures(const vvl::Image& image_state, 
     } else if ((image_usage & VK_IMAGE_USAGE_VIDEO_ENCODE_DPB_BIT_KHR) &&
                !(tiling_features & VK_FORMAT_FEATURE_VIDEO_ENCODE_DPB_BIT_KHR)) {
         skip |= LogError("VUID-VkImageViewCreateInfo-image-08337", image_state.Handle(), create_info_loc.dot(Field::format),
-                         "%s and tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_ENCODE_DPB_BIT_KHR.\n"
+                         "%s with tiling %s doesn't support VK_FORMAT_FEATURE_VIDEO_ENCODE_DPB_BIT_KHR.\n"
                          "(supported features: %s)\n%s",
                          string_VkFormat(view_format), string_VkImageTiling(image_tiling),
                          string_VkFormatFeatureFlags2(tiling_features).c_str(),
@@ -2321,11 +2329,11 @@ bool CoreChecks::ValidateImageViewCreateInfo(const VkImageViewCreateInfo& create
             skip |=
                 LogError("VUID-VkImageViewCreateInfo-imageViewType-04974", create_info.image, create_info_loc.dot(Field::viewType),
                          "is %s and the subresourceRange.layerCount "
-                         "is VK_REMAINING_ARRAY_LAYERS (%" PRIu32 ") but must be 1 (try looking into VK_IMAGE_VIEW_TYPE_%s_ARRAY).",
+                         "is VK_REMAINING_ARRAY_LAYERS (%" PRIu32 ") but must be 1%s.",
                          string_VkImageViewType(view_type), remaining_layers,
-                         view_type == VK_IMAGE_VIEW_TYPE_1D   ? "1D"
-                         : view_type == VK_IMAGE_VIEW_TYPE_2D ? "2D"
-                                                              : "CUBE");
+                         view_type == VK_IMAGE_VIEW_TYPE_1D   ? " (try looking into VK_IMAGE_VIEW_TYPE_1D_ARRAY)"
+                         : view_type == VK_IMAGE_VIEW_TYPE_2D ? " (try looking into VK_IMAGE_VIEW_TYPE_2D_ARRAY)"
+                                                              : "");
         }
     } else {
         if ((create_info.subresourceRange.layerCount != 1) &&
@@ -2519,13 +2527,13 @@ bool CoreChecks::ValidateImageViewCreateInfo(const VkImageViewCreateInfo& create
 
     // If Chroma subsampled format ( _420_ or _422_ )
     if (vkuFormatIsXChromaSubsampled(view_format) && !IsIntegerMultipleOf(image_state.GetExtent().width, 2)) {
-        skip |= LogError("VUID-VkImageViewCreateInfo-format-04714", device, create_info_loc.dot(Field::format),
+        skip |= LogError("VUID-VkImageViewCreateInfo-format-04714", create_info.image, create_info_loc.dot(Field::format),
                          "(%s) is X Chroma Subsampled (has _422 or _420 suffix) so the image width (%" PRIu32
                          ") must be a multiple of 2.",
                          string_VkFormat(view_format), image_state.GetExtent().width);
     }
     if (vkuFormatIsYChromaSubsampled(view_format) && !IsIntegerMultipleOf(image_state.GetExtent().height, 2)) {
-        skip |= LogError("VUID-VkImageViewCreateInfo-format-04715", device, create_info_loc.dot(Field::format),
+        skip |= LogError("VUID-VkImageViewCreateInfo-format-04715", create_info.image, create_info_loc.dot(Field::format),
                          "(%s) is Y Chroma Subsampled (has _420 suffix) so the image height (%" PRIu32 ") must be a multiple of 2.",
                          string_VkFormat(view_format), image_state.GetExtent().height);
     }
@@ -2565,8 +2573,8 @@ bool CoreChecks::ValidateGetImageSubresourceLayout(const vvl::Image& image_state
         const char* vuid =
             is_2 ? "VUID-vkGetImageSubresourceLayout2-aspectMask-00997" : "VUID-vkGetImageSubresourceLayout-aspectMask-00997";
         skip |= LogError(vuid, image_state.Handle(), subresource_loc.dot(Field::aspectMask),
-                         "(%s) must have exactly 1 bit set.\nHint: It is not possible to the subresource layout from multi-aspect "
-                         "format (like depth and stencil) as the layout is opaque.",
+                         "(%s) must have exactly 1 bit set.\nHint: It is not possible to get the subresource layout of a "
+                         "multi-aspect format (like depth and stencil) as the layout is opaque.",
                          string_VkImageAspectFlags(aspect_mask).c_str());
     }
 
@@ -3092,7 +3100,7 @@ bool CoreChecks::ValidateImageViewSampleWeightQCOM(const VkImageViewCreateInfo& 
                          "chain includes VkImageViewSampleWeightCreateInfoQCOM "
                          "for a VK_IMAGE_VIEW_TYPE_1D_ARRAY with an image created with extent.width (%" PRIu32
                          "), but numPhases (%" PRIu32 "), filterSize.width (%" PRIu32 "), and filterSize.height (%" PRIu32
-                         ") requires an image extent.width greater than or equal to (%" PRIu32 ").",
+                         ") require an image extent.width greater than or equal to (%" PRIu32 ").",
                          image_extent.width, sample_weight_info->numPhases, sample_weight_info->filterSize.width,
                          sample_weight_info->filterSize.height, min_image_width);
     }

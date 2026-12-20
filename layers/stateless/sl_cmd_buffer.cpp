@@ -509,8 +509,8 @@ bool Device::manual_PreCallValidateCmdCopyMemoryToImageKHR(VkCommandBuffer comma
     const auto& error_obj = context.error_obj;
     for (uint32_t i = 0; i < pCopyMemoryInfo->regionCount; i++) {
         const VkDeviceMemoryImageCopyKHR& region = pCopyMemoryInfo->pRegions[i];
-        skip |= context.ValidateDeviceAddressFlags(error_obj.location.dot(Field::pRegions, i).dot(Field::addressFlags),
-                                                   region.addressFlags);
+        skip |= context.ValidateDeviceAddressFlags(
+            error_obj.location.dot(Field::pCopyMemoryInfo).dot(Field::pRegions, i).dot(Field::addressFlags), region.addressFlags);
     }
 
     return skip;
@@ -526,9 +526,10 @@ bool Device::manual_PreCallValidateCmdCopyMemoryKHR(VkCommandBuffer commandBuffe
                                                     const Context& context) const {
     bool skip = false;
 
+    const Location copy_info_loc = context.error_obj.location.dot(Field::pCopyMemoryInfo);
     for (uint32_t i = 0; i < pCopyMemoryInfo->regionCount; i++) {
         const VkDeviceMemoryCopyKHR& region = pCopyMemoryInfo->pRegions[i];
-        const Location region_loc = context.error_obj.location.dot(Field::pRegions, i);
+        const Location region_loc = copy_info_loc.dot(Field::pRegions, i);
         skip |= context.ValidateDeviceAddressFlags(region_loc.dot(Field::dstFlags), region.dstFlags);
         skip |= context.ValidateDeviceAddressFlags(region_loc.dot(Field::srcFlags), region.srcFlags);
 
@@ -808,11 +809,11 @@ bool Device::manual_PreCallValidateCmdBindIndexBuffer3KHR(VkCommandBuffer comman
                              info_loc.dot(Field::addressRange).dot(Field::size),
                              "is 0, but the nullDescriptor feature is not enabled.");
         } else if (pInfo->addressRange.address != 0) {
-            skip |=
-                LogError("VUID-VkBindIndexBuffer3InfoKHR-addressRange-13056", commandBuffer,
-                         info_loc.dot(Field::addressRange).dot(Field::size),
-                         "is 0, but addressRange.address is (0x%" PRIx64 ") (only valid with the nullDescriptor feature enabled).",
-                         pInfo->addressRange.address);
+            skip |= LogError("VUID-VkBindIndexBuffer3InfoKHR-addressRange-13056", commandBuffer,
+                             info_loc.dot(Field::addressRange).dot(Field::size),
+                             "is 0, but addressRange.address (0x%" PRIx64
+                             ") must be zero.\nHint: nullDescriptor only works if both are zero.",
+                             pInfo->addressRange.address);
         }
     }
 
@@ -916,8 +917,8 @@ bool Device::manual_PreCallValidateCmdPushDescriptorSet2(VkCommandBuffer command
                                                          const Context& context) const {
     bool skip = false;
     const auto& error_obj = context.error_obj;
-    skip |= ValidateWriteDescriptorSet(context, error_obj.location, pPushDescriptorSetInfo->descriptorWriteCount,
-                                       pPushDescriptorSetInfo->pDescriptorWrites);
+    skip |= ValidateWriteDescriptorSet(context, error_obj.location.dot(Field::pPushDescriptorSetInfo),
+                                       pPushDescriptorSetInfo->descriptorWriteCount, pPushDescriptorSetInfo->pDescriptorWrites);
     if (pPushDescriptorSetInfo->layout == VK_NULL_HANDLE) {
         if (!enabled_features.dynamicPipelineLayout) {
             skip |= LogError("VUID-VkPushDescriptorSetInfo-None-09495", commandBuffer,
@@ -931,7 +932,7 @@ bool Device::manual_PreCallValidateCmdPushDescriptorSet2(VkCommandBuffer command
     return skip;
 }
 
-bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object, const Location& loc) const {
+bool Device::ValidateViewport(const VkViewport& viewport, const LogObjectList& objlist, const Location& loc) const {
     bool skip = false;
 
     // Note: for numerical correctness
@@ -970,11 +971,11 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
 
     if (!(viewport.width > 0.0f)) {
         width_healthy = false;
-        skip |= LogError("VUID-VkViewport-width-01770", object, loc.dot(Field::width), "(%f) is not greater than zero.",
+        skip |= LogError("VUID-VkViewport-width-01770", objlist, loc.dot(Field::width), "(%f) is not greater than zero.",
                          viewport.width);
     } else if (!(f_lte_u32_exact(viewport.width, max_w) || f_lte_u32_direct(viewport.width, max_w))) {
         width_healthy = false;
-        skip |= LogError("VUID-VkViewport-width-01771", object, loc.dot(Field::width),
+        skip |= LogError("VUID-VkViewport-width-01771", objlist, loc.dot(Field::width),
                          "(%f) exceeds VkPhysicalDeviceLimits::maxViewportDimensions[0] (%" PRIu32 ").", viewport.width, max_w);
     }
 
@@ -986,23 +987,23 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
 
     if (!negative_height_enabled && !(viewport.height > 0.0f)) {
         height_healthy = false;
-        skip |= LogError("VUID-VkViewport-apiVersion-07917", object, loc.dot(Field::height),
+        skip |= LogError("VUID-VkViewport-apiVersion-07917", objlist, loc.dot(Field::height),
                          "(%f) is not greater than zero.\nHint: This can be allowed in some cases if VK_KHR_maintenance1 (or "
                          "Vulkan 1.1) is enabled.",
                          viewport.height);
     } else if (!(f_lte_u32_exact(fabsf(viewport.height), max_h) || f_lte_u32_direct(fabsf(viewport.height), max_h))) {
         height_healthy = false;
 
-        skip |= LogError("VUID-VkViewport-height-01773", object, loc.dot(Field::height),
+        skip |= LogError("VUID-VkViewport-height-01773", objlist, loc.dot(Field::height),
                          "absolute value (%f) exceeds VkPhysicalDeviceLimits::maxViewportDimensions[1] (%" PRIu32 ").",
-                         viewport.height, max_h);
+                         fabsf(viewport.height), max_h);
     }
 
     // x
     bool x_healthy = true;
     if (!(viewport.x >= phys_dev_props.limits.viewportBoundsRange[0])) {
         x_healthy = false;
-        skip |= LogError("VUID-VkViewport-x-01774", object, loc.dot(Field::x),
+        skip |= LogError("VUID-VkViewport-x-01774", objlist, loc.dot(Field::x),
                          "(%f) is less than VkPhysicalDeviceLimits::viewportBoundsRange[0] (%f).", viewport.x,
                          phys_dev_props.limits.viewportBoundsRange[0]);
     }
@@ -1011,7 +1012,7 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
     if (x_healthy && width_healthy) {
         const float right_bound = viewport.x + viewport.width;
         if (right_bound > phys_dev_props.limits.viewportBoundsRange[1]) {
-            skip |= LogError("VUID-VkViewport-x-01232", object, loc,
+            skip |= LogError("VUID-VkViewport-x-01232", objlist, loc,
                              "x (%f) + width (%f) is %f which is greater than VkPhysicalDeviceLimits::viewportBoundsRange[1] (%f).",
                              viewport.x, viewport.width, right_bound, phys_dev_props.limits.viewportBoundsRange[1]);
         }
@@ -1021,12 +1022,12 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
     bool y_healthy = true;
     if (!(viewport.y >= phys_dev_props.limits.viewportBoundsRange[0])) {
         y_healthy = false;
-        skip |= LogError("VUID-VkViewport-y-01775", object, loc.dot(Field::y),
+        skip |= LogError("VUID-VkViewport-y-01775", objlist, loc.dot(Field::y),
                          "(%f) is less than VkPhysicalDeviceLimits::viewportBoundsRange[0] (%f).", viewport.y,
                          phys_dev_props.limits.viewportBoundsRange[0]);
     } else if (negative_height_enabled && viewport.y > phys_dev_props.limits.viewportBoundsRange[1]) {
         y_healthy = false;
-        skip |= LogError("VUID-VkViewport-y-01776", object, loc.dot(Field::y),
+        skip |= LogError("VUID-VkViewport-y-01776", objlist, loc.dot(Field::y),
                          "(%f) exceeds VkPhysicalDeviceLimits::viewportBoundsRange[1] (%f).", viewport.y,
                          phys_dev_props.limits.viewportBoundsRange[1]);
     }
@@ -1036,11 +1037,11 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
         const float boundary = viewport.y + viewport.height;
 
         if (boundary > phys_dev_props.limits.viewportBoundsRange[1]) {
-            skip |= LogError("VUID-VkViewport-y-01233", object, loc.dot(Field::y),
+            skip |= LogError("VUID-VkViewport-y-01233", objlist, loc.dot(Field::y),
                              "(%f) + height (%f) is %f which exceeds VkPhysicalDeviceLimits::viewportBoundsRange[1] (%f).",
                              viewport.y, viewport.height, boundary, phys_dev_props.limits.viewportBoundsRange[1]);
         } else if (negative_height_enabled && boundary < phys_dev_props.limits.viewportBoundsRange[0]) {
-            skip |= LogError("VUID-VkViewport-y-01777", object, loc.dot(Field::y),
+            skip |= LogError("VUID-VkViewport-y-01777", objlist, loc.dot(Field::y),
                              "(%f) + height (%f) is %f which is less than VkPhysicalDeviceLimits::viewportBoundsRange[0] (%f).",
                              viewport.y, viewport.height, boundary, phys_dev_props.limits.viewportBoundsRange[0]);
         }
@@ -1050,7 +1051,7 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
         // minDepth
         if (!(viewport.minDepth >= 0.0) || !(viewport.minDepth <= 1.0)) {
             skip |=
-                LogError("VUID-VkViewport-minDepth-01234", object, loc.dot(Field::minDepth),
+                LogError("VUID-VkViewport-minDepth-01234", objlist, loc.dot(Field::minDepth),
                          "is %f.\nHint: Values outside [0.0, 1.0] can be allowed if VK_EXT_depth_range_unrestricted is enabled.",
                          viewport.minDepth);
         }
@@ -1058,7 +1059,7 @@ bool Device::ValidateViewport(const VkViewport& viewport, VkCommandBuffer object
         // maxDepth
         if (!(viewport.maxDepth >= 0.0) || !(viewport.maxDepth <= 1.0)) {
             skip |=
-                LogError("VUID-VkViewport-maxDepth-01235", object, loc.dot(Field::maxDepth),
+                LogError("VUID-VkViewport-maxDepth-01235", objlist, loc.dot(Field::maxDepth),
                          "is %f.\nHint: Values outside [0.0, 1.0] can be allowed if VK_EXT_depth_range_unrestricted is enabled.",
                          viewport.maxDepth);
         }
@@ -1123,7 +1124,8 @@ bool Device::manual_PreCallValidateBeginCommandBuffer(VkCommandBuffer commandBuf
         // Explicit VUs
         if (!enabled_features.inheritedQueries && info.occlusionQueryEnable == VK_TRUE) {
             skip |= LogError(
-                "VUID-VkCommandBufferInheritanceInfo-occlusionQueryEnable-00056", commandBuffer, error_obj.location,
+                "VUID-VkCommandBufferInheritanceInfo-occlusionQueryEnable-00056", commandBuffer,
+                inheritance_loc.dot(Field::occlusionQueryEnable),
                 "inheritedQueries feature is disabled, but pBeginInfo->pInheritanceInfo->occlusionQueryEnable is VK_TRUE.");
         }
 

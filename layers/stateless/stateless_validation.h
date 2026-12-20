@@ -345,7 +345,7 @@ class Instance : public vvl::BaseInstance {
 
     template <typename ExtensionState>
     bool ValidateExtensionReqs(const ExtensionState& extensions, bool is_instance, vvl::Extension extension,
-                               const Location& extension_loc) const;
+                               const LogObjectList& objlist, const Location& extension_loc) const;
 
     bool PreCallValidateCreateInstance(const VkInstanceCreateInfo *pCreateInfo, const VkAllocationCallbacks *pAllocator,
                                        VkInstance *pInstance, const ErrorObject &error_obj) const override;
@@ -582,7 +582,7 @@ class Device : public vvl::BaseDevice {
                                                const Context &context) const;
     bool ValidateTensorDescriptionARM(const VkTensorDescriptionARM &description, const Location &description_loc) const;
 
-    bool ValidateViewport(const VkViewport &viewport, VkCommandBuffer object, const Location &loc) const;
+    bool ValidateViewport(const VkViewport& viewport, const LogObjectList& objlist, const Location& loc) const;
     bool ValidateRect2DOffset(const LogObjectList& objlist, const VkRect2D& rect, const Location& rect_loc) const;
 
     bool manual_PreCallValidateCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo *pCreateInfo,

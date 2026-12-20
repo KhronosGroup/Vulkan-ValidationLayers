@@ -667,12 +667,12 @@ class CoreChecks : public vvl::DeviceProxy {
                                     const Location& loc) const;
     bool ValidateVideoDecodeInfoVP9(const vvl::CommandBuffer& cb_state, const VkVideoDecodeInfoKHR& decode_info,
                                     const Location& loc) const;
-    bool ValidateVideoEncodeH264PicType(const vvl::VideoSession& vs_state, StdVideoH264PictureType pic_type, const Location& loc,
-                                        const char* where) const;
+    bool ValidateVideoEncodeH264PicType(const vvl::CommandBuffer& cb_state, const vvl::VideoSession& vs_state,
+                                        StdVideoH264PictureType pic_type, const Location& loc, const char* where) const;
     bool ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state, const VkVideoEncodeInfoKHR& encode_info,
                                      const Location& loc) const;
-    bool ValidateVideoEncodeH265PicType(const vvl::VideoSession& vs_state, StdVideoH265PictureType pic_type, const Location& loc,
-                                        const char* where) const;
+    bool ValidateVideoEncodeH265PicType(const vvl::CommandBuffer& cb_state, const vvl::VideoSession& vs_state,
+                                        StdVideoH265PictureType pic_type, const Location& loc, const char* where) const;
     bool ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state, const VkVideoEncodeInfoKHR& encode_info,
                                      const Location& loc) const;
     bool ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, const VkVideoEncodeInfoKHR& encode_info,
@@ -1674,9 +1674,10 @@ class CoreChecks : public vvl::DeviceProxy {
     bool PreCallValidateDestroyQueryPool(VkDevice device, VkQueryPool queryPool, const VkAllocationCallbacks* pAllocator,
                                          const ErrorObject& error_obj) const override;
     bool ValidatePerformanceQueryResults(const vvl::QueryPool& query_pool_state, uint32_t firstQuery, uint32_t queryCount,
-                                         VkQueryResultFlags flags, const Location& loc) const;
+                                         VkQueryResultFlags flags, const LogObjectList& objlist, const Location& loc) const;
     bool ValidateQueryPoolWasReset(const vvl::QueryPool& query_pool_state, uint32_t firstQuery, uint32_t queryCount,
-                                   const Location& loc, QueryMap* local_query_to_state_map, uint32_t perf_query_pass) const;
+                                   const LogObjectList& objlist, const Location& loc, QueryMap* local_query_to_state_map,
+                                   uint32_t perf_query_pass) const;
     bool PreCallValidateGetQueryPoolResults(VkDevice device, VkQueryPool queryPool, uint32_t firstQuery, uint32_t queryCount,
                                             size_t dataSize, void* pData, VkDeviceSize stride, VkQueryResultFlags flags,
                                             const ErrorObject& error_obj) const override;
