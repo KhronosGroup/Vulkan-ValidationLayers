@@ -76,7 +76,7 @@ bool Device::manual_PreCallValidateCmdSetViewportWithCount(VkCommandBuffer comma
     if (pViewports) {
         for (uint32_t viewport_i = 0; viewport_i < viewportCount; ++viewport_i) {
             const auto& viewport = pViewports[viewport_i];  // will crash on invalid ptr
-            skip |= ValidateViewport(viewport, commandBuffer, error_obj.location.dot(Field::pViewports, viewport_i));
+            skip |= ValidateViewport(viewport, LogObjectList(commandBuffer), error_obj.location.dot(Field::pViewports, viewport_i));
         }
     }
 
@@ -399,7 +399,7 @@ bool Device::manual_PreCallValidateCmdSetColorBlendAdvancedEXT(VkCommandBuffer c
             !phys_dev_ext_props.blend_operation_advanced_props.advancedBlendCorrelatedOverlap) {
             skip |= LogError("VUID-VkColorBlendAdvancedEXT-blendOverlap-07507", commandBuffer,
                              error_obj.location.dot(Field::pColorBlendAdvanced, attachment).dot(Field::blendOverlap),
-                             "is %s, but the advancedBlendCorrelatedOverlap feature was not enabled.",
+                             "is %s, but advancedBlendCorrelatedOverlap is not supported.",
                              string_VkBlendOverlapEXT(advanced.blendOverlap));
         }
     }
@@ -600,7 +600,7 @@ bool Device::manual_PreCallValidateCmdSetViewport(VkCommandBuffer commandBuffer,
     if (pViewports) {
         for (uint32_t viewport_i = 0; viewport_i < viewportCount; ++viewport_i) {
             const auto& viewport = pViewports[viewport_i];  // will crash on invalid ptr
-            skip |= ValidateViewport(viewport, commandBuffer, error_obj.location.dot(Field::pViewports, viewport_i));
+            skip |= ValidateViewport(viewport, LogObjectList(commandBuffer), error_obj.location.dot(Field::pViewports, viewport_i));
         }
     }
 

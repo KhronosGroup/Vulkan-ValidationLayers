@@ -590,7 +590,7 @@ bool Device::ValidateCreateRenderPass(const VkRenderPassCreateInfo2& create_info
     }
 
     if (const auto tile_memory_size = vku::FindStructInPNextChain<VkTileMemorySizeInfoQCOM>(create_info.pNext)) {
-        skip |= ValidateTileMemorySizeInfo(*tile_memory_size, create_info_loc);
+        skip |= ValidateTileMemorySizeInfo(*tile_memory_size, create_info_loc.pNext(Struct::VkTileMemorySizeInfoQCOM));
     }
 
     return skip;

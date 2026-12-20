@@ -62,7 +62,8 @@ bool CoreChecks::PreCallValidateDestroyQueryPool(VkDevice device, VkQueryPool qu
 }
 
 bool CoreChecks::ValidatePerformanceQueryResults(const vvl::QueryPool& query_pool_state, uint32_t firstQuery, uint32_t queryCount,
-                                                 VkQueryResultFlags flags, const Location& loc) const {
+                                                 VkQueryResultFlags flags, const LogObjectList& objlist,
+                                                 const Location& loc) const {
     bool skip = false;
 
     if (flags & (VK_QUERY_RESULT_WITH_AVAILABILITY_BIT | VK_QUERY_RESULT_WITH_STATUS_BIT_KHR | VK_QUERY_RESULT_PARTIAL_BIT |
@@ -82,7 +83,7 @@ bool CoreChecks::ValidatePerformanceQueryResults(const vvl::QueryPool& query_poo
                            : loc.function == Func::vkGetQueryPoolResults ? "VUID-vkGetQueryPoolResults-queryType-09440"
                                                                          : "VUID-vkCmdCopyQueryPoolResults-queryType-09440";
         const char* flags_name = loc.function == Func::vkCmdCopyQueryPoolResultsToMemoryKHR ? "queryResultFlags" : "flags";
-        skip |= LogError(vuid, query_pool_state.Handle(), loc.dot(Field::queryPool),
+        skip |= LogError(vuid, objlist, loc.dot(Field::queryPool),
                          "(%s) was created with a queryType of "
                          "VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR but %s contains %s.",
                          FormatHandle(query_pool_state).c_str(), flags_name, invalid_flags_string.c_str());
@@ -102,7 +103,7 @@ bool CoreChecks::ValidatePerformanceQueryResults(const vvl::QueryPool& query_poo
                                    ? "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-queryType-09441"
                                : loc.function == Func::vkGetQueryPoolResults ? "VUID-vkGetQueryPoolResults-queryType-09441"
                                                                              : "VUID-vkCmdCopyQueryPoolResults-queryType-09441";
-            skip |= LogError(vuid, query_pool_state.Handle(), loc.dot(Field::queryPool),
+            skip |= LogError(vuid, objlist, loc.dot(Field::queryPool),
                              "(%s) has %" PRIu32
                              " performance query passes, but the query has only been "
                              "submitted for %" PRIu32 " of the passes.",
@@ -114,7 +115,7 @@ bool CoreChecks::ValidatePerformanceQueryResults(const vvl::QueryPool& query_poo
 }
 
 bool CoreChecks::ValidateQueryPoolWasReset(const vvl::QueryPool& query_pool_state, uint32_t firstQuery, uint32_t queryCount,
-                                           const Location& loc, QueryMap* local_query_to_state_map,
+                                           const LogObjectList& objlist, const Location& loc, QueryMap* local_query_to_state_map,
                                            uint32_t perf_query_pass) const {
     bool skip = false;
 
@@ -129,7 +130,7 @@ bool CoreChecks::ValidateQueryPoolWasReset(const vvl::QueryPool& query_pool_stat
                                    ? "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-None-13076"
                                : loc.function == Func::vkGetQueryPoolResults ? "VUID-vkGetQueryPoolResults-None-09401"
                                                                              : "VUID-vkCmdCopyQueryPoolResults-None-09402";
-            skip |= LogError(vuid, query_pool_state.Handle(), loc.dot(Field::queryPool),
+            skip |= LogError(vuid, objlist, loc.dot(Field::queryPool),
                              "%s and query %" PRIu32
                              ": query not reset. After query pool creation, each query must be reset before it is used. Queries "
                              "must also be reset between uses.",
@@ -212,6 +213,7 @@ bool CoreChecks::PreCallValidateGetQueryPoolResults(VkDevice device, VkQueryPool
     uint32_t query_avail_data = (flags & (VK_QUERY_RESULT_WITH_AVAILABILITY_BIT | VK_QUERY_RESULT_WITH_STATUS_BIT_KHR)) ? 1 : 0;
     uint32_t query_size_in_bytes = (flags & VK_QUERY_RESULT_64_BIT) ? sizeof(uint64_t) : sizeof(uint32_t);
     const uint32_t query_size = query_pool_state->GetQuerySize(flags);
+    const LogObjectList objlist(queryPool);
 
     if (query_pool_state->create_info.queryType == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR) {
         if (!IsPointerAligned(pData, sizeof(VkPerformanceCounterResultKHR))) {
@@ -238,7 +240,7 @@ bool CoreChecks::PreCallValidateGetQueryPoolResults(VkDevice device, VkQueryPool
             }
         }
 
-        skip |= ValidatePerformanceQueryResults(*query_pool_state, firstQuery, queryCount, flags, error_obj.location);
+        skip |= ValidatePerformanceQueryResults(*query_pool_state, firstQuery, queryCount, flags, objlist, error_obj.location);
     }
 
     if (queryCount != 0) {
@@ -247,7 +249,7 @@ bool CoreChecks::PreCallValidateGetQueryPoolResults(VkDevice device, VkQueryPool
             skip |= LogError("VUID-vkGetQueryPoolResults-dataSize-00817", queryPool, error_obj.location.dot(Field::queryPool),
                              "(%s) specified dataSize %zu which is "
                              "less than %" PRIu64
-                             " calculated from ((queryCount - 1) * stride) + querySize) where:\n  queryCount = %" PRIu32
+                             " calculated from ((queryCount - 1) * stride) + querySize where:\n  queryCount = %" PRIu32
                              "\n  stride = %" PRIu64 "\n  querySize = %" PRIu32 "",
                              FormatHandle(queryPool).c_str(), dataSize, effective_query_size, queryCount, stride, query_size);
         }
@@ -262,7 +264,7 @@ bool CoreChecks::PreCallValidateGetQueryPoolResults(VkDevice device, VkQueryPool
         }
     }
 
-    skip |= ValidateQueryPoolWasReset(*query_pool_state, firstQuery, queryCount, error_obj.location, nullptr, 0u);
+    skip |= ValidateQueryPoolWasReset(*query_pool_state, firstQuery, queryCount, objlist, error_obj.location, nullptr, 0u);
 
     return skip;
 }
@@ -1179,9 +1181,9 @@ bool CoreChecks::PreCallValidateCmdCopyQueryPoolResults(VkCommandBuffer commandB
                                      "VUID-vkCmdCopyQueryPoolResults-None-07429");
 
     if (query_pool_state->create_info.queryType == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR) {
-        skip |= ValidatePerformanceQueryResults(*query_pool_state, firstQuery, queryCount, flags, error_obj.location);
+        const LogObjectList objlist(commandBuffer, queryPool);
+        skip |= ValidatePerformanceQueryResults(*query_pool_state, firstQuery, queryCount, flags, objlist, error_obj.location);
         if (!phys_dev_ext_props.performance_query_props.allowCommandBufferQueryCopies) {
-            const LogObjectList objlist(commandBuffer, queryPool);
             skip |= LogError("VUID-vkCmdCopyQueryPoolResults-queryType-03232", objlist, error_obj.location.dot(Field::queryPool),
                              "(%s) was created with VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR but "
                              "VkPhysicalDevicePerformanceQueryPropertiesKHR::allowCommandBufferQueryCopies is not supported.",
@@ -1302,7 +1304,8 @@ bool CoreChecks::PreCallValidateCmdCopyQueryPoolResultsToMemoryKHR(VkCommandBuff
                                        "VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-pDstRange-13080");
 
     if (query_pool_state->create_info.queryType == VK_QUERY_TYPE_PERFORMANCE_QUERY_KHR) {
-        skip |= ValidatePerformanceQueryResults(*query_pool_state, firstQuery, queryCount, queryResultFlags, error_obj.location);
+        skip |= ValidatePerformanceQueryResults(*query_pool_state, firstQuery, queryCount, queryResultFlags, objlist,
+                                                error_obj.location);
         if (!phys_dev_ext_props.performance_query_props.allowCommandBufferQueryCopies) {
             skip |= LogError("VUID-vkCmdCopyQueryPoolResultsToMemoryKHR-queryType-13081", objlist,
                              error_obj.location.dot(Field::queryPool),
@@ -1338,8 +1341,10 @@ bool CoreChecks::ValidateCmdWriteTimestamp(const vvl::CommandBuffer& cb_state, V
         const char* vuid =
             is_2 ? "VUID-vkCmdWriteTimestamp2-timestampValidBits-03863" : "VUID-vkCmdWriteTimestamp-timestampValidBits-00829";
         const LogObjectList objlist(cb_state.Handle(), queryPool);
-        skip |= LogError(vuid, objlist, loc, "%s has a timestampValidBits value of zero for queueFamilyIndex %" PRIu32 ".",
-                         FormatHandle(queryPool).c_str(), cb_state.command_pool.queueFamilyIndex);
+        skip |= LogError(vuid, objlist, loc,
+                         "the command pool's queue family (index %" PRIu32
+                         ") that %s was allocated from has a timestampValidBits value of zero.",
+                         cb_state.command_pool.queueFamilyIndex, FormatHandle(cb_state).c_str());
     }
 
     const auto query_pool_state = Get<vvl::QueryPool>(queryPool);

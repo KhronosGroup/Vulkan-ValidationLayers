@@ -162,8 +162,9 @@ bool CoreChecks::ValidateVideoEncodeIntraRefreshInfo(const vvl::CommandBuffer& c
 
     if (encode_info.flags & VK_VIDEO_ENCODE_INTRA_REFRESH_BIT_KHR) {
         if (intra_refresh_mode == VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_NONE_KHR) {
+            const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
             skip |= LogError(
-                "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10837", cb_state.Handle(), encode_info_loc.dot(Field::flags),
+                "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10837", objlist, encode_info_loc.dot(Field::flags),
                 "contains VK_VIDEO_ENCODE_INTRA_REFRESH_BIT_KHR but the bound video session was not created with intra refresh.");
         }
 
@@ -181,7 +182,7 @@ bool CoreChecks::ValidateVideoEncodeIntraRefreshInfo(const vvl::CommandBuffer& c
             if (intra_refresh_info->intraRefreshCycleDuration == 0) {
                 skip |= LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10840", cb_state.Handle(), encode_info_loc.dot(Field::flags),
                                  "contains VK_VIDEO_ENCODE_INTRA_REFRESH_BIT_KHR but %s is zero.",
-                                 encode_info_loc.dot(Struct::VkVideoEncodeIntraRefreshInfoKHR, Field::intraRefreshCycleDuration)
+                                 encode_info_loc.pNext(Struct::VkVideoEncodeIntraRefreshInfoKHR, Field::intraRefreshCycleDuration)
                                      .Fields()
                                      .c_str());
             } else if (intra_refresh_info->intraRefreshIndex >= intra_refresh_info->intraRefreshCycleDuration) {
@@ -519,9 +520,10 @@ bool CoreChecks::ValidateVideoEncodeRateControlInfoAV1(const VkVideoEncodeRateCo
     }
 
     if (rc_info_av1->temporalLayerCount > profile_caps.encode_av1.maxTemporalLayerCount) {
-        skip |= LogError("VUID-VkVideoEncodeAV1RateControlInfoKHR-temporalLayerCount-10299", cmdbuf,
+        const LogObjectList objlist(cmdbuf, vs_state.Handle());
+        skip |= LogError("VUID-VkVideoEncodeAV1RateControlInfoKHR-temporalLayerCount-10299", objlist,
                          rc_info_av1_loc.dot(Field::temporalLayerCount),
-                         "(%" PRIu32 ") is greater than the VkVideoEncodeAV1Capabilities::maxTemporalLayerCount (%" PRIu32
+                         "(%" PRIu32 ") is greater than the VkVideoEncodeAV1CapabilitiesKHR::maxTemporalLayerCount (%" PRIu32
                          ") "
                          "supported by the video profile (%s) the bound video session %s was created with.",
                          rc_info_av1->temporalLayerCount, profile_caps.encode_av1.maxTemporalLayerCount,
@@ -1524,7 +1526,7 @@ bool CoreChecks::ValidateEncodeH265ParametersAddInfo(const vvl::VideoSession& vs
                     assert(loc.function == Func::vkUpdateVideoSessionParametersKHR);
                     vuid = "VUID-vkUpdateVideoSessionParametersKHR-videoSessionParameters-08321";
                 }
-                skip |= LogError(vuid, device, loc.function,
+                skip |= LogError(vuid, vs_state.Handle(), loc.function,
                                  "%s.num_tile_columns_minus1 (%" PRIu32 ") is greater than or equal to the maxTiles.width (%" PRIu32
                                  ") "
                                  "supported by the video profile (%s) %s was created with.",
@@ -1541,7 +1543,7 @@ bool CoreChecks::ValidateEncodeH265ParametersAddInfo(const vvl::VideoSession& vs
                     assert(loc.function == Func::vkUpdateVideoSessionParametersKHR);
                     vuid = "VUID-vkUpdateVideoSessionParametersKHR-videoSessionParameters-08322";
                 }
-                skip |= LogError(vuid, device, loc.function,
+                skip |= LogError(vuid, vs_state.Handle(), loc.function,
                                  "%s.num_tile_rows_minus1 (%" PRIu32 ") is greater than or equal to the maxTiles.height (%" PRIu32
                                  ") "
                                  "supported by the video profile (%s) %s was created with.",
@@ -1577,8 +1579,7 @@ bool CoreChecks::ValidateEncodeQuantizationMapParametersCreateInfo(
     VkExtent2D texel_size = quantization_map_info.quantizationMapTexelSize;
 
     if (supported_texel_sizes != nullptr && supported_texel_sizes->find(texel_size) == supported_texel_sizes->end()) {
-        const LogObjectList objlist(device, vs_state.Handle());
-        skip |= LogError(texel_size_vuid, objlist, loc.dot(Field::quantizationMapTexelSize),
+        skip |= LogError(texel_size_vuid, vs_state.Handle(), loc.dot(Field::quantizationMapTexelSize),
                          "(%s) does not match any of the %s texel sizes supported for the video profile (%s) "
                          "pCreateInfo->videoSession was created with.",
                          string_VkExtent2D(texel_size).c_str(), quant_map_type_name,
@@ -1678,7 +1679,8 @@ bool CoreChecks::ValidateVideoDecodeInfoH264(const vvl::CommandBuffer& cb_state,
                              "but there is no bound video session parameters object.",
                              loc.pNext(Struct::VkVideoDecodeH264InlineSessionParametersInfoKHR).Fields().c_str());
         } else {
-            skip |= LogError("VUID-vkCmdDecodeVideoKHR-None-10400", cb_state.Handle(), loc.function,
+            const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+            skip |= LogError("VUID-vkCmdDecodeVideoKHR-None-10400", objlist, loc.function,
                              "%s was created without VK_VIDEO_SESSION_CREATE_INLINE_SESSION_PARAMETERS_BIT_KHR "
                              "but there is no bound video session parameters object.",
                              FormatHandle(vs_state).c_str());
@@ -1867,7 +1869,8 @@ bool CoreChecks::ValidateVideoDecodeInfoH265(const vvl::CommandBuffer& cb_state,
                              "but there is no bound video session parameters object.",
                              loc.pNext(Struct::VkVideoDecodeH265InlineSessionParametersInfoKHR).Fields().c_str());
         } else {
-            skip |= LogError("VUID-vkCmdDecodeVideoKHR-None-10403", cb_state.Handle(), loc.function,
+            const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+            skip |= LogError("VUID-vkCmdDecodeVideoKHR-None-10403", objlist, loc.function,
                              "%s was created without VK_VIDEO_SESSION_CREATE_INLINE_SESSION_PARAMETERS_BIT_KHR "
                              "but there is no bound video session parameters object.",
                              FormatHandle(vs_state).c_str());
@@ -1985,7 +1988,7 @@ bool CoreChecks::ValidateVideoDecodeInfoH265(const vvl::CommandBuffer& cb_state,
                         : "and the bound video session was not created with "
                           "VK_VIDEO_SESSION_CREATE_INLINE_SESSION_PARAMETERS_BIT_KHR";
                 skip |= LogError("VUID-vkCmdDecodeVideoKHR-StdVideoH265PictureParameterSet-07162", objlist, loc.function,
-                                 "no H.265 SPS with sps_video_parameter_set_id = %" PRIu32
+                                 "no H.265 PPS with sps_video_parameter_set_id = %" PRIu32
                                  ", "
                                  "pps_seq_parameter_set_id = %" PRIu32 ", and pps_pic_parameter_set_id = %" PRIu32
                                  " exists in "
@@ -2044,7 +2047,8 @@ bool CoreChecks::ValidateVideoDecodeInfoAV1(const vvl::CommandBuffer& cb_state, 
                              "but there is no bound video session parameters object.",
                              loc.pNext(Struct::VkVideoDecodeAV1InlineSessionParametersInfoKHR).Fields().c_str());
         } else {
-            skip |= LogError("VUID-vkCmdDecodeVideoKHR-None-10407", cb_state.Handle(), loc.function,
+            const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+            skip |= LogError("VUID-vkCmdDecodeVideoKHR-None-10407", objlist, loc.function,
                              "%s was created without VK_VIDEO_SESSION_CREATE_INLINE_SESSION_PARAMETERS_BIT_KHR "
                              "but there is no bound video session parameters object.",
                              FormatHandle(vs_state).c_str());
@@ -2076,7 +2080,8 @@ bool CoreChecks::ValidateVideoDecodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
         if (std_picture_info->flags.apply_grain) {
             if (!vs_state.profile->HasAV1FilmGrainSupport()) {
-                skip |= LogError("VUID-vkCmdDecodeVideoKHR-filmGrainSupport-09248", cb_state.Handle(),
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                skip |= LogError("VUID-vkCmdDecodeVideoKHR-filmGrainSupport-09248", objlist,
                                  loc.pNext(Struct::VkVideoDecodeAV1PictureInfoKHR, Field::pStdPictureInfo),
                                  "has flags.apply_grain set but %s was created with video profile %s",
                                  FormatHandle(vs_state).c_str(), string_VideoProfileDesc(*vs_state.profile).c_str());
@@ -2110,7 +2115,8 @@ bool CoreChecks::ValidateVideoDecodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
         for (uint32_t i = 0; i < decode_info.referenceSlotCount; ++i) {
             if (reference_name_slot_indices.find(decode_info.pReferenceSlots[i].slotIndex) == reference_name_slot_indices.end()) {
-                skip |= LogError("VUID-vkCmdDecodeVideoKHR-slotIndex-09263", cb_state.Handle(), loc.dot(Field::pReferenceSlots, i),
+                skip |= LogError("VUID-vkCmdDecodeVideoKHR-slotIndex-09263", cb_state.Handle(),
+                                 loc.dot(Field::pReferenceSlots, i).dot(Field::slotIndex),
                                  "(%d) does not match any of the elements of "
                                  "VkVideoDecodeAV1PictureInfoKHR::referenceNameSlotIndices.",
                                  decode_info.pReferenceSlots[i].slotIndex);
@@ -2195,7 +2201,8 @@ bool CoreChecks::ValidateVideoDecodeInfoVP9(const vvl::CommandBuffer& cb_state, 
 
         for (uint32_t i = 0; i < decode_info.referenceSlotCount; ++i) {
             if (reference_name_slot_indices.find(decode_info.pReferenceSlots[i].slotIndex) == reference_name_slot_indices.end()) {
-                skip |= LogError("VUID-vkCmdDecodeVideoKHR-slotIndex-10810", cb_state.Handle(), loc.dot(Field::pReferenceSlots, i),
+                skip |= LogError("VUID-vkCmdDecodeVideoKHR-slotIndex-10810", cb_state.Handle(),
+                                 loc.dot(Field::pReferenceSlots, i).dot(Field::slotIndex),
                                  "(%d) does not match any of the elements of "
                                  "VkVideoDecodeVP9PictureInfoKHR::referenceNameSlotIndices.",
                                  decode_info.pReferenceSlots[i].slotIndex);
@@ -2209,14 +2216,15 @@ bool CoreChecks::ValidateVideoDecodeInfoVP9(const vvl::CommandBuffer& cb_state, 
     return skip;
 }
 
-bool CoreChecks::ValidateVideoEncodeH264PicType(const vvl::VideoSession& vs_state, StdVideoH264PictureType pic_type,
-                                                const Location& loc, const char* where) const {
+bool CoreChecks::ValidateVideoEncodeH264PicType(const vvl::CommandBuffer& cb_state, const vvl::VideoSession& vs_state,
+                                                StdVideoH264PictureType pic_type, const Location& loc, const char* where) const {
     bool skip = false;
 
     const auto& profile_caps = vs_state.profile->GetCapabilities();
 
     if (profile_caps.encode_h264.maxPPictureL0ReferenceCount == 0 && pic_type == STD_VIDEO_H264_PICTURE_TYPE_P) {
-        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxPPictureL0ReferenceCount-08340", vs_state.Handle(), loc,
+        const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxPPictureL0ReferenceCount-08340", objlist, loc,
                          "%s is STD_VIDEO_H264_PICTURE_TYPE_P but P pictures "
                          "are not supported by the video profile (%s) %s was created with.",
                          where, string_VideoProfileDesc(*vs_state.profile).c_str(), FormatHandle(vs_state).c_str());
@@ -2224,7 +2232,8 @@ bool CoreChecks::ValidateVideoEncodeH264PicType(const vvl::VideoSession& vs_stat
 
     if (profile_caps.encode_h264.maxBPictureL0ReferenceCount == 0 && profile_caps.encode_h264.maxL1ReferenceCount == 0 &&
         pic_type == STD_VIDEO_H264_PICTURE_TYPE_B) {
-        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxBPictureL0ReferenceCount-08341", vs_state.Handle(), loc,
+        const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxBPictureL0ReferenceCount-08341", objlist, loc,
                          "%s is STD_VIDEO_H264_PICTURE_TYPE_B but B pictures "
                          "are not supported by the video profile (%s) %s was created with.",
                          where, string_VideoProfileDesc(*vs_state.profile).c_str(), FormatHandle(vs_state).c_str());
@@ -2426,7 +2435,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state,
                              FormatHandle(vs_state).c_str());
         }
 
-        skip |= ValidateVideoEncodeH264PicType(vs_state, std_picture_info->primary_pic_type, loc.function,
+        skip |= ValidateVideoEncodeH264PicType(cb_state, vs_state, std_picture_info->primary_pic_type, loc.function,
                                                "VkVideoEncodeH264PictureInfoKHR::pStdPictureInfo->primary_pic_type");
 
         if (std_picture_info->pRefLists != nullptr) {
@@ -2443,8 +2452,8 @@ bool CoreChecks::ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state,
                     if (ref_slot->second != nullptr) {
                         auto std_reference_info = ref_slot->second->pStdReferenceInfo;
 
-                        skip |= ValidateVideoEncodeH264PicType(vs_state, std_reference_info->primary_pic_type, loc.function,
-                                                               "primary_pic_type for L0 reference");
+                        skip |= ValidateVideoEncodeH264PicType(cb_state, vs_state, std_reference_info->primary_pic_type,
+                                                               loc.function, "primary_pic_type for L0 reference");
 
                         if (std_reference_info->primary_pic_type == STD_VIDEO_H264_PICTURE_TYPE_B &&
                             (profile_caps.encode_h264.flags & VK_VIDEO_ENCODE_H264_CAPABILITY_B_FRAME_IN_L0_LIST_BIT_KHR) == 0) {
@@ -2478,8 +2487,8 @@ bool CoreChecks::ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state,
                     if (ref_slot->second != nullptr) {
                         auto std_reference_info = ref_slot->second->pStdReferenceInfo;
 
-                        skip |= ValidateVideoEncodeH264PicType(vs_state, std_reference_info->primary_pic_type, loc.function,
-                                                               "primary_pic_type for L1 reference");
+                        skip |= ValidateVideoEncodeH264PicType(cb_state, vs_state, std_reference_info->primary_pic_type,
+                                                               loc.function, "primary_pic_type for L1 reference");
 
                         if (std_reference_info->primary_pic_type == STD_VIDEO_H264_PICTURE_TYPE_B &&
                             (profile_caps.encode_h264.flags & VK_VIDEO_ENCODE_H264_CAPABILITY_B_FRAME_IN_L1_LIST_BIT_KHR) == 0) {
@@ -2535,8 +2544,9 @@ bool CoreChecks::ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state,
             if (intra_refresh_mode != VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_PER_PICTURE_PARTITION_BIT_KHR &&
                 profile_caps.encode_ext.intra_refresh.partitionIndependentIntraRefreshRegions == VK_FALSE &&
                 picture_info->naluSliceEntryCount != 1) {
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
                 skip |=
-                    LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10845", cb_state.Handle(),
+                    LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10845", objlist,
                              loc.pNext(Struct::VkVideoEncodeH264PictureInfoKHR, Field::naluSliceEntryCount),
                              "(%" PRIu32
                              ") is not 1 but the intra refresh mode (%s) is not "
@@ -2573,8 +2583,9 @@ bool CoreChecks::ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state,
             if (intra_refresh_mode == VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_PER_PICTURE_PARTITION_BIT_KHR &&
                 profile_caps.encode_ext.intra_refresh.nonRectangularIntraRefreshRegions == VK_FALSE &&
                 picture_info->naluSliceEntryCount > min_coding_block_extent.height) {
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
                 skip |= LogError(
-                    "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10848", cb_state.Handle(),
+                    "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10848", objlist,
                     loc.pNext(Struct::VkVideoEncodeH264PictureInfoKHR, Field::naluSliceEntryCount),
                     "(%" PRIu32 ") is greater than the number of MB rows (minCodingBlockExtent.height = %" PRIu32
                     ") "
@@ -2605,14 +2616,15 @@ bool CoreChecks::ValidateVideoEncodeInfoH264(const vvl::CommandBuffer& cb_state,
     return skip;
 }
 
-bool CoreChecks::ValidateVideoEncodeH265PicType(const vvl::VideoSession& vs_state, StdVideoH265PictureType pic_type,
-                                                const Location& loc, const char* where) const {
+bool CoreChecks::ValidateVideoEncodeH265PicType(const vvl::CommandBuffer& cb_state, const vvl::VideoSession& vs_state,
+                                                StdVideoH265PictureType pic_type, const Location& loc, const char* where) const {
     bool skip = false;
 
     const auto& profile_caps = vs_state.profile->GetCapabilities();
 
     if (profile_caps.encode_h265.maxPPictureL0ReferenceCount == 0 && pic_type == STD_VIDEO_H265_PICTURE_TYPE_P) {
-        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxPPictureL0ReferenceCount-08345", vs_state.Handle(), loc,
+        const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxPPictureL0ReferenceCount-08345", objlist, loc,
                          "%s is STD_VIDEO_H265_PICTURE_TYPE_P but P pictures "
                          "are not supported by the video profile (%s) %s was created with.",
                          where, string_VideoProfileDesc(*vs_state.profile).c_str(), FormatHandle(vs_state).c_str());
@@ -2620,7 +2632,8 @@ bool CoreChecks::ValidateVideoEncodeH265PicType(const vvl::VideoSession& vs_stat
 
     if (profile_caps.encode_h265.maxBPictureL0ReferenceCount == 0 && profile_caps.encode_h265.maxL1ReferenceCount == 0 &&
         pic_type == STD_VIDEO_H265_PICTURE_TYPE_B) {
-        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxBPictureL0ReferenceCount-08346", vs_state.Handle(), loc,
+        const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+        skip |= LogError("VUID-vkCmdEncodeVideoKHR-maxBPictureL0ReferenceCount-08346", objlist, loc,
                          "%s is STD_VIDEO_H265_PICTURE_TYPE_B but B pictures "
                          "are not supported by the video profile (%s) %s was created with.",
                          where, string_VideoProfileDesc(*vs_state.profile).c_str(), FormatHandle(vs_state).c_str());
@@ -2699,7 +2712,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
         if (std_pps == nullptr) {
             const LogObjectList objlist(cb_state.Handle(), vsp_state.Handle());
             skip |= LogError("VUID-vkCmdEncodeVideoKHR-StdVideoH265PictureParameterSet-08233", objlist, loc.function,
-                             "no H.265 SPS with sps_video_parameter_set_id = %" PRIu32
+                             "no H.265 PPS with sps_video_parameter_set_id = %" PRIu32
                              ", "
                              "pps_seq_parameter_set_id = %" PRIu32 ", and pps_pic_parameter_set_id = %" PRIu32
                              " exists in "
@@ -2763,7 +2776,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
                                  ") in the encoded picture "
                                  "(num_tile_columns_minus1 = %" PRIu32 " and num_tile_rows_minus1 = %" PRIu32
                                  " in the active H.265 PPS) "
-                                 "but multiple tiles per slice segment are not supported by the video profile (%s)"
+                                 "but multiple tiles per slice segment are not supported by the video profile (%s) "
                                  "%s was created with.",
                                  picture_info->naluSliceSegmentEntryCount, num_tiles, std_pps->num_tile_columns_minus1,
                                  std_pps->num_tile_rows_minus1, string_VideoProfileDesc(*vs_state.profile).c_str(),
@@ -2778,7 +2791,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
                                  ") in the encoded picture "
                                  "(num_tile_columns_minus1 = %" PRIu32 " and num_tile_rows_minus1 = %" PRIu32
                                  " in the active H.265 PPS) "
-                                 "but multiple slice segments per tile are not supported by the video profile (%s)"
+                                 "but multiple slice segments per tile are not supported by the video profile (%s) "
                                  "%s was created with.",
                                  picture_info->naluSliceSegmentEntryCount, num_tiles, std_pps->num_tile_columns_minus1,
                                  std_pps->num_tile_rows_minus1, string_VideoProfileDesc(*vs_state.profile).c_str(),
@@ -2817,9 +2830,9 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
                     skip |=
                         LogError("VUID-vkCmdEncodeVideoKHR-constantQp-08273", objlist, slice_seg_info_loc.dot(Field::constantQp),
                                  "(%d) is outside of the range [%d, %d] supported by the video "
-                                 "profile %s was created with.",
+                                 "profile (%s) %s was created with.",
                                  slice_segment_info.constantQp, profile_caps.encode_h265.minQp, profile_caps.encode_h265.maxQp,
-                                 FormatHandle(vs_state).c_str());
+                                 string_VideoProfileDesc(*vs_state.profile).c_str(), FormatHandle(vs_state).c_str());
                 }
 
                 if (slice_segment_info.constantQp != picture_info->pNaluSliceSegmentEntries[0].constantQp) {
@@ -2885,7 +2898,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
                              FormatHandle(vs_state).c_str());
         }
 
-        skip |= ValidateVideoEncodeH265PicType(vs_state, std_picture_info->pic_type, loc.function,
+        skip |= ValidateVideoEncodeH265PicType(cb_state, vs_state, std_picture_info->pic_type, loc.function,
                                                "VkVideoEncodeH265PictureInfoKHR::pStdPictureInfo->pic_type");
 
         if (std_picture_info->pRefLists != nullptr) {
@@ -2902,7 +2915,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
                     if (ref_slot->second != nullptr) {
                         auto std_reference_info = ref_slot->second->pStdReferenceInfo;
 
-                        skip |= ValidateVideoEncodeH265PicType(vs_state, std_reference_info->pic_type, loc.function,
+                        skip |= ValidateVideoEncodeH265PicType(cb_state, vs_state, std_reference_info->pic_type, loc.function,
                                                                "pic_type for L0 reference");
 
                         if (std_reference_info->pic_type == STD_VIDEO_H265_PICTURE_TYPE_B &&
@@ -2937,7 +2950,7 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
                     if (ref_slot->second != nullptr) {
                         auto std_reference_info = ref_slot->second->pStdReferenceInfo;
 
-                        skip |= ValidateVideoEncodeH265PicType(vs_state, std_reference_info->pic_type, loc.function,
+                        skip |= ValidateVideoEncodeH265PicType(cb_state, vs_state, std_reference_info->pic_type, loc.function,
                                                                "pic_type for L1 reference");
 
                         if (std_reference_info->pic_type == STD_VIDEO_H265_PICTURE_TYPE_B &&
@@ -2984,8 +2997,9 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
             if (intra_refresh_mode != VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_PER_PICTURE_PARTITION_BIT_KHR &&
                 profile_caps.encode_ext.intra_refresh.partitionIndependentIntraRefreshRegions == VK_FALSE &&
                 picture_info->naluSliceSegmentEntryCount != 1) {
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
                 skip |= LogError(
-                    "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10851", cb_state.Handle(),
+                    "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10851", objlist,
                     loc.pNext(Struct::VkVideoEncodeH265PictureInfoKHR, Field::naluSliceSegmentEntryCount),
                     "(%" PRIu32
                     ") is not 1 but the intra refresh mode (%s) is not "
@@ -3023,8 +3037,9 @@ bool CoreChecks::ValidateVideoEncodeInfoH265(const vvl::CommandBuffer& cb_state,
             if (intra_refresh_mode == VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_PER_PICTURE_PARTITION_BIT_KHR &&
                 profile_caps.encode_ext.intra_refresh.nonRectangularIntraRefreshRegions == VK_FALSE &&
                 picture_info->naluSliceSegmentEntryCount > min_coding_block_extent.height) {
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
                 skip |= LogError(
-                    "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10854", cb_state.Handle(),
+                    "VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10854", objlist,
                     loc.pNext(Struct::VkVideoEncodeH265PictureInfoKHR, Field::naluSliceSegmentEntryCount),
                     "(%" PRIu32 ") is greater than the number of CTB rows (minCodingBlockExtent.height = %" PRIu32
                     ") "
@@ -3089,9 +3104,10 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
                 auto av1_obu_ext_header = dpb_slot_info->pStdReferenceInfo->pExtensionHeader;
 
                 if (av1_obu_ext_header->temporal_id >= profile_caps.encode_av1.maxTemporalLayerCount) {
-                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10341", cb_state.Handle(), std_reference_info_loc,
+                    const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10341", objlist, std_reference_info_loc,
                                      "pExtensionHeader->temporal_id (%" PRIu32
-                                     ") is greater than or equal to the maxTemporalLayer (%" PRIu32
+                                     ") is greater than or equal to the maxTemporalLayerCount (%" PRIu32
                                      ") "
                                      "limit supported by the video profile (%s) the bound video session %s was created with.",
                                      av1_obu_ext_header->temporal_id, profile_caps.encode_av1.maxTemporalLayerCount,
@@ -3099,7 +3115,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
                 }
 
                 if (av1_obu_ext_header->spatial_id >= profile_caps.encode_av1.maxSpatialLayerCount) {
-                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10342", cb_state.Handle(), std_reference_info_loc,
+                    const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10342", objlist, std_reference_info_loc,
                                      "pExtensionHeader->spatial_id (%" PRIu32
                                      ") is greater than or equal to the maxSpatialLayerCount (%" PRIu32
                                      ") "
@@ -3204,7 +3221,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
         if (picture_info->primaryReferenceCdfOnly == VK_TRUE) {
             if ((profile_caps.encode_av1.flags & VK_VIDEO_ENCODE_AV1_CAPABILITY_PRIMARY_REFERENCE_CDF_ONLY_BIT_KHR) == 0) {
-                skip |= LogError("VUID-VkVideoEncodeAV1PictureInfoKHR-flags-10289", cb_state.Handle(),
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                skip |= LogError("VUID-VkVideoEncodeAV1PictureInfoKHR-flags-10289", objlist,
                                  loc.pNext(Struct::VkVideoEncodeAV1PictureInfoKHR, Field::primaryReferenceCdfOnly),
                                  "is VK_TRUE but VK_VIDEO_ENCODE_AV1_CAPABILITY_PRIMARY_REFERENCE_CDF_ONLY_BIT_KHR "
                                  "is not supported by the video profile (%s) the bound video session %s was created with.",
@@ -3224,7 +3242,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
         if (picture_info->generateObuExtensionHeader == VK_TRUE) {
             if ((profile_caps.encode_av1.flags & VK_VIDEO_ENCODE_AV1_CAPABILITY_GENERATE_OBU_EXTENSION_HEADER_BIT_KHR) == 0) {
-                skip |= LogError("VUID-VkVideoEncodeAV1PictureInfoKHR-flags-10292", cb_state.Handle(),
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                skip |= LogError("VUID-VkVideoEncodeAV1PictureInfoKHR-flags-10292", objlist,
                                  loc.pNext(Struct::VkVideoEncodeAV1PictureInfoKHR, Field::generateObuExtensionHeader),
                                  "is VK_TRUE but VK_VIDEO_ENCODE_AV1_CAPABILITY_GENERATE_OBU_EXTENSION_HEADER_BIT_KHR "
                                  "is not supported by the video profile (%s) the bound video session %s was created with.",
@@ -3335,7 +3354,7 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
                                      "referenceNameSlotIndices[] does not contain a non-negative DPB slot index for any of "
                                      "the valid pairs of unidirectional compound reference names (allowed options are: "
                                      "LAST_FRAME+LAST2_FRAME, LAST_FRAME+LAST3_FRAME, LAST_FRAME+GOLDEN_FRAME, or "
-                                     "BWDREF_FRAME+ALTREF_FRAME) that are supported by the video profile (%s)"
+                                     "BWDREF_FRAME+ALTREF_FRAME) that are supported by the video profile (%s) "
                                      "(unidirectionalCompoundReferenceNameMask=0x%02X) and are not used only for CDF reference.",
                                      string_VideoProfileDesc(*vs_state.profile).c_str(),
                                      profile_caps.encode_av1.unidirectionalCompoundReferenceNameMask);
@@ -3399,7 +3418,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
         for (uint32_t i = 0; i < encode_info.referenceSlotCount; ++i) {
             if (reference_name_slot_indices.find(encode_info.pReferenceSlots[i].slotIndex) == reference_name_slot_indices.end()) {
-                skip |= LogError("VUID-vkCmdEncodeVideoKHR-slotIndex-10335", cb_state.Handle(), loc.dot(Field::pReferenceSlots, i),
+                skip |= LogError("VUID-vkCmdEncodeVideoKHR-slotIndex-10335", cb_state.Handle(),
+                                 loc.dot(Field::pReferenceSlots, i).dot(Field::slotIndex),
                                  "(%d) does not match any of the elements of "
                                  "VkVideoEncodeAV1PictureInfoKHR::referenceNameSlotIndices.",
                                  encode_info.pReferenceSlots[i].slotIndex);
@@ -3412,9 +3432,10 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
             setup_reference_loc.pNext(Struct::VkVideoEncodeAV1DpbSlotInfoKHR, Field::pStdReferenceInfo);
         if (std_picture_info->pExtensionHeader != nullptr) {
             if (std_picture_info->pExtensionHeader->temporal_id >= profile_caps.encode_av1.maxTemporalLayerCount) {
-                skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10336", cb_state.Handle(), std_picture_info_loc,
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10336", objlist, std_picture_info_loc,
                                  "pExtensionHeader->temporal_id (%" PRIu32
-                                 ") is greater than or equal to the maxTemporalLayer (%" PRIu32
+                                 ") is greater than or equal to the maxTemporalLayerCount (%" PRIu32
                                  ") "
                                  "limit supported by the video profile (%s) the bound video session %s was created with.",
                                  std_picture_info->pExtensionHeader->temporal_id, profile_caps.encode_av1.maxTemporalLayerCount,
@@ -3422,7 +3443,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
             }
 
             if (std_picture_info->pExtensionHeader->spatial_id >= profile_caps.encode_av1.maxSpatialLayerCount) {
-                skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10337", cb_state.Handle(), std_picture_info_loc,
+                const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                skip |= LogError("VUID-vkCmdEncodeVideoKHR-pExtensionHeader-10337", objlist, std_picture_info_loc,
                                  "pExtensionHeader->spatial_id (%" PRIu32
                                  ") is greater than or equal to the maxSpatialLayerCount (%" PRIu32
                                  ") "
@@ -3471,8 +3493,9 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
             if (std_picture_info->pTileInfo->TileCols != 0) {
                 if (std_picture_info->pTileInfo->TileCols > profile_caps.encode_av1.maxTiles.width) {
+                    const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
                     skip |=
-                        LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10345", cb_state.Handle(), std_picture_info_loc,
+                        LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10345", objlist, std_picture_info_loc,
                                  "pTileInfo is not NULL but the requested number of tile columns in pTileInfo->TileCols (%" PRIu32
                                  ") "
                                  "exceeds the maxTiles.width (%" PRIu32
@@ -3486,7 +3509,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
                     tile_size(encode_info.srcPictureResource.codedExtent.width, std_picture_info->pTileInfo->TileCols);
                 if (tile_width < profile_caps.encode_av1.minTileSize.width ||
                     tile_width > profile_caps.encode_av1.maxTileSize.width) {
-                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10347", cb_state.Handle(), std_picture_info_loc,
+                    const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10347", objlist, std_picture_info_loc,
                                      "effective tile width (%" PRIu32
                                      ") calculated as ceil(pEncodeInfo->srcPictureResource.codedExtent.width [%" PRIu32
                                      "] / "
@@ -3506,7 +3530,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
 
             if (std_picture_info->pTileInfo->TileRows != 0) {
                 if (std_picture_info->pTileInfo->TileRows > profile_caps.encode_av1.maxTiles.height) {
-                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10346", cb_state.Handle(), std_picture_info_loc,
+                    const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10346", objlist, std_picture_info_loc,
                                      "pTileInfo is not NULL but the requested number of tile rows in pTileInfo->TileRows (%" PRIu32
                                      ") "
                                      "exceeds the maxTiles.height (%" PRIu32
@@ -3520,7 +3545,8 @@ bool CoreChecks::ValidateVideoEncodeInfoAV1(const vvl::CommandBuffer& cb_state, 
                     tile_size(encode_info.srcPictureResource.codedExtent.height, std_picture_info->pTileInfo->TileRows);
                 if (tile_height < profile_caps.encode_av1.minTileSize.height ||
                     tile_height > profile_caps.encode_av1.maxTileSize.height) {
-                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10348", cb_state.Handle(), std_picture_info_loc,
+                    const LogObjectList objlist(cb_state.Handle(), vs_state.Handle());
+                    skip |= LogError("VUID-vkCmdEncodeVideoKHR-pTileInfo-10348", objlist, std_picture_info_loc,
                                      "effective tile height (%" PRIu32
                                      ") calculated as ceil(pEncodeInfo->srcPictureResource.codedExtent.height [%" PRIu32
                                      "] / "
@@ -3638,7 +3664,7 @@ bool CoreChecks::ValidateVideoEncodeQuantizationMapInfo(const vvl::CommandBuffer
                                          "VUID-vkCmdEncodeVideoKHR-pNext-10314");
 
         if (!IsImageCompatibleWithVideoSession(*iv_state->image_state, *vs_state)) {
-            const LogObjectList objlist(cb_state.Handle(), vs_state->Handle(), iv_state->Handle());
+            const LogObjectList objlist(cb_state.Handle(), vs_state->Handle(), iv_state->Handle(), iv_state->image_state->Handle());
             if (iv_state->image_state->create_flags & VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR) {
                 skip |= LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-10310", objlist, loc.dot(Field::quantizationMap),
                                  "(%s created from %s) was created with VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR but was "
@@ -3848,6 +3874,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
     const char* caps_pnext_msg = "chain does not contain a %s structure.";
 
     const Location caps_loc = error_obj.location.dot(Field::pCapabilities);
+    const Location caps_pnext_loc = caps_loc.dot(Field::pNext);
 
     bool is_decode = false;
     bool is_encode = false;
@@ -3856,7 +3883,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_DECODE_H264_BIT_KHR:
             is_decode = true;
             if (!vku::FindStructInPNextChain<VkVideoDecodeH264CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07184", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07184", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoDecodeH264CapabilitiesKHR");
             }
             break;
@@ -3864,7 +3891,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_DECODE_H265_BIT_KHR:
             is_decode = true;
             if (!vku::FindStructInPNextChain<VkVideoDecodeH265CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07185", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07185", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoDecodeH265CapabilitiesKHR");
             }
             break;
@@ -3872,7 +3899,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_DECODE_AV1_BIT_KHR:
             is_decode = true;
             if (!vku::FindStructInPNextChain<VkVideoDecodeAV1CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-09257", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-09257", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoDecodeAV1CapabilitiesKHR");
             }
             break;
@@ -3880,7 +3907,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR:
             is_decode = true;
             if (!vku::FindStructInPNextChain<VkVideoDecodeVP9CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-10792", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-10792", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoDecodeVP9CapabilitiesKHR");
             }
             break;
@@ -3888,7 +3915,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR:
             is_encode = true;
             if (!vku::FindStructInPNextChain<VkVideoEncodeH264CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07187", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07187", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoEncodeH264CapabilitiesKHR");
             }
             break;
@@ -3896,7 +3923,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR:
             is_encode = true;
             if (!vku::FindStructInPNextChain<VkVideoEncodeH265CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07188", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07188", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoEncodeH265CapabilitiesKHR");
             }
             break;
@@ -3904,7 +3931,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
         case VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR:
             is_encode = true;
             if (!vku::FindStructInPNextChain<VkVideoEncodeAV1CapabilitiesKHR>(pCapabilities->pNext)) {
-                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-10263", physicalDevice, caps_loc,
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-10263", physicalDevice, caps_pnext_loc,
                                  caps_pnext_msg, "VkVideoEncodeAV1CapabilitiesKHR");
             }
             break;
@@ -3914,12 +3941,12 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoCapabilitiesKHR(VkPhys
     }
 
     if (is_decode && !vku::FindStructInPNextChain<VkVideoDecodeCapabilitiesKHR>(pCapabilities->pNext)) {
-        skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07183", physicalDevice, caps_loc,
+        skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07183", physicalDevice, caps_pnext_loc,
                          caps_pnext_msg, "VkVideoDecodeCapabilitiesKHR");
     }
 
     if (is_encode && !vku::FindStructInPNextChain<VkVideoEncodeCapabilitiesKHR>(pCapabilities->pNext)) {
-        skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07186", physicalDevice, caps_loc,
+        skip |= LogError("VUID-vkGetPhysicalDeviceVideoCapabilitiesKHR-pVideoProfile-07186", physicalDevice, caps_pnext_loc,
                          caps_pnext_msg, "VkVideoEncodeCapabilitiesKHR");
     }
 
@@ -3980,6 +4007,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoEncodeQualityLevelProp
 
     const Location quality_level_info_loc = error_obj.location.dot(Field::pQualityLevelInfo);
     const Location quality_level_props_loc = error_obj.location.dot(Field::pQualityLevelProperties);
+    const Location props_pnext_loc = quality_level_props_loc.dot(Field::pNext);
 
     const char* props_pnext_msg = "chain does not contain a %s structure.";
 
@@ -4012,25 +4040,22 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceVideoEncodeQualityLevelProp
     switch (pQualityLevelInfo->pVideoProfile->videoCodecOperation) {
         case VK_VIDEO_CODEC_OPERATION_ENCODE_H264_BIT_KHR:
             if (!vku::FindStructInPNextChain<VkVideoEncodeH264QualityLevelPropertiesKHR>(pQualityLevelProperties->pNext)) {
-                skip |=
-                    LogError("VUID-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR-pQualityLevelInfo-08257", physicalDevice,
-                             quality_level_props_loc, props_pnext_msg, "VkVideoEncodeH264QualityLevelPropertiesKHR");
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR-pQualityLevelInfo-08257",
+                                 physicalDevice, props_pnext_loc, props_pnext_msg, "VkVideoEncodeH264QualityLevelPropertiesKHR");
             }
             break;
 
         case VK_VIDEO_CODEC_OPERATION_ENCODE_H265_BIT_KHR:
             if (!vku::FindStructInPNextChain<VkVideoEncodeH265QualityLevelPropertiesKHR>(pQualityLevelProperties->pNext)) {
-                skip |=
-                    LogError("VUID-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR-pQualityLevelInfo-08258", physicalDevice,
-                             quality_level_props_loc, props_pnext_msg, "VkVideoEncodeH265QualityLevelPropertiesKHR");
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR-pQualityLevelInfo-08258",
+                                 physicalDevice, props_pnext_loc, props_pnext_msg, "VkVideoEncodeH265QualityLevelPropertiesKHR");
             }
             break;
 
         case VK_VIDEO_CODEC_OPERATION_ENCODE_AV1_BIT_KHR:
             if (!vku::FindStructInPNextChain<VkVideoEncodeAV1QualityLevelPropertiesKHR>(pQualityLevelProperties->pNext)) {
-                skip |=
-                    LogError("VUID-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR-pQualityLevelInfo-10305", physicalDevice,
-                             quality_level_props_loc, props_pnext_msg, "VkVideoEncodeAV1QualityLevelPropertiesKHR");
+                skip |= LogError("VUID-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR-pQualityLevelInfo-10305",
+                                 physicalDevice, props_pnext_loc, props_pnext_msg, "VkVideoEncodeAV1QualityLevelPropertiesKHR");
             }
             break;
 
@@ -4079,7 +4104,7 @@ bool CoreChecks::PreCallValidateCreateVideoSessionKHR(VkDevice device, const VkV
             if (!enabled_features.videoEncodeQuantizationMap) {
                 skip |= LogError("VUID-VkVideoSessionCreateInfoKHR-flags-10264", device, create_info_loc.dot(Field::flags),
                                  "has VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_EMPHASIS_MAP_BIT_KHR or "
-                                 "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_MAP_BIT_KHR set but "
+                                 "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR set but "
                                  "the videoEncodeQuantizationMap device feature is not enabled.");
             }
 
@@ -4087,7 +4112,7 @@ bool CoreChecks::PreCallValidateCreateVideoSessionKHR(VkDevice device, const VkV
                 (pCreateInfo->flags & VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_EMPHASIS_MAP_BIT_KHR)) {
                 skip |= LogError("VUID-VkVideoSessionCreateInfoKHR-flags-10266", device, create_info_loc.dot(Field::flags),
                                  "has both VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_EMPHASIS_MAP_BIT_KHR and "
-                                 "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_MAP_BIT_KHR set.");
+                                 "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR set.");
             }
 
             if (profile_desc.IsEncode()) {
@@ -4110,7 +4135,7 @@ bool CoreChecks::PreCallValidateCreateVideoSessionKHR(VkDevice device, const VkV
             } else {
                 skip |= LogError("VUID-VkVideoSessionCreateInfoKHR-flags-10265", device, create_info_loc.dot(Field::flags),
                                  "has VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_EMPHASIS_MAP_BIT_KHR or "
-                                 "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_MAP_BIT_KHR set but "
+                                 "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR set but "
                                  "the video profile (%s) does not specify an encode operation.",
                                  string_VideoProfileDesc(profile_desc).c_str());
             }
@@ -4537,7 +4562,8 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
                              create_info_loc.dot(Field::pNext), pnext_chain_msg, "VkVideoDecodeAV1SessionParametersCreateInfoKHR");
             }
             if (pCreateInfo->videoSessionParametersTemplate != VK_NULL_HANDLE) {
-                skip |= LogError("VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-09258", device,
+                const LogObjectList objlist(device, pCreateInfo->videoSessionParametersTemplate, pCreateInfo->videoSession);
+                skip |= LogError("VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-09258", objlist,
                                  create_info_loc.dot(Field::videoSessionParametersTemplate),
                                  "must be VK_NULL_HANDLE when using an AV1 decode profile.");
             }
@@ -4545,7 +4571,8 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
         }
 
         case VK_VIDEO_CODEC_OPERATION_DECODE_VP9_BIT_KHR: {
-            skip |= LogError("VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-10794", device,
+            const LogObjectList objlist(device, pCreateInfo->videoSession);
+            skip |= LogError("VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-10794", objlist,
                              create_info_loc.dot(Field::videoSession),
                              "was created with a video profile (%s) but VP9 decode does not use video session parameters.",
                              string_VideoProfileDesc(*vs_state->profile).c_str());
@@ -4586,11 +4613,12 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
             auto codec_info = vku::FindStructInPNextChain<VkVideoEncodeAV1SessionParametersCreateInfoKHR>(pCreateInfo->pNext);
             if (codec_info) {
                 if (codec_info->stdOperatingPointCount > vs_state->profile->GetCapabilities().encode_av1.maxOperatingPoints) {
+                    const LogObjectList objlist(device, pCreateInfo->videoSession);
                     skip |= LogError(
-                        "VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-10280", device,
+                        "VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-10280", objlist,
                         create_info_loc.pNext(Struct::VkVideoEncodeAV1SessionParametersCreateInfoKHR,
                                               Field::stdOperatingPointCount),
-                        "(%" PRIu32 ") is greater than the VkVideoEncodeAV1Capabilities::maxOperatingPoints (%" PRIu32
+                        "(%" PRIu32 ") is greater than the VkVideoEncodeAV1CapabilitiesKHR::maxOperatingPoints (%" PRIu32
                         ") supported by the "
                         "video profile (%s) VkVideoSessionParametersCreateInfoKHR::videoSession (%s) was created with.",
                         codec_info->stdOperatingPointCount, vs_state->profile->GetCapabilities().encode_av1.maxOperatingPoints,
@@ -4610,7 +4638,8 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
                              create_info_loc.dot(Field::pNext), pnext_chain_msg, "VkVideoEncodeAV1SessionParametersCreateInfoKHR");
             }
             if (pCreateInfo->videoSessionParametersTemplate != VK_NULL_HANDLE) {
-                skip |= LogError("VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-10278", device,
+                const LogObjectList objlist(device, pCreateInfo->videoSessionParametersTemplate, pCreateInfo->videoSession);
+                skip |= LogError("VUID-VkVideoSessionParametersCreateInfoKHR-videoSession-10278", objlist,
                                  create_info_loc.dot(Field::videoSessionParametersTemplate),
                                  "must be VK_NULL_HANDLE when using an AV1 encode profile.");
             }
@@ -4661,8 +4690,9 @@ bool CoreChecks::PreCallValidateCreateVideoSessionParametersKHR(VkDevice device,
 
             if ((vs_state->create_info.flags & (VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR |
                                                 VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_EMPHASIS_MAP_BIT_KHR)) == 0) {
+                const LogObjectList objlist(device, pCreateInfo->videoSession);
                 skip |=
-                    LogError("VUID-VkVideoSessionParametersCreateInfoKHR-flags-10271", device, create_info_loc.dot(Field::flags),
+                    LogError("VUID-VkVideoSessionParametersCreateInfoKHR-flags-10271", objlist, create_info_loc.dot(Field::flags),
                              "has VK_VIDEO_SESSION_PARAMETERS_CREATE_QUANTIZATION_MAP_COMPATIBLE_BIT_KHR set but "
                              "the video session specified in videoSession was not created with either "
                              "VK_VIDEO_SESSION_CREATE_ALLOW_ENCODE_QUANTIZATION_DELTA_MAP_BIT_KHR or "
@@ -4713,7 +4743,7 @@ bool CoreChecks::PreCallValidateUpdateVideoSessionParametersKHR(VkDevice device,
     auto vsp_data = vsp_state->Lock();
 
     if (pUpdateInfo->updateSequenceCount != vsp_data->update_sequence_counter + 1) {
-        skip |= LogError("VUID-vkUpdateVideoSessionParametersKHR-pUpdateInfo-07215", device,
+        skip |= LogError("VUID-vkUpdateVideoSessionParametersKHR-pUpdateInfo-07215", videoSessionParameters,
                          update_info_loc.dot(Field::updateSequenceCount), "(%" PRIu32 ") should be %" PRIu32 ".",
                          pUpdateInfo->updateSequenceCount, vsp_data->update_sequence_counter + 1);
     }
@@ -5110,7 +5140,7 @@ bool CoreChecks::PreCallValidateGetEncodedVideoSessionParametersKHR(
                         skip |= LogError("VUID-vkGetEncodedVideoSessionParametersKHR-pVideoSessionParametersInfo-08268",
                                          pVideoSessionParametersInfo->videoSessionParameters, error_obj.location,
                                          "%s does not contain an H.265 PPS "
-                                         "matching the stdVPSId(%" PRIu32 "), stdSPSId (%" PRIu32 "), and stdPPSId (%" PRIu32
+                                         "matching the stdVPSId (%" PRIu32 "), stdSPSId (%" PRIu32 "), and stdPPSId (%" PRIu32
                                          ") specified in %s.",
                                          FormatHandle(*vsp_state).c_str(), h265_info->stdVPSId, h265_info->stdSPSId,
                                          h265_info->stdPPSId, h265_info_loc.Fields().c_str());
@@ -5625,7 +5655,7 @@ bool CoreChecks::PreCallValidateCmdDecodeVideoKHR(VkCommandBuffer commandBuffer,
     if (vs_state->create_info.maxDpbSlots > 0 && pDecodeInfo->pSetupReferenceSlot == nullptr) {
         const LogObjectList objlist(commandBuffer, vs_state->Handle());
         skip |= LogError("VUID-vkCmdDecodeVideoKHR-pDecodeInfo-08376", objlist, decode_info_loc.dot(Field::pSetupReferenceSlot),
-                         "is NULL but the bound video session %s was created with maxDpbSlot %" PRIu32 ".",
+                         "is NULL but the bound video session %s was created with maxDpbSlots %" PRIu32 ".",
                          FormatHandle(*vs_state).c_str(), vs_state->create_info.maxDpbSlots);
     }
 
@@ -5636,7 +5666,8 @@ bool CoreChecks::PreCallValidateCmdDecodeVideoKHR(VkCommandBuffer commandBuffer,
                              decode_info_loc.dot(Field::pSetupReferenceSlot).dot(Field::slotIndex), "(%d) must not be negative.",
                              pDecodeInfo->pSetupReferenceSlot->slotIndex);
         } else if ((uint32_t)pDecodeInfo->pSetupReferenceSlot->slotIndex >= vs_state->create_info.maxDpbSlots) {
-            skip |= LogError("VUID-vkCmdDecodeVideoKHR-pDecodeInfo-07170", commandBuffer,
+            const LogObjectList objlist(commandBuffer, vs_state->Handle());
+            skip |= LogError("VUID-vkCmdDecodeVideoKHR-pDecodeInfo-07170", objlist,
                              decode_info_loc.dot(Field::pSetupReferenceSlot).dot(Field::slotIndex),
                              "(%d) must be smaller than the maxDpbSlots (%" PRIu32
                              ") the bound video session %s "
@@ -5943,7 +5974,7 @@ bool CoreChecks::PreCallValidateCmdEncodeVideoKHR(VkCommandBuffer commandBuffer,
         // time, because it was set in this command buffer, then we do command buffer recording time
         // validation for matching parameters object encode quality level
         if (vsp_state->GetEncodeQualityLevel() != cb_state->video_encode_quality_level.value()) {
-            const LogObjectList objlist(vs_state->Handle(), vsp_state->Handle());
+            const LogObjectList objlist(commandBuffer, vs_state->Handle(), vsp_state->Handle());
             skip |= LogError("VUID-vkCmdEncodeVideoKHR-None-08318", objlist, error_obj.location,
                              "the currently configured encode quality level (%" PRIu32
                              ") for %s "
@@ -5995,7 +6026,7 @@ bool CoreChecks::PreCallValidateCmdEncodeVideoKHR(VkCommandBuffer commandBuffer,
             if (!iv_state) return skip;
 
             if ((iv_state->inherited_usage & valid_usage.image_usage_flag) == 0) {
-                const LogObjectList objlist(commandBuffer, iv_state->Handle());
+                const LogObjectList objlist(commandBuffer, iv_state->Handle(), iv_state->image_state->Handle());
                 skip |= LogError(
                     valid_usage.image_view_mismatch_vuid, objlist, encode_info_loc.dot(Field::flags),
                     "contains %s but the image view specified in %s (%s created from %s) was not created with %s.\n%s",
@@ -6110,7 +6141,7 @@ bool CoreChecks::PreCallValidateCmdEncodeVideoKHR(VkCommandBuffer commandBuffer,
     if (vs_state->create_info.maxDpbSlots > 0 && pEncodeInfo->pSetupReferenceSlot == nullptr) {
         const LogObjectList objlist(commandBuffer, vs_state->Handle());
         skip |= LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-08377", objlist, encode_info_loc.dot(Field::pSetupReferenceSlot),
-                         "is NULL but the bound video session %s was created with maxDpbSlot %" PRIu32 ".",
+                         "is NULL but the bound video session %s was created with maxDpbSlots %" PRIu32 ".",
                          FormatHandle(*vs_state).c_str(), vs_state->create_info.maxDpbSlots);
     }
 
@@ -6121,7 +6152,8 @@ bool CoreChecks::PreCallValidateCmdEncodeVideoKHR(VkCommandBuffer commandBuffer,
                              encode_info_loc.dot(Field::pSetupReferenceSlot).dot(Field::slotIndex), "(%d) must not be negative.",
                              pEncodeInfo->pSetupReferenceSlot->slotIndex);
         } else if ((uint32_t)pEncodeInfo->pSetupReferenceSlot->slotIndex >= vs_state->create_info.maxDpbSlots) {
-            skip |= LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-08213", commandBuffer,
+            const LogObjectList objlist(commandBuffer, vs_state->Handle());
+            skip |= LogError("VUID-vkCmdEncodeVideoKHR-pEncodeInfo-08213", objlist,
                              encode_info_loc.dot(Field::pSetupReferenceSlot).dot(Field::slotIndex),
                              "(%d) must be smaller than the maxDpbSlots (%" PRIu32
                              ") the bound video session %s "

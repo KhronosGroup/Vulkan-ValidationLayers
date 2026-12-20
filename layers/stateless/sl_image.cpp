@@ -662,7 +662,7 @@ bool Device::ValidateCreateImageCompressionControl(const Context& context, const
             if (image_compression_control->compressionControlPlaneCount != 1) {
                 skip |= LogError("VUID-VkImageCreateInfo-pNext-06744", device, create_info_loc,
                                  "VkImageCompressionControlEXT::flags contain VK_IMAGE_COMPRESSION_FIXED_RATE_EXPLICIT_EXT and "
-                                 "VkImageCreateInfo::format is a not a multi-planar format (%s), but "
+                                 "VkImageCreateInfo::format is not a multi-planar format (%s), but "
                                  "VkImageCompressionControlEXT::compressionControlPlaneCount is %" PRIu32,
                                  string_VkFormat(create_info.format), image_compression_control->compressionControlPlaneCount);
             }

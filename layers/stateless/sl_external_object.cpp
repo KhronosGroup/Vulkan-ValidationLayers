@@ -499,12 +499,12 @@ bool Device::ValidateAllocateMemoryExternal(VkDevice device, const VkMemoryAlloc
         auto dedicated_allocate_info = vku::FindStructInPNextChain<VkMemoryDedicatedAllocateInfo>(allocate_info.pNext);
         if (dedicated_allocate_info) {
             if (dedicated_allocate_info->buffer != VK_NULL_HANDLE) {
-                skip |= LogError("VUID-VkMemoryAllocateInfo-pNext-02806", device,
+                skip |= LogError("VUID-VkMemoryAllocateInfo-pNext-02806", dedicated_allocate_info->buffer,
                                  allocate_info_loc.pNext(Struct::VkMemoryDedicatedAllocateInfo, Field::buffer),
                                  "is %s but also using a host import with VkImportMemoryHostPointerInfoEXT.",
                                  FormatHandle(dedicated_allocate_info->buffer).c_str());
             } else if (dedicated_allocate_info->image != VK_NULL_HANDLE) {
-                skip |= LogError("VUID-VkMemoryAllocateInfo-pNext-02806", device,
+                skip |= LogError("VUID-VkMemoryAllocateInfo-pNext-02806", dedicated_allocate_info->image,
                                  allocate_info_loc.pNext(Struct::VkMemoryDedicatedAllocateInfo, Field::image),
                                  "is %s but also using a host import with VkImportMemoryHostPointerInfoEXT.",
                                  FormatHandle(dedicated_allocate_info->image).c_str());

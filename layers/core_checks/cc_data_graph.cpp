@@ -169,17 +169,17 @@ bool CoreChecks::ValidateDataGraphPipelineCreateInfo(VkDevice device, const VkDa
     const Location layout_loc = create_info_loc.dot(Field::layout);
 
     if (!pipeline_layout->push_constant_ranges_layout->empty()) {
-        skip |=
-            LogError("VUID-VkDataGraphPipelineCreateInfoARM-layout-09767", device, layout_loc.dot(Field::pushConstantRangeCount),
-                     "(%zu) must be zero", pipeline_layout->push_constant_ranges_layout->size());
+        skip |= LogError("VUID-VkDataGraphPipelineCreateInfoARM-layout-09767", create_info.layout,
+                         layout_loc.dot(Field::pushConstantRangeCount), "(%zu) must be zero",
+                         pipeline_layout->push_constant_ranges_layout->size());
     }
     for (uint32_t j = 0; j < pipeline_layout->set_layouts.list.size(); j++) {
         auto dsl = pipeline_layout->set_layouts.list[j];
         if ((dsl->GetCreateFlags() & VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT) != 0) {
             if (!enabled_features.dataGraphUpdateAfterBind) {
-                skip |= LogError("VUID-VkDataGraphPipelineCreateInfoARM-dataGraphUpdateAfterBind-09768", device,
-                                 layout_loc.dot(Field::pSetLayouts, j),
-                                 "created with flags (%s) but the dataGraphUpdateAfterBind feature was not enabled",
+                skip |= LogError("VUID-VkDataGraphPipelineCreateInfoARM-dataGraphUpdateAfterBind-09768",
+                                 LogObjectList(create_info.layout, dsl->VkHandle()), layout_loc.dot(Field::pSetLayouts, j),
+                                 "was created with flags (%s) but the dataGraphUpdateAfterBind feature was not enabled",
                                  string_VkDescriptorSetLayoutCreateFlags(dsl->GetCreateFlags()).c_str());
             }
         }
@@ -188,9 +188,9 @@ bool CoreChecks::ValidateDataGraphPipelineCreateInfo(VkDevice device, const VkDa
             auto binding = bindings[k];
             auto mutable_bindings = dsl->GetMutableTypes(binding.binding);
             if (!mutable_bindings.empty()) {
-                skip |=
-                    LogError("VUID-VkDataGraphPipelineCreateInfoARM-pSetLayouts-09770", device,
-                             layout_loc.dot(Field::pSetLayouts, j), "includes binding(s) of type VK_DESCRIPTOR_TYPE_MUTABLE_EXT");
+                skip |= LogError("VUID-VkDataGraphPipelineCreateInfoARM-pSetLayouts-09770",
+                                 LogObjectList(create_info.layout, dsl->VkHandle()), layout_loc.dot(Field::pSetLayouts, j),
+                                 "includes binding(s) of type VK_DESCRIPTOR_TYPE_MUTABLE_EXT");
             }
         }
     }
@@ -307,16 +307,15 @@ bool CoreChecks::ValidateOpticalFlowFlags(const VkDataGraphPipelineOpticalFlowCr
         any_queue_supports_hint |= static_cast<bool>(entry.second.hintSupported);
         any_queue_supports_cost |= static_cast<bool>(entry.second.costSupported);
     }
-    const LogObjectList& objList = LogObjectList(device, physical_device);
     if (optical_flow_ci.flags & VK_DATA_GRAPH_OPTICAL_FLOW_CREATE_ENABLE_HINT_BIT_ARM && !any_queue_supports_hint) {
         skip |= LogError(
-            "VUID-VkDataGraphPipelineOpticalFlowCreateInfoARM-flags-09974", objList, optical_flow_ci_loc.dot(Field::flags),
+            "VUID-VkDataGraphPipelineOpticalFlowCreateInfoARM-flags-09974", physical_device, optical_flow_ci_loc.dot(Field::flags),
             "(%s) includes VK_DATA_GRAPH_OPTICAL_FLOW_CREATE_ENABLE_HINT_BIT_ARM which is not supported by the physical device.",
             string_VkDataGraphOpticalFlowCreateFlagsARM(optical_flow_ci.flags).c_str());
     }
     if (optical_flow_ci.flags & VK_DATA_GRAPH_OPTICAL_FLOW_CREATE_ENABLE_COST_BIT_ARM && !any_queue_supports_cost) {
         skip |= LogError(
-            "VUID-VkDataGraphPipelineOpticalFlowCreateInfoARM-flags-09975", objList, optical_flow_ci_loc.dot(Field::flags),
+            "VUID-VkDataGraphPipelineOpticalFlowCreateInfoARM-flags-09975", physical_device, optical_flow_ci_loc.dot(Field::flags),
             "(%s) includes VK_DATA_GRAPH_OPTICAL_FLOW_CREATE_ENABLE_COST_BIT_ARM which is not supported by the physical device.",
             string_VkDataGraphOpticalFlowCreateFlagsARM(optical_flow_ci.flags).c_str());
     }
@@ -532,7 +531,7 @@ bool core::Instance::PreCallValidateGetPhysicalDeviceQueueFamilyDataGraphEngineO
         skip |= LogError(
             "VUID-vkGetPhysicalDeviceQueueFamilyDataGraphEngineOperationPropertiesARM-pProperties-09958", physicalDevice,
             error_obj.location.dot(Field::pProperties).dot(Field::sType),
-            "(%s) is not one of the allowed structures types:\n  VK_STRUCTURE_TYPE_QUEUE_FAMILY_DATA_GRAPH_TOSA_PROPERTIES_ARM\n  "
+            "(%s) is not one of the allowed structure types:\n  VK_STRUCTURE_TYPE_QUEUE_FAMILY_DATA_GRAPH_TOSA_PROPERTIES_ARM\n  "
             "VK_STRUCTURE_TYPE_QUEUE_FAMILY_DATA_GRAPH_OPTICAL_FLOW_PROPERTIES_ARM",
             string_VkStructureType(pProperties->sType));
     }
@@ -577,7 +576,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelinesARM(VkDevice device, VkD
                 skip |=
                     LogError("VUID-VkDataGraphPipelineCreateInfoARM-None-11840", device, create_info_loc.dot(Field::flags),
                              "(%s) does not include VK_PIPELINE_CREATE_2_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT, but the pNext "
-                             "chain include one "
+                             "chain includes one "
                              "of VkDataGraphPipelineIdentifierCreateInfoARM or VkDataGraphPipelineBuiltinModelCreateInfoQCOM.\n%s",
                              string_VkPipelineCreateFlags2(create_info.flags).c_str(),
                              PrintPNextChain(Struct::VkDataGraphPipelineCreateInfoARM, create_info.pNext).c_str());
@@ -621,7 +620,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelinesARM(VkDevice device, VkD
             // - VkDataGraphPipelineShaderModuleCreateInfoARM::module (dg_shader_ci->module)
             if (const auto* shader_module_ci = vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(create_info.pNext)) {
                 if (dg_shader_ci->module) {
-                    skip |= LogError("VUID-VkDataGraphPipelineShaderModuleCreateInfoARM-pNext-09873", device,
+                    skip |= LogError("VUID-VkDataGraphPipelineShaderModuleCreateInfoARM-pNext-09873", dg_shader_ci->module,
                                      dg_shader_ci_loc.dot(Field::module),
                                      "(%s) is not NULL but the pNext chain includes a VkShaderModuleCreateInfo.\n%s",
                                      FormatHandle(dg_shader_ci->module).c_str(),
@@ -690,7 +689,7 @@ bool CoreChecks::PreCallValidateGetDataGraphPipelinePropertiesARM(VkDevice devic
     ASSERT_AND_RETURN_SKIP(pipeline_ptr);
 
     if (VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_CREATE_INFO_ARM != pipeline_ptr->GetCreateInfoSType()) {
-        skip |= LogError("VUID-VkDataGraphPipelineInfoARM-dataGraphPipeline-09803", device,
+        skip |= LogError("VUID-VkDataGraphPipelineInfoARM-dataGraphPipeline-09803", pPipelineInfo->dataGraphPipeline,
                          error_obj.location.dot(Field::pPipelineInfo).dot(Field::dataGraphPipeline),
                          "was not created with vkCreateDataGraphPipelinesARM. The create info structure type was %s",
                          string_VkStructureType(pipeline_ptr->GetCreateInfoSType()));
@@ -712,14 +711,14 @@ bool CoreChecks::PreCallValidateGetDataGraphPipelinePropertiesARM(VkDevice devic
                 pipeline_ptr->DataGraphCreateInfo().pNext);
             if (!ne_stats_info) {
                 skip |= LogError(
-                    "VUID-vkGetDataGraphPipelinePropertiesARM-pProperties-09856", device,
+                    "VUID-vkGetDataGraphPipelinePropertiesARM-pProperties-09856", pPipelineInfo->dataGraphPipeline,
                     error_obj.location.dot(Field::pPipelineInfo).dot(Field::dataGraphPipeline),
                     "was not created with VkDataGraphPipelineNeuralStatisticsCreateInfoARM in the pNext chain of the pipeline "
                     "create info.\n%s",
                     PrintPNextChain(Struct::VkDataGraphPipelineCreateInfoARM, pipeline_ptr->DataGraphCreateInfo().pNext).c_str());
             } else if (ne_stats_info->allowNeuralStatistics == VK_FALSE) {
                 skip |= LogError(
-                    "VUID-vkGetDataGraphPipelinePropertiesARM-pProperties-09856", device,
+                    "VUID-vkGetDataGraphPipelinePropertiesARM-pProperties-09856", pPipelineInfo->dataGraphPipeline,
                     error_obj.location.dot(Field::pPipelineInfo).dot(Field::dataGraphPipeline),
                     "was created with VkDataGraphPipelineNeuralStatisticsCreateInfoARM::allowNeuralStatistics set to VK_FALSE.");
             }
@@ -739,7 +738,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelineSessionARM(VkDevice devic
     ASSERT_AND_RETURN_SKIP(pipeline_ptr);
 
     if (VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_CREATE_INFO_ARM != pipeline_ptr->GetCreateInfoSType()) {
-        skip |= LogError("VUID-VkDataGraphPipelineSessionCreateInfoARM-dataGraphPipeline-09781", device,
+        skip |= LogError("VUID-VkDataGraphPipelineSessionCreateInfoARM-dataGraphPipeline-09781", pCreateInfo->dataGraphPipeline,
                          error_obj.location.dot(Field::pCreateInfo).dot(Field::dataGraphPipeline),
                          "was not created with vkCreateDataGraphPipelinesARM. The create info structure type was %s",
                          string_VkStructureType(pipeline_ptr->GetCreateInfoSType()));
@@ -752,14 +751,14 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelineSessionARM(VkDevice devic
     if (vku::FindStructInPNextChain<VkDataGraphPipelineSessionNeuralStatisticsCreateInfoARM>(pCreateInfo->pNext)) {
         if (!ne_stats_create_info) {
             skip |= LogError(
-                "VUID-VkDataGraphPipelineSessionCreateInfoARM-pNext-09852", device,
+                "VUID-VkDataGraphPipelineSessionCreateInfoARM-pNext-09852", pCreateInfo->dataGraphPipeline,
                 error_obj.location.dot(Field::pCreateInfo).dot(Field::dataGraphPipeline),
                 "was not created with VkDataGraphPipelineNeuralStatisticsCreateInfoARM in the pNext chain of the pipeline create "
                 "info.\n%s",
                 PrintPNextChain(Struct::VkDataGraphPipelineCreateInfoARM, pipeline_ptr->DataGraphCreateInfo().pNext).c_str());
         } else if (ne_stats_create_info->allowNeuralStatistics == VK_FALSE) {
             skip |= LogError(
-                "VUID-VkDataGraphPipelineSessionCreateInfoARM-pNext-09852", device,
+                "VUID-VkDataGraphPipelineSessionCreateInfoARM-pNext-09852", pCreateInfo->dataGraphPipeline,
                 error_obj.location.dot(Field::pCreateInfo).dot(Field::dataGraphPipeline),
                 "was created with VkDataGraphPipelineNeuralStatisticsCreateInfoARM::allowNeuralStatistics set to VK_FALSE.");
         }
@@ -811,7 +810,7 @@ bool CoreChecks::PreCallValidateGetDataGraphPipelineSessionMemoryRequirementsARM
     const Location pinfo_loc = error_obj.location.dot(Field::pInfo);
     if (auto bpr = session.FindBindPointRequirement(pInfo->bindPoint)) {
         if (VK_DATA_GRAPH_PIPELINE_SESSION_BIND_POINT_TYPE_MEMORY_ARM != bpr->bindPointType) {
-            skip |= LogError("VUID-vkGetDataGraphPipelineSessionMemoryRequirementsARM-bindPoint-09784", device,
+            skip |= LogError("VUID-vkGetDataGraphPipelineSessionMemoryRequirementsARM-bindPoint-09784", pInfo->session,
                              pinfo_loc.dot(Field::bindPoint),
                              "%s has type %s, expected VK_DATA_GRAPH_PIPELINE_SESSION_BIND_POINT_TYPE_MEMORY_ARM",
                              string_VkDataGraphPipelineSessionBindPointARM(pInfo->bindPoint),
@@ -820,7 +819,7 @@ bool CoreChecks::PreCallValidateGetDataGraphPipelineSessionMemoryRequirementsARM
 
         if (pInfo->objectIndex >= bpr->numObjects) {
             skip |= LogError(
-                "VUID-VkDataGraphPipelineSessionMemoryRequirementsInfoARM-objectIndex-09855", device,
+                "VUID-VkDataGraphPipelineSessionMemoryRequirementsInfoARM-objectIndex-09855", pInfo->session,
                 pinfo_loc.dot(Field::objectIndex),
                 "(%" PRIu32
                 ") must be less than the number of objects returned by vkGetDataGraphPipelineSessionBindPointRequirementsARM via "
@@ -829,7 +828,7 @@ bool CoreChecks::PreCallValidateGetDataGraphPipelineSessionMemoryRequirementsARM
                 pInfo->objectIndex, bpr->numObjects, string_VkDataGraphPipelineSessionBindPointARM(pInfo->bindPoint));
         }
     } else {
-        skip |= LogError("VUID-vkGetDataGraphPipelineSessionMemoryRequirementsARM-bindPoint-09784", device,
+        skip |= LogError("VUID-vkGetDataGraphPipelineSessionMemoryRequirementsARM-bindPoint-09784", pInfo->session,
                          pinfo_loc.dot(Field::bindPoint), "(%s) not found in session memory requirements",
                          string_VkDataGraphPipelineSessionBindPointARM(pInfo->bindPoint));
     }
@@ -974,9 +973,9 @@ bool CoreChecks::ValidateOpticalFlowImageLayouts(const LastBound& last_bound_sta
                     if (enabled_features.unifiedImageLayouts) {
                         ss << ", nor is VK_IMAGE_LAYOUT_GENERAL.";
                     }
-                    skip |=
-                        LogError("VUID-vkCmdDispatchDataGraphARM-nodeType-09981",
-                                 LogObjectList(obj_list, ds_slot.ds_state->VkHandle()), error_obj.location, "%s", ss.str().c_str());
+                    skip |= LogError("VUID-vkCmdDispatchDataGraphARM-nodeType-09981",
+                                     LogObjectList(obj_list, ds_slot.ds_state->VkHandle(), image_descriptor->GetImageView()),
+                                     error_obj.location, "%s", ss.str().c_str());
                 }
             }
         }
@@ -1024,7 +1023,8 @@ bool CoreChecks::PreCallValidateCmdDispatchDataGraphARM(VkCommandBuffer commandB
     const VkPipeline cb_pipeline = last_bound_state.pipeline_state->VkHandle();
     if (session_state.create_info.dataGraphPipeline != cb_pipeline) {
         skip |= LogError(
-            "VUID-vkCmdDispatchDataGraphARM-dataGraphPipeline-09951", objlist, error_obj.location,
+            "VUID-vkCmdDispatchDataGraphARM-dataGraphPipeline-09951",
+            LogObjectList(objlist, cb_pipeline, session_state.create_info.dataGraphPipeline), error_obj.location,
             "The pipeline bound to the command buffer (%s) is different from the pipeline bound to the session (%s); session %s.",
             FormatHandle(cb_pipeline).c_str(), FormatHandle(session_state.create_info.dataGraphPipeline).c_str(),
             FormatHandle(session_state).c_str());

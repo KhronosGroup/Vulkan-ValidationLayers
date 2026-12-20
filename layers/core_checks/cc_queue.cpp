@@ -99,7 +99,8 @@ struct CommandBufferSubmitState {
                 barrier.srcQueueFamilyIndex != VK_QUEUE_FAMILY_IGNORED && barrier.dstQueueFamilyIndex != VK_QUEUE_FAMILY_IGNORED &&
                 barrier.srcQueueFamilyIndex != queue_state.queue_family_index &&
                 barrier.dstQueueFamilyIndex != queue_state.queue_family_index) {
-                skip |= core.LogError("VUID-VkTensorMemoryBarrierARM-tensor-09757", cb_state.Handle(), loc,
+                const LogObjectList objlist(cb_state.Handle(), barrier.tensor, queue_state.Handle());
+                skip |= core.LogError("VUID-VkTensorMemoryBarrierARM-tensor-09757", objlist, loc,
                                       "Tensor (%s) used in barrier has sharing mode VK_SHARING_MODE_EXCLUSIVE but neither "
                                       "srcQueueFamilyIndex (%" PRIu32 ") nor dstQueueFamilyIndex (%" PRIu32
                                       ") is VK_QUEUE_FAMILY_IGNORED or "
@@ -300,9 +301,10 @@ bool CoreChecks::ValidateRenderPassStripeSubmitInfo(VkQueue queue, const vvl::Co
         ASSERT_AND_CONTINUE(semaphore_state);
         if (semaphore_state->type != VK_SEMAPHORE_TYPE_BINARY) {
             objlist.add(semaphore);
-            skip |= LogError("VUID-VkRenderPassStripeSubmitInfoARM-semaphore-09447", objlist,
-                             loc.pNext(Struct::VkRenderPassStripeSubmitInfoARM, Field::pStripeSemaphoreInfos, count),
-                             "is not a VK_SEMAPHORE_TYPE_BINARY.");
+            skip |= LogError(
+                "VUID-VkRenderPassStripeSubmitInfoARM-semaphore-09447", objlist,
+                loc.pNext(Struct::VkRenderPassStripeSubmitInfoARM, Field::pStripeSemaphoreInfos, count).dot(Field::semaphore),
+                "is not a VK_SEMAPHORE_TYPE_BINARY.");
             break;
         }
     }
@@ -380,19 +382,20 @@ bool CoreChecks::PreCallValidateQueueSubmit2(VkQueue queue, uint32_t submitCount
             if (suspended_render_pass_instance &&
                 HasActionOrSyncCommandBeforeBeginRendering(cb_state->first_action_or_sync_command)) {
                 skip |= LogError("VUID-VkSubmitInfo2-commandBuffer-06011", queue, submit_loc,
-                                 "has a suspended render pass instance, but pCommandBuffers[%" PRIu32
+                                 "has a suspended render pass instance, but pCommandBufferInfos[%" PRIu32
                                  "] records %s before that instance is resumed.",
                                  i, vvl::String(cb_state->first_action_or_sync_command));
             }
             if (suspended_render_pass_instance && cb_state->has_render_pass_instance && !cb_state->resumes_render_pass_instance) {
                 skip |= LogError("VUID-VkSubmitInfo2-commandBuffer-06012", queue, submit_loc,
-                                 "has a suspended render pass instance, but pCommandBuffers[%" PRIu32
+                                 "has a suspended render pass instance, but pCommandBufferInfos[%" PRIu32
                                  "] has its own render pass instance that does not resume it.",
                                  i);
             }
             if (cb_state->resumes_render_pass_instance) {
                 if (!suspended_render_pass_instance) {
-                    skip |= LogError("VUID-VkSubmitInfo2-commandBuffer-06192", queue, cb_loc,
+                    const LogObjectList objlist(cb_state->Handle(), queue);
+                    skip |= LogError("VUID-VkSubmitInfo2-commandBuffer-06192", objlist, cb_loc,
                                      "resumes a render pass instance, but there is no suspended render pass instance.");
                 }
             }

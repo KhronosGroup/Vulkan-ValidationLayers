@@ -42,7 +42,7 @@ TEST_F(NegativePipeline, NotBound) {
 TEST_F(NegativePipeline, WrongBindPointGraphics) {
     TEST_DESCRIPTION("Bind a compute pipeline in the graphics bind point");
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdBindPipeline-pipelineBindPoint-00779");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdBindPipeline-pipelineBindPoint-00780");
 
     RETURN_IF_SKIP(Init());
     InitRenderTarget();
@@ -88,7 +88,7 @@ TEST_F(NegativePipeline, BasicCompute) {
 TEST_F(NegativePipeline, WrongBindPointCompute) {
     TEST_DESCRIPTION("Bind a graphics pipeline in the compute bind point");
 
-    m_errorMonitor->SetDesiredError("VUID-vkCmdBindPipeline-pipelineBindPoint-00780");
+    m_errorMonitor->SetDesiredError("VUID-vkCmdBindPipeline-pipelineBindPoint-00779");
 
     RETURN_IF_SKIP(Init());
     InitRenderTarget();

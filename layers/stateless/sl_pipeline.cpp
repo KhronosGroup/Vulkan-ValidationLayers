@@ -1443,7 +1443,7 @@ bool Device::ValidateGraphicsPipelineViewportState(const Context& context, const
         if (!has_dynamic_viewport && viewport_state.pViewports) {
             for (uint32_t viewport_i = 0; viewport_i < viewport_state.viewportCount; ++viewport_i) {
                 const auto& viewport = viewport_state.pViewports[viewport_i];  // will crash on invalid ptr
-                skip |= ValidateViewport(viewport, VkCommandBuffer(0), viewport_loc.dot(Field::pViewports, viewport_i));
+                skip |= ValidateViewport(viewport, LogObjectList(device), viewport_loc.dot(Field::pViewports, viewport_i));
             }
         }
 

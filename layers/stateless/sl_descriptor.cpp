@@ -99,18 +99,19 @@ bool Device::ValidateCoarseSampleOrderCustomNV(const VkCoarseSampleOrderCustomNV
     std::bitset<64> sample_locations_mask = 0;
     for (uint32_t i = 0; i < order.sampleLocationCount; ++i) {
         const VkCoarseSampleLocationNV* sample_loc = &order.pSampleLocations[i];
+        const Location sample_location_loc = order_loc.dot(Field::pSampleLocations, i);
         if (sample_loc->pixelX >= sample_order_info->width) {
-            skip |= LogError("VUID-VkCoarseSampleLocationNV-pixelX-02078", device, order_loc,
+            skip |= LogError("VUID-VkCoarseSampleLocationNV-pixelX-02078", device, sample_location_loc.dot(Field::pixelX),
                              "pixelX (%" PRIu32 ") must be less than the width (in pixels) of the fragment (%" PRIu32 ").",
                              sample_loc->pixelX, sample_order_info->width);
         }
         if (sample_loc->pixelY >= sample_order_info->height) {
-            skip |= LogError("VUID-VkCoarseSampleLocationNV-pixelY-02079", device, order_loc,
+            skip |= LogError("VUID-VkCoarseSampleLocationNV-pixelY-02079", device, sample_location_loc.dot(Field::pixelY),
                              "pixelY (%" PRIu32 ") must be less than the height (in pixels) of the fragment (%" PRIu32 ").",
                              sample_loc->pixelY, sample_order_info->height);
         }
         if (sample_loc->sample >= order.sampleCount) {
-            skip |= LogError("VUID-VkCoarseSampleLocationNV-sample-02080", device, order_loc,
+            skip |= LogError("VUID-VkCoarseSampleLocationNV-sample-02080", device, sample_location_loc.dot(Field::sample),
                              "sample (%" PRIu32
                              ") must be less than the number of coverage samples in each pixel belonging to the fragment (%" PRIu32
                              ").",
@@ -658,12 +659,12 @@ bool Device::ValidateDescriptorSetLayoutCreateInfo(const VkDescriptorSetLayoutCr
             if (binding.descriptorType == VK_DESCRIPTOR_TYPE_MUTABLE_EXT) {
                 if (mutable_descriptor_type) {
                     if (i >= mutable_descriptor_type->mutableDescriptorTypeListCount) {
-                        skip |= LogError(
-                            "VUID-VkDescriptorSetLayoutCreateInfo-pBindings-07303", device,
-                            binding_loc.pNext(Struct::VkMutableDescriptorTypeCreateInfoEXT, Field::mutableDescriptorTypeListCount),
-                            "(%" PRIu32 ") is less than or equal to %" PRIu32 ", but pBindings[%" PRIu32
-                            "].descriptorType is VK_DESCRIPTOR_TYPE_MUTABLE_EXT",
-                            mutable_descriptor_type->mutableDescriptorTypeListCount, i, i);
+                        skip |= LogError("VUID-VkDescriptorSetLayoutCreateInfo-pBindings-07303", device,
+                                         create_info_loc.pNext(Struct::VkMutableDescriptorTypeCreateInfoEXT,
+                                                               Field::mutableDescriptorTypeListCount),
+                                         "(%" PRIu32 ") is less than or equal to %" PRIu32 ", but pBindings[%" PRIu32
+                                         "].descriptorType is VK_DESCRIPTOR_TYPE_MUTABLE_EXT",
+                                         mutable_descriptor_type->mutableDescriptorTypeListCount, i, i);
                     }
                 } else {
                     skip |= LogError("VUID-VkDescriptorSetLayoutCreateInfo-pBindings-07303", device,
@@ -1110,35 +1111,38 @@ bool Device::manual_PreCallValidateCreateSamplerYcbcrConversion(VkDevice device,
     // XChroma Subsampled is same as "the format has a _422 or _420 suffix" from spec
     if (vkuFormatIsXChromaSubsampled(format) == true) {
         if ((components.g != VK_COMPONENT_SWIZZLE_G) && (components.g != VK_COMPONENT_SWIZZLE_IDENTITY)) {
-            skip |= LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02581", device, create_info_loc,
-                             "When using a XChroma subsampled format (%s) the components.g (%s) needs to be VK_COMPONENT_SWIZZLE_G "
-                             "or VK_COMPONENT_SWIZZLE_IDENTITY.",
-                             string_VkFormat(format), string_VkComponentSwizzle(components.g));
+            skip |=
+                LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02581", device, create_info_loc,
+                         "When using an XChroma subsampled format (%s) the components.g (%s) needs to be VK_COMPONENT_SWIZZLE_G "
+                         "or VK_COMPONENT_SWIZZLE_IDENTITY.",
+                         string_VkFormat(format), string_VkComponentSwizzle(components.g));
         }
 
         if ((components.a != VK_COMPONENT_SWIZZLE_A) && (components.a != VK_COMPONENT_SWIZZLE_IDENTITY) &&
             (components.a != VK_COMPONENT_SWIZZLE_ONE) && (components.a != VK_COMPONENT_SWIZZLE_ZERO)) {
             skip |=
                 LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02582", device, create_info_loc,
-                         "When using a XChroma subsampled format (%s) the components.a (%s) needs to be VK_COMPONENT_SWIZZLE_A or "
+                         "When using an XChroma subsampled format (%s) the components.a (%s) needs to be VK_COMPONENT_SWIZZLE_A or "
                          "VK_COMPONENT_SWIZZLE_IDENTITY or VK_COMPONENT_SWIZZLE_ONE or VK_COMPONENT_SWIZZLE_ZERO.",
                          string_VkFormat(format), string_VkComponentSwizzle(components.a));
         }
 
         if ((components.r != VK_COMPONENT_SWIZZLE_R) && (components.r != VK_COMPONENT_SWIZZLE_IDENTITY) &&
             (components.r != VK_COMPONENT_SWIZZLE_B)) {
-            skip |= LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02583", device, create_info_loc,
-                             "When using a XChroma subsampled format (%s) the components.r (%s) needs to be VK_COMPONENT_SWIZZLE_R "
-                             "or VK_COMPONENT_SWIZZLE_IDENTITY or VK_COMPONENT_SWIZZLE_B.",
-                             string_VkFormat(format), string_VkComponentSwizzle(components.r));
+            skip |=
+                LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02583", device, create_info_loc,
+                         "When using an XChroma subsampled format (%s) the components.r (%s) needs to be VK_COMPONENT_SWIZZLE_R "
+                         "or VK_COMPONENT_SWIZZLE_IDENTITY or VK_COMPONENT_SWIZZLE_B.",
+                         string_VkFormat(format), string_VkComponentSwizzle(components.r));
         }
 
         if ((components.b != VK_COMPONENT_SWIZZLE_B) && (components.b != VK_COMPONENT_SWIZZLE_IDENTITY) &&
             (components.b != VK_COMPONENT_SWIZZLE_R)) {
-            skip |= LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02584", device, create_info_loc,
-                             "When using a XChroma subsampled format (%s) the components.b (%s) needs to be VK_COMPONENT_SWIZZLE_B "
-                             "or VK_COMPONENT_SWIZZLE_IDENTITY or VK_COMPONENT_SWIZZLE_R.",
-                             string_VkFormat(format), string_VkComponentSwizzle(components.b));
+            skip |=
+                LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02584", device, create_info_loc,
+                         "When using an XChroma subsampled format (%s) the components.b (%s) needs to be VK_COMPONENT_SWIZZLE_B "
+                         "or VK_COMPONENT_SWIZZLE_IDENTITY or VK_COMPONENT_SWIZZLE_R.",
+                         string_VkFormat(format), string_VkComponentSwizzle(components.b));
         }
 
         // If one is identity, both need to be
@@ -1147,7 +1151,7 @@ bool Device::manual_PreCallValidateCreateSamplerYcbcrConversion(VkDevice device,
         if ((r_identity != b_identity) && ((r_identity == true) || (b_identity == true))) {
             skip |=
                 LogError("VUID-VkSamplerYcbcrConversionCreateInfo-components-02585", device, create_info_loc,
-                         "When using a XChroma subsampled format (%s) if either the components.r (%s) or components.b (%s) "
+                         "When using an XChroma subsampled format (%s) if either the components.r (%s) or components.b (%s) "
                          "are an identity swizzle, then both need to be an identity swizzle.",
                          string_VkFormat(format), string_VkComponentSwizzle(components.r), string_VkComponentSwizzle(components.b));
         }
@@ -1160,14 +1164,14 @@ bool Device::manual_PreCallValidateCreateSamplerYcbcrConversion(VkDevice device,
             components.b == VK_COMPONENT_SWIZZLE_ZERO) {
             skip |= LogError(vuid, device, create_info_loc,
                              "The ycbcrModel (%s) is not VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY so the r, g, and b in "
-                             "pCreateInfo->components can't all be VK_COMPONENT_SWIZZLE_ZERO\n%s",
+                             "pCreateInfo->components can't be VK_COMPONENT_SWIZZLE_ZERO\n%s",
                              string_VkSamplerYcbcrModelConversion(pCreateInfo->ycbcrModel),
                              string_VkComponentMapping(components).c_str());
         } else if (components.r == VK_COMPONENT_SWIZZLE_ONE || components.g == VK_COMPONENT_SWIZZLE_ONE ||
                    components.b == VK_COMPONENT_SWIZZLE_ONE) {
             skip |= LogError(vuid, device, create_info_loc,
                              "The ycbcrModel (%s) is not VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY so the r, g, and b in "
-                             "pCreateInfo->components can't all be VK_COMPONENT_SWIZZLE_ONE\n%s",
+                             "pCreateInfo->components can't be VK_COMPONENT_SWIZZLE_ONE\n%s",
                              string_VkSamplerYcbcrModelConversion(pCreateInfo->ycbcrModel),
                              string_VkComponentMapping(components).c_str());
         }
@@ -1185,16 +1189,16 @@ bool Device::manual_PreCallValidateCreateSamplerYcbcrConversion(VkDevice device,
             // in the VkExternalFormatANDROID and will get an error below which will not be obvious what is going on.
             skip |= LogError(vuid, device, create_info_loc,
                              "The ycbcrModel (%s) is not VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY and pCreateInfo->format is "
-                             "VK_FORMAT_UNDEFINED. Either you forgot to set the format here or if you are trying to use an "
-                             "external format, and forgot to pass in VkExternalFormatANDROID (or equivalent) into the "
-                             "pCreateInfo->pNext chain as this check doesn't apply for if externalFormat is non-zero.",
+                             "VK_FORMAT_UNDEFINED. Either you forgot to set the format here, or you are trying to use an "
+                             "external format and forgot to pass in VkExternalFormatANDROID (or equivalent) into the "
+                             "pCreateInfo->pNext chain, as this check doesn't apply if externalFormat is non-zero.",
                              string_VkSamplerYcbcrModelConversion(pCreateInfo->ycbcrModel));
 
         } else if ((component_count < 4) && ((components.r == VK_COMPONENT_SWIZZLE_A) || (components.g == VK_COMPONENT_SWIZZLE_A) ||
                                              (components.b == VK_COMPONENT_SWIZZLE_A))) {
             skip |= LogError(vuid, device, create_info_loc,
                              "The ycbcrModel (%s) is not VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY so the r, g, and b in "
-                             "pCreateInfo->components can't all be VK_COMPONENT_SWIZZLE_A because %s only has %" PRIu32
+                             "pCreateInfo->components can't be VK_COMPONENT_SWIZZLE_A because %s only has %" PRIu32
                              " components (not 4) so the 'a' component is invalid\n%s",
                              string_VkSamplerYcbcrModelConversion(pCreateInfo->ycbcrModel), string_VkFormat(format),
                              component_count, string_VkComponentMapping(components).c_str());
@@ -1204,7 +1208,7 @@ bool Device::manual_PreCallValidateCreateSamplerYcbcrConversion(VkDevice device,
             skip |= LogError(
                 vuid, device, create_info_loc,
                 "The ycbcrModel (%s) is not VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY so the r, g, and b in "
-                "pCreateInfo->components can't all be VK_COMPONENT_SWIZZLE_B because %s only has %" PRIu32
+                "pCreateInfo->components can't be VK_COMPONENT_SWIZZLE_B because %s only has %" PRIu32
                 " components (not 3 or 4) so the 'b' component is invalid\n%s%s",
                 string_VkSamplerYcbcrModelConversion(pCreateInfo->ycbcrModel), string_VkFormat(format), component_count,
                 string_VkComponentMapping(components).c_str(),
@@ -1217,7 +1221,7 @@ bool Device::manual_PreCallValidateCreateSamplerYcbcrConversion(VkDevice device,
             skip |= LogError(
                 vuid, device, create_info_loc,
                 "The ycbcrModel (%s) is not VK_SAMPLER_YCBCR_MODEL_CONVERSION_RGB_IDENTITY so the r, g, and b in "
-                "pCreateInfo->components can't all be VK_COMPONENT_SWIZZLE_G because %s only has %" PRIu32
+                "pCreateInfo->components can't be VK_COMPONENT_SWIZZLE_G because %s only has %" PRIu32
                 " components (not 2, 3 or 4) so the 'g' component is invalid\n%s%s",
                 string_VkSamplerYcbcrModelConversion(pCreateInfo->ycbcrModel), string_VkFormat(format), component_count,
                 string_VkComponentMapping(components).c_str(),
@@ -1354,7 +1358,7 @@ bool Device::manual_PreCallValidateGetDescriptorEXT(VkDevice device, const VkDes
     if (tensor_struct) {
         if (!enabled_features.nullDescriptor && tensor_struct->tensorView == VK_NULL_HANDLE) {
             skip |= LogError("VUID-VkDescriptorGetTensorInfoARM-nullDescriptor-09899", device,
-                             error_obj.location.pNext(Struct::VkDescriptorGetTensorInfoARM, Field::tensorView),
+                             descriptor_info_loc.pNext(Struct::VkDescriptorGetTensorInfoARM, Field::tensorView),
                              "is VK_NULL_HANDLE and the nullDescriptor feature is not enabled.");
         }
     }

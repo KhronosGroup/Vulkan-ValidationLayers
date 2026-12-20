@@ -38,7 +38,7 @@ bool CoreChecks::PreCallValidateCreateMicromapEXT(VkDevice device, const VkMicro
                          string_VkBufferCreateFlags(buffer_state->GetFlags()).c_str());
     }
     if (pCreateInfo->offset + pCreateInfo->size > buffer_state->GetSize()) {
-        skip |= LogError("VUID-VkMicromapCreateInfoEXT-offset-07437", buffer_state->Handle(), buffer_loc.dot(Field::offset),
+        skip |= LogError("VUID-VkMicromapCreateInfoEXT-offset-07437", buffer_state->Handle(), create_info_loc.dot(Field::offset),
                          "(%" PRIu64 ") + size (%" PRIu64 ") must not be greater than the size of the buffer (%" PRIu64 ").",
                          pCreateInfo->offset, pCreateInfo->size, buffer_state->GetSize());
     }

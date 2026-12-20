@@ -168,7 +168,7 @@ bool CoreChecks::ValidateRayTracingPipeline(const vvl::Pipeline& pipeline,
         skip |= LogError(
             "VUID-VkRayTracingPipelineCreateInfoKHR-layout-12402", pipeline_layout->Handle(), create_info_loc.dot(Field::layout),
             "was created with VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT (which is only designed for graphics pipeline "
-            "Libraries).");
+            "libraries).");
     }
     return skip;
 }
@@ -311,8 +311,9 @@ bool CoreChecks::ValidateRayTracingPipelineLibrary(const vvl::Pipeline& pipeline
             if (pipeline_layout && lib_pipeline_layout) {
                 std::string err_msg;
                 if (!VerifyPipelineLayoutCompatibility(*pipeline_layout, *lib_pipeline_layout, err_msg)) {
-                    skip |= LogError("VUID-VkRayTracingPipelineCreateInfoKHR-pLibraryInfo-03592", lib->Handle(), library_loc,
-                                     " has a pipeline layout (%s) incompatible with %s (%s).\n%s",
+                    const LogObjectList objlist(lib->Handle(), lib_pipeline_layout->Handle(), pipeline_layout->Handle());
+                    skip |= LogError("VUID-VkRayTracingPipelineCreateInfoKHR-pLibraryInfo-03592", objlist, library_loc,
+                                     "has a pipeline layout (%s) incompatible with %s (%s).\n%s",
                                      FormatHandle(lib_pipeline_layout->VkHandle()).c_str(),
                                      create_info_loc.dot(Field::layout).Fields().c_str(),
                                      FormatHandle(pipeline_layout->VkHandle()).c_str(), err_msg.c_str());
@@ -380,8 +381,8 @@ bool CoreChecks::ValidateRayTracingPipelineLibrary(const vvl::Pipeline& pipeline
                 skip |= LogError("VUID-VkRayTracingPipelineCreateInfoKHR-flags-03594", lib->Handle(), library_loc,
                                  "was created with %s, which is missing "
                                  "VK_PIPELINE_CREATE_RAY_TRACING_SHADER_GROUP_HANDLE_CAPTURE_REPLAY_BIT_KHR included in %s (%s).",
-                                 string_VkPipelineCreateFlags2(pipeline_create_flags).c_str(), flags_loc.Fields().c_str(),
-                                 string_VkPipelineCreateFlags2(lib->create_flags).c_str());
+                                 string_VkPipelineCreateFlags2(lib->create_flags).c_str(), flags_loc.Fields().c_str(),
+                                 string_VkPipelineCreateFlags2(pipeline_create_flags).c_str());
             }
         }
     }

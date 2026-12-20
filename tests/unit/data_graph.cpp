@@ -3128,7 +3128,9 @@ TEST_F(NegativeDataGraph, ProtectedSessionWithNeuralStatistics) {
     vvl::PnextChainAdd(&helper.pipeline_ci_, &ne_stats_info);
     helper.CreateDataGraphPipeline();
 
-    VkDataGraphPipelineSessionCreateInfoARM session_ci = vku::InitStructHelper();
+    VkDataGraphPipelineSessionNeuralStatisticsCreateInfoARM session_ne_stats_info = vku::InitStructHelper();
+    session_ne_stats_info.mode = VkNeuralAcceleratorStatisticsModeARM::VK_NEURAL_ACCELERATOR_STATISTICS_MODE_STATISTICS0_ARM;
+    VkDataGraphPipelineSessionCreateInfoARM session_ci = vku::InitStructHelper(&session_ne_stats_info);
     session_ci.dataGraphPipeline = helper;
     session_ci.flags = VK_DATA_GRAPH_PIPELINE_SESSION_CREATE_PROTECTED_BIT_ARM;
 
