@@ -25,7 +25,7 @@
 #include "gpuav/shaders/setup/acceleration_structure_gpu_state_update.h"
 #include "gpuav/shaders/instrumentation/bound_descriptor_sets.h"
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) buffer BoundDescriptorSetsBuffer {
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorIndexingOOB, scalar) readonly buffer BoundDescriptorSetsBuffer {
     BoundDescriptorSetsSSBO gpuav;
 };
 
