@@ -225,6 +225,8 @@ bool BestPractices::ValidateAccessLayoutCombination(const Location& loc, VkImage
             return false;
     }
 
+    // MEMORY_READ/WRITE are always valid and mean "all read/write accesses valid where used"
+    allowed |= VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
     const VkAccessFlags2 unexpected = access & ~allowed;
     if (unexpected != 0) {
         const Location access_loc = loc.dot(is_src ? Field::srcAccessMask : Field::dstAccessMask);
