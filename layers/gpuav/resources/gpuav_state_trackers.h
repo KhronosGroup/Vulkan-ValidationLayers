@@ -426,33 +426,33 @@ class AccelerationStructureKHRSubState : public vvl::AccelerationStructureKHRSub
     DescriptorId Id() const { return id_tracker ? id_tracker->id : 0; }
     std::optional<DescriptorIdTracker> id_tracker;
 
-    struct BuildStateGpuBuffers {
-        std::vector<vko::BufferRange<vko::Array<float>>> geometries_x_component_copies;
+    struct GeometriesSnapshots {
+        std::vector<vko::BufferRange<vko::Array<float>>> x_components_copies;
         std::vector<vko::BufferRange<vko::Array<uint8_t>>> index_buffer_copies;
-        vko::BufferRange<shader::AccelerationStructureGeometriesGPU> build_cmd_copy;
+        vko::BufferRange<shader::AccelerationStructureGeometriesGPU> as_geometries_copy;
     };
 
     struct LockedBuildStateGpuBuffers {
         std::unique_lock<std::mutex> lock;
-        const BuildStateGpuBuffers& buffers;
+        const GeometriesSnapshots& snapshots;
     };
 
     // Just in charge of allocating large enough GPU buffers and recycling the old ones.
     // Does not try to actually update them with relevant data.
     // For now GPU buffers may be allocated on both "Build" and "Update" builds, not just on "Build".
     // Done to account for deserialized builds.
-    LockedBuildStateGpuBuffers AllocateBuildStateGpuBuffer(const VkAccelerationStructureBuildGeometryInfoKHR& build_info,
-                                                           const VkAccelerationStructureBuildRangeInfoKHR* build_range_infos);
+    LockedBuildStateGpuBuffers AllocateBuildStateGpuBuffers(const VkAccelerationStructureBuildGeometryInfoKHR& build_info,
+                                                            const VkAccelerationStructureBuildRangeInfoKHR* build_range_infos);
 
     vko::BufferRange<vko::GpuPointer<shader::AccelerationStructureGeometriesGPU>> last_build_as_geometries_gpu_ptr;
     vko::BufferRange<shader::AccelerationStructureGpuState> gpu_state;
 
   private:
     Validator& validator;
-    std::mutex build_state_gpu_mutex;
-    BuildStateGpuBuffers build_state_gpu_buffers;
-    std::vector<vko::BufferRange<vko::Array<uint8_t>>> retired_build_buffers;
-    std::vector<vko::BufferRange<vko::Array<float>>> retired_geometries_x_component_copies;
+    std::mutex build_state_gpu_buffers_mutex;
+    GeometriesSnapshots build_state_gpu_buffers;
+    std::vector<vko::BufferRange<vko::Array<uint8_t>>> retired_index_buffer_copies;
+    std::vector<vko::BufferRange<vko::Array<float>>> retired_x_components_copies;
     std::vector<vko::BufferRange<shader::AccelerationStructureGeometriesGPU>> retired_as_geometries_copies;
 };
 static inline AccelerationStructureKHRSubState &SubState(vvl::AccelerationStructureKHR &obj) {

@@ -870,28 +870,28 @@ AccelerationStructureKHRSubState::AccelerationStructureKHRSubState(Validator& va
     last_build_as_geometries_gpu_ptr.Clear();
 }
 
-AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructureKHRSubState::AllocateBuildStateGpuBuffer(
+AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructureKHRSubState::AllocateBuildStateGpuBuffers(
     const VkAccelerationStructureBuildGeometryInfoKHR& build_info,
     const VkAccelerationStructureBuildRangeInfoKHR* build_range_infos) {
-    std::unique_lock<std::mutex> lock(build_state_gpu_mutex);
+    std::unique_lock<std::mutex> lock(build_state_gpu_buffers_mutex);
 
     if (!validator.gpuav_settings.ray_tracing_buffers_consistency ||
         build_info.mode != VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR) {
         return {std::move(lock), build_state_gpu_buffers};
     }
 
-    const VkDeviceSize build_cmd_copy_size = shader::AccelerationStructureGeometriesGPU::ByteSize(build_info.geometryCount);
+    const VkDeviceSize as_geometries_copy_size = shader::AccelerationStructureGeometriesGPU::ByteSize(build_info.geometryCount);
 
-    if (build_state_gpu_buffers.build_cmd_copy.byte_size < build_cmd_copy_size) {
-        retired_as_geometries_copies.emplace_back(build_state_gpu_buffers.build_cmd_copy);
-        build_state_gpu_buffers.build_cmd_copy =
+    if (build_state_gpu_buffers.as_geometries_copy.byte_size < as_geometries_copy_size) {
+        retired_as_geometries_copies.emplace_back(build_state_gpu_buffers.as_geometries_copy);
+        build_state_gpu_buffers.as_geometries_copy =
             validator.gpu_resources_manager_.GetArrayBufferRange<shader::AccelerationStructureGeometriesGPU>(
                 vko::BufferCacheType::DeviceLocal, build_info.geometryCount);
     }
 
     if ((build_info.flags & VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR)) {
-        build_state_gpu_buffers.geometries_x_component_copies.resize(
-            std::max(build_state_gpu_buffers.geometries_x_component_copies.size(), size_t(build_info.geometryCount)));
+        build_state_gpu_buffers.x_components_copies.resize(
+            std::max(build_state_gpu_buffers.x_components_copies.size(), size_t(build_info.geometryCount)));
         build_state_gpu_buffers.index_buffer_copies.resize(
             std::max(build_state_gpu_buffers.index_buffer_copies.size(), size_t(build_info.geometryCount)));
 
@@ -899,7 +899,7 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
             const VkAccelerationStructureGeometryKHR& geom = rt::GetGeometry(build_info, geom_i);
 
             {
-                const VkDeviceSize geometry_x_component_copy_count = [&]() -> VkDeviceSize {
+                const VkDeviceSize x_components_copy_count = [&]() -> VkDeviceSize {
                     if (geom.geometryType == VK_GEOMETRY_TYPE_TRIANGLES_KHR &&
                         geom.geometry.triangles.vertexFormat == VK_FORMAT_R32G32B32_SFLOAT) {
                         return geom.geometry.triangles.maxVertex + 1;
@@ -909,12 +909,11 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                     return 0;
                 }();
 
-                vko::BufferRange<vko::Array<float>>& stored_geom_x_copy =
-                    build_state_gpu_buffers.geometries_x_component_copies[geom_i];
-                if (stored_geom_x_copy.byte_size < geometry_x_component_copy_count * sizeof(float)) {
-                    retired_geometries_x_component_copies.emplace_back(stored_geom_x_copy);
-                    stored_geom_x_copy = validator.gpu_resources_manager_.GetArrayBufferRange<vko::Array<float>>(
-                        vko::BufferCacheType::DeviceLocal, geometry_x_component_copy_count);
+                vko::BufferRange<vko::Array<float>>& stored_x_components_copy = build_state_gpu_buffers.x_components_copies[geom_i];
+                if (stored_x_components_copy.byte_size < x_components_copy_count * sizeof(float)) {
+                    retired_x_components_copies.emplace_back(stored_x_components_copy);
+                    stored_x_components_copy = validator.gpu_resources_manager_.GetArrayBufferRange<vko::Array<float>>(
+                        vko::BufferCacheType::DeviceLocal, x_components_copy_count);
                 }
             }
 
@@ -932,7 +931,7 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                 vko::BufferRange<vko::Array<uint8_t>>& stored_index_buffer_copy =
                     build_state_gpu_buffers.index_buffer_copies[geom_i];
                 if (stored_index_buffer_copy.byte_size < index_buffer_copy_size) {
-                    retired_build_buffers.emplace_back(stored_index_buffer_copy);
+                    retired_index_buffer_copies.emplace_back(stored_index_buffer_copy);
                     stored_index_buffer_copy = validator.gpu_resources_manager_.GetArrayBufferRange<vko::Array<uint8_t>>(
                         vko::BufferCacheType::DeviceLocal, index_buffer_copy_size);
                 }
@@ -946,12 +945,12 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
 void AccelerationStructureKHRSubState::Destroy() {
     id_tracker.reset();
 
-    if (build_state_gpu_buffers.build_cmd_copy.Valid()) {
+    if (build_state_gpu_buffers.as_geometries_copy.Valid()) {
         validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal,
-                                                           build_state_gpu_buffers.build_cmd_copy);
+                                                           build_state_gpu_buffers.as_geometries_copy);
     }
 
-    for (vko::BufferRange<vko::Array<float>>& br : build_state_gpu_buffers.geometries_x_component_copies) {
+    for (vko::BufferRange<vko::Array<float>>& br : build_state_gpu_buffers.x_components_copies) {
         if (br.Valid()) {
             validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
@@ -963,13 +962,13 @@ void AccelerationStructureKHRSubState::Destroy() {
         }
     }
 
-    for (vko::BufferRange<vko::Array<uint8_t>>& br : retired_build_buffers) {
+    for (vko::BufferRange<vko::Array<uint8_t>>& br : retired_index_buffer_copies) {
         if (br.Valid()) {
             validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
     }
 
-    for (vko::BufferRange<vko::Array<float>>& br : retired_geometries_x_component_copies) {
+    for (vko::BufferRange<vko::Array<float>>& br : retired_x_components_copies) {
         if (br.Valid()) {
             validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }

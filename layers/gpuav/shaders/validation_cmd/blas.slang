@@ -90,22 +90,22 @@ struct VkAabbPositionsKHR {
 void main(uint3 thread_id: SV_DispatchThreadID) {
     const uint gid = thread_id.x;
 
-    const uint error_info_i = pc.as_geometry_gpu->error_info_i;
-    const uint primitive_count = pc.as_geometry_gpu->primitive_count;
+    const uint error_info_i = pc.as_geometry_ptr->error_info_i;
+    const uint primitive_count = pc.as_geometry_ptr->primitive_count;
 
     if (pc.validation_mode == kBLASValidationMode_triangles_indices) {
         if (gid >= (3 * primitive_count)) {
             return;
         }
 
-        uint64_t indices = pc.as_geometry_gpu->index_buffer;
+        uint64_t indices = pc.as_geometry_ptr->index_buffer;
         if (indices == 0) {
             return;
         }
-        const uint index_type = pc.as_geometry_gpu->index_type;
-        const uint primitive_offset = pc.as_geometry_gpu->primitive_offset;
-        const uint first_vertex = pc.as_geometry_gpu->first_vertex;
-        const uint max_vertex = pc.as_geometry_gpu->max_vertex;
+        const uint index_type = pc.as_geometry_ptr->index_type;
+        const uint primitive_offset = pc.as_geometry_ptr->primitive_offset;
+        const uint first_vertex = pc.as_geometry_ptr->first_vertex;
+        const uint max_vertex = pc.as_geometry_ptr->max_vertex;
 
         const uint fetched_index = LoadIndex(indices, index_type, primitive_offset, gid);
         if (max_vertex < (first_vertex + fetched_index)) {
@@ -134,27 +134,27 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
 
-        const uint geom_i = pc.as_geometry_gpu->geometry_i;
+        const uint geom_i = pc.as_geometry_ptr->geometry_i;
 
         if (geom_i >= last_build->count) {
             return;
         }
 
-        if (last_build->array[geom_i].geometry_type != pc.as_geometry_gpu->geometry_type) {
+        if (last_build->array[geom_i].geometry_type != pc.as_geometry_ptr->geometry_type) {
             return;
         }
 
-        if (pc.as_geometry_gpu->vertex_format != VK_FORMAT_R32G32B32_SFLOAT) {
+        if (pc.as_geometry_ptr->vertex_format != VK_FORMAT_R32G32B32_SFLOAT) {
             return;
         }
 
-        if (pc.as_geometry_gpu->geometry_buffer == 0) {
+        if (pc.as_geometry_ptr->geometry_buffer == 0) {
             return;
         }
 
-        uint8_t* last_build_indices = last_build->array[geom_i].index_buffer_copies;
+        uint8_t* last_build_indices = last_build->array[geom_i].index_buffer_copy;
         const uint last_build_index_type = last_build->array[geom_i].index_type;
-        float* last_build_x_components = last_build->array[geom_i].geometry_x_components_copies;
+        float* last_build_x_components = last_build->array[geom_i].x_components_copy;
 
         // No snapshot was taken at build time
         if (last_build_x_components == nullptr) {
@@ -174,21 +174,21 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
 
-        if (fetched_index > pc.as_geometry_gpu->max_vertex) {
+        if (fetched_index > pc.as_geometry_ptr->max_vertex) {
             return;
         }
 
-        const uint64_t update_time_stride = pc.as_geometry_gpu->stride;
+        const uint64_t update_time_stride = pc.as_geometry_ptr->stride;
         uint64_t update_time_vertex_buffer =
-            pc.as_geometry_gpu->geometry_buffer + update_time_stride * pc.as_geometry_gpu->first_vertex;
+            pc.as_geometry_ptr->geometry_buffer + update_time_stride * pc.as_geometry_ptr->first_vertex;
 
-        if (pc.as_geometry_gpu->index_type == VK_INDEX_TYPE_NONE_KHR) {
-            update_time_vertex_buffer = update_time_vertex_buffer + pc.as_geometry_gpu->primitive_offset;
+        if (pc.as_geometry_ptr->index_type == VK_INDEX_TYPE_NONE_KHR) {
+            update_time_vertex_buffer = update_time_vertex_buffer + pc.as_geometry_ptr->primitive_offset;
         }
         const float update_time_vertex_x = LoadVertexX(
             update_time_vertex_buffer,
             update_time_stride, fetched_index,
-            pc.as_geometry_gpu->vertex_format);
+            pc.as_geometry_ptr->vertex_format);
         const bool is_update_time_vertex_nan = isnan(update_time_vertex_x);
 
         const float build_time_vertex_x = last_build_x_components[fetched_index];
@@ -207,14 +207,14 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             return;
         }
 
-        if (pc.as_geometry_gpu->geometry_buffer == 0) {
+        if (pc.as_geometry_ptr->geometry_buffer == 0) {
             return;
         }
 
         const uint64_t aabb_i = gid;
         VkAabbPositionsKHR* aabb = (VkAabbPositionsKHR*)(
-            pc.as_geometry_gpu->geometry_buffer +
-            uint64_t(pc.as_geometry_gpu->primitive_offset) + aabb_i * pc.as_geometry_gpu->stride);
+            pc.as_geometry_ptr->geometry_buffer +
+            uint64_t(pc.as_geometry_ptr->primitive_offset) + aabb_i * pc.as_geometry_ptr->stride);
         if (aabb->minX > aabb->maxX) {
             GpuavLogError4(kErrorGroup_GpuPreBuildAccelerationStructures,
                            kErrorSubCode_PreBuildAccelerationStructures_MinMaxAabb_X,
@@ -241,7 +241,7 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
                            asuint(aabb->maxZ));
         }
 
-        if (pc.as_geometry_gpu->is_update_build != 0) {
+        if (pc.as_geometry_ptr->is_update_build != 0) {
             if (pc.last_build_as_geometries_gpu_ptr == nullptr) {
                 return;
             }
@@ -252,17 +252,17 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
                 return;
             }
 
-            const uint geom_i = pc.as_geometry_gpu->geometry_i;
+            const uint geom_i = pc.as_geometry_ptr->geometry_i;
 
             if (geom_i >= last_build->count) {
                 return;
             }
 
-            if (last_build->array[geom_i].geometry_type != pc.as_geometry_gpu->geometry_type) {
+            if (last_build->array[geom_i].geometry_type != pc.as_geometry_ptr->geometry_type) {
                 return;
             }
 
-            float* last_build_x_components = last_build->array[geom_i].geometry_x_components_copies;
+            float* last_build_x_components = last_build->array[geom_i].x_components_copy;
 
             // No snapshot was taken at build time
             if (last_build_x_components == nullptr) {
@@ -277,8 +277,8 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
             VkAabbPositionsKHR* update_time_aabb = aabb;
             const bool is_update_time_aabb_x_nan = isnan(update_time_aabb->minX);
 
-            const float build_time_vertex_x = last_build_x_components[uint(aabb_i)];
-            const bool is_build_time_aabb_x_nan = isnan(build_time_vertex_x);
+            const float build_time_aabb_x = last_build_x_components[uint(aabb_i)];
+            const bool is_build_time_aabb_x_nan = isnan(build_time_aabb_x);
 
             if (is_update_time_aabb_x_nan != is_build_time_aabb_x_nan) {
                 GpuavLogError4(
@@ -297,8 +297,8 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
         }
 
         VkTransformMatrix* transform = (VkTransformMatrix*)(
-            pc.as_geometry_gpu->transform +
-            pc.as_geometry_gpu->transform_offset);
+            pc.as_geometry_ptr->transform_buffer +
+            pc.as_geometry_ptr->transform_offset);
         const float3x3 transform3x3 = float3x3(
             transform->matrix[0][0], transform->matrix[0][1], transform->matrix[0][2],
             transform->matrix[1][0], transform->matrix[1][1], transform->matrix[1][2],

@@ -36,7 +36,7 @@ struct MemcmpShaderPushData {
 
 struct MemcpyShaderPushData {
     GPU_POINTER(uint8_t, index_buffer_copy);
-    uint64_t update_time_indices;
+    uint64_t build_time_indices;
     uint32_t uvec4_count;
     uint32_t u32_count;
     uint32_t u16_count;
