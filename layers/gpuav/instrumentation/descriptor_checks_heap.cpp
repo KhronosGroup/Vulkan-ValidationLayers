@@ -46,7 +46,8 @@ struct DescriptorChecksHeapCbState {
 // We hope people don't ever use Descriptor Buffer and Heap together or we will have double allocation for no reason
 struct DescriptorChecksHeapHashTable {
     DescriptorChecksHeapHashTable(CommandBufferSubState& cb, VkDeviceSize slot_count) {
-        gpu_slots = cb.gpu_resources_manager.GetDeviceLocalBufferRange<shader::DescriptorHashTableSlots>(slot_count);
+        gpu_slots = cb.gpu_resources_manager.GetArrayBufferRange<shader::DescriptorHashTableSlots>(
+            vko::BufferCacheType::DeviceLocal, slot_count);
     }
     vko::BufferRange<shader::DescriptorHashTableSlots> gpu_slots{};
 };
@@ -77,7 +78,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
 
             if (update_sampler) {
                 dc_cb_state.last_bound_heap_info_sampler =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::BoundHeapInfo>();
+                    cb.gpu_resources_manager.GetBufferRange<shader::BoundHeapInfo>(vko::BufferCacheType::HostCoherent);
                 dc_cb_state.last_bound_heap_info_sampler.Clear();
                 shader::BoundHeapInfo* desc_heap_info = dc_cb_state.last_bound_heap_info_sampler.mapped_ptr;
 
@@ -88,7 +89,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
             }
             if (update_resource) {
                 dc_cb_state.last_bound_heap_info_resource =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::BoundHeapInfo>();
+                    cb.gpu_resources_manager.GetBufferRange<shader::BoundHeapInfo>(vko::BufferCacheType::HostCoherent);
                 dc_cb_state.last_bound_heap_info_resource.Clear();
                 shader::BoundHeapInfo* desc_heap_info = dc_cb_state.last_bound_heap_info_resource.mapped_ptr;
 
@@ -582,7 +583,8 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         const VkDeviceSize push_data_dword_count =
             (gpuav.phys_dev_ext_props.descriptor_heap_props.maxPushDataSize + sizeof(uint32_t) - 1) / sizeof(uint32_t);
         vko::BufferRange<shader::DescriptorHeapEncoding> output_range =
-            cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorHeapEncoding>(push_data_dword_count);
+            cb.gpu_resources_manager.GetArrayBufferRange<shader::DescriptorHeapEncoding>(vko::BufferCacheType::HostCoherent,
+                                                                                         push_data_dword_count);
         shader::DescriptorHeapEncoding* heap_encoding = output_range.mapped_ptr;
 
         // If these are zero that is valid, core validation gives error if heap is not set when needed
@@ -652,8 +654,8 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         const VkDeviceSize table_size = descriptor_hashing.table.Size();
 
         vko::BufferRange<shader::DescriptorHashTableSlots> staging_buffer =
-            queue_submission.resources_manager->GetHostCachedBufferRange<shader::DescriptorHashTableSlots>(
-                descriptor_hashing.table.capacity);
+            queue_submission.resources_manager->GetArrayBufferRange<shader::DescriptorHashTableSlots>(
+                vko::BufferCacheType::HostCached, descriptor_hashing.table.capacity);
         memcpy(staging_buffer.mapped_ptr->slots(), descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
         queue_submission.resources_manager->FlushAllocation(staging_buffer);
 

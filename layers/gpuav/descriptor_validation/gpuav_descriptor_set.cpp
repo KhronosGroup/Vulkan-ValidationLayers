@@ -243,7 +243,8 @@ static std::tuple<uint32_t, uint32_t, vko::BufferRange<shader::DescriptorEncodin
     }
 
     vko::BufferRange<shader::DescriptorEncodings> desc_set_encodings =
-        cb_sub_state.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorEncodings>(binding->count);
+        cb_sub_state.gpu_resources_manager.GetArrayBufferRange<shader::DescriptorEncodings>(vko::BufferCacheType::HostCoherent,
+                                                                                            binding->count);
 
     uint32_t index = 0;
     GetBindingEncodingsHelper(binding, desc_set_encodings.mapped_ptr->encodings(), index);

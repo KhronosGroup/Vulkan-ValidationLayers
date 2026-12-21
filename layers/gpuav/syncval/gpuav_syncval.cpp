@@ -98,7 +98,8 @@ void DrawCountBuffer(Validator& gpuav, CommandBufferSubState& cb_state, VkBuffer
         return;
     }
 
-    const vko::BufferRange<uint32_t> count_range = cb_state.gpu_resources_manager.GetHostCoherentBufferRange<uint32_t>();
+    const vko::BufferRange<uint32_t> count_range =
+        cb_state.gpu_resources_manager.GetBufferRange<uint32_t>(vko::BufferCacheType::HostCoherent);
     if (!count_range.Valid()) {
         return;
     }

@@ -450,8 +450,8 @@ void PreCallSetupShaderInstrumentationResourcesDescriptorHeap(Validator& gpuav, 
     }
 
     vko::BufferRange<vko::Array<VkDeviceAddress>> cb_local_desc_heap =
-        cb_state.gpu_resources_manager.GetHostCoherentBufferRange<vko::Array<VkDeviceAddress>>(
-            shader::kTotalInstrumentationBindings);
+        cb_state.gpu_resources_manager.GetArrayBufferRange<vko::Array<VkDeviceAddress>>(vko::BufferCacheType::HostCoherent,
+                                                                                        shader::kTotalInstrumentationBindings);
 
     const uint32_t error_logger_index = cb_state.GetErrorLoggerIndex();
 

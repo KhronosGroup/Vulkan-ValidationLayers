@@ -151,12 +151,12 @@ void StagingBufferCreate(GpuResourcesManager& gpu_resources_manager, VkCommandBu
     VVL_ZoneScoped;
     // Never use staging buffer on integrated GPUs
     if (gpu_resources_manager.gpuav_.phys_dev_props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
-        device_buffer_range = gpu_resources_manager.GetHostCachedBufferRange<Array<uint8_t>>(size);
+        device_buffer_range = gpu_resources_manager.GetArrayBufferRange<Array<uint8_t>>(vko::BufferCacheType::HostCached, size);
         host_buffer_range = device_buffer_range;
     }
     // On other types of GPUs, let VMA decide whether to stage or not
     else {
-        device_buffer_range = gpu_resources_manager.GetStagingBufferRange<Array<uint8_t>>(size);
+        device_buffer_range = gpu_resources_manager.GetArrayBufferRange<Array<uint8_t>>(vko::BufferCacheType::Staging, size);
     }
     vmaGetAllocationMemoryProperties(gpu_resources_manager.gpuav_.vma_allocator_, device_buffer_range.vma_alloc,
                                      &device_buffer_mem_prop_flags);
@@ -179,7 +179,7 @@ void StagingBufferCreate(GpuResourcesManager& gpu_resources_manager, VkCommandBu
                                    &barrier_access_after_write, 0, nullptr, 0, nullptr);
 
         // #ARNO_TODO reconsider using host cached memory
-        host_buffer_range = gpu_resources_manager.GetHostCachedBufferRange<Array<uint8_t>>(size);
+        host_buffer_range = gpu_resources_manager.GetArrayBufferRange<Array<uint8_t>>(vko::BufferCacheType::HostCached, size);
     }
 
     std::memset(host_buffer_range.mapped_ptr, 0, (size_t)host_buffer_range.byte_size);

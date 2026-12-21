@@ -333,7 +333,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                                                                       DescriptorSetBindings::BindingCommand& desc_binding_cmd) {
         DescriptorChecksClassicCbState& dc_cb_state = cb.shared_resources_cache.GetOrCreate<DescriptorChecksClassicCbState>();
         dc_cb_state.last_bound_desc_sets_ssbo =
-            cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::BoundDescriptorSetsSSBO>();
+            cb.gpu_resources_manager.GetBufferRange<shader::BoundDescriptorSetsSSBO>(vko::BufferCacheType::HostCoherent);
         dc_cb_state.last_bound_desc_sets_ssbo.Clear();
         shader::BoundDescriptorSetsSSBO* desc_sets_ssbo = dc_cb_state.last_bound_desc_sets_ssbo.mapped_ptr;
         desc_sets_ssbo->descriptor_init_status = gpuav.shared_resources_cache.Get<DescriptorIdPool>().GetInitializedStatus();
@@ -373,7 +373,8 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                 // or else it will be marked as invalid for not being updated
                 if (dummy_buffer_range.buffer == VK_NULL_HANDLE) {
                     // Capture the dummy_buffer_range so if found multiple time, only allocate it once
-                    dummy_buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange<shader::BoundDescriptorSetsSSBO>();
+                    dummy_buffer_range =
+                        cb.gpu_resources_manager.GetBufferRange<shader::BoundDescriptorSetsSSBO>(vko::BufferCacheType::DeviceLocal);
                 }
                 out_update.buffer = dummy_buffer_range.buffer;
                 out_update.offset = dummy_buffer_range.byte_offset;

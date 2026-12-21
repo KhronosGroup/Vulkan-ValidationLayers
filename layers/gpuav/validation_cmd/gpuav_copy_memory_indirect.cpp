@@ -101,7 +101,7 @@ void CopyMemoryIndirect(Validator& gpuav, const Location& loc, CommandBufferSubS
         CopyMemoryIndirectValidationShader shader_resources;
 
         vko::BufferRange<shader::CopyMemoryIndirectApiData> api_input_buffer_info =
-            cb_state.gpu_resources_manager.GetHostCoherentBufferRange<shader::CopyMemoryIndirectApiData>();
+            cb_state.gpu_resources_manager.GetBufferRange<shader::CopyMemoryIndirectApiData>(vko::BufferCacheType::HostCoherent);
 
         api_input_buffer_info.mapped_ptr->range_address = api_copy_info.address_range.address;
         // While these are VkDeviceSize, there is no known way these can be over 4GB

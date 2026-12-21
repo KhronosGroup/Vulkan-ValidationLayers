@@ -75,8 +75,8 @@ void CommandBufferSubState::AllocateResources(const Location& loc) {
 
     // Error output buffer
     {
-        error_output_buffer_range_ =
-            gpu_resources_manager.GetHostCoherentBufferRange<shader::ErrorBuffer>(shader::kErrorRecordCounts);
+        error_output_buffer_range_ = gpu_resources_manager.GetArrayBufferRange<shader::ErrorBuffer>(
+            vko::BufferCacheType::HostCoherent, shader::kErrorRecordCounts);
         if (error_output_buffer_range_.buffer == VK_NULL_HANDLE) {
             return;
         }
@@ -860,11 +860,13 @@ void SamplerSubState::NotifyInvalidate(const vvl::StateObject::NodeList& invalid
 AccelerationStructureKHRSubState::AccelerationStructureKHRSubState(Validator& validator, vvl::AccelerationStructureKHR& obj,
                                                                    DescriptorIdPool& id_pool)
     : vvl::AccelerationStructureKHRSubState(obj), id_tracker(std::in_place, id_pool), validator(validator) {
-    gpu_state = validator.gpu_resources_manager_.GetHostCoherentBufferRange<shader::AccelerationStructureGpuState>();
+    gpu_state =
+        validator.gpu_resources_manager_.GetBufferRange<shader::AccelerationStructureGpuState>(vko::BufferCacheType::HostCoherent);
     gpu_state.Clear();
 
     last_build_as_geometries_gpu_ptr =
-        validator.gpu_resources_manager_.GetHostCoherentBufferRange<vko::GpuPointer<shader::AccelerationStructureGeometriesGPU>>();
+        validator.gpu_resources_manager_.GetBufferRange<vko::GpuPointer<shader::AccelerationStructureGeometriesGPU>>(
+            vko::BufferCacheType::HostCoherent);
     last_build_as_geometries_gpu_ptr.Clear();
 }
 
@@ -883,8 +885,8 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
     if (build_state_gpu_buffers.build_cmd_copy.byte_size < build_cmd_copy_size) {
         retired_as_geometries_copies.emplace_back(build_state_gpu_buffers.build_cmd_copy);
         build_state_gpu_buffers.build_cmd_copy =
-            validator.gpu_resources_manager_.GetDeviceLocalBufferRange<shader::AccelerationStructureGeometriesGPU>(
-                build_info.geometryCount);
+            validator.gpu_resources_manager_.GetArrayBufferRange<shader::AccelerationStructureGeometriesGPU>(
+                vko::BufferCacheType::DeviceLocal, build_info.geometryCount);
     }
 
     if ((build_info.flags & VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR)) {
@@ -911,8 +913,8 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                     build_state_gpu_buffers.geometries_x_component_copies[geom_i];
                 if (stored_geom_x_copy.byte_size < geometry_x_component_copy_count * sizeof(float)) {
                     retired_geometries_x_component_copies.emplace_back(stored_geom_x_copy);
-                    stored_geom_x_copy = validator.gpu_resources_manager_.GetDeviceLocalBufferRange<vko::Array<float>>(
-                        geometry_x_component_copy_count);
+                    stored_geom_x_copy = validator.gpu_resources_manager_.GetArrayBufferRange<vko::Array<float>>(
+                        vko::BufferCacheType::DeviceLocal, geometry_x_component_copy_count);
                 }
             }
 
@@ -931,8 +933,8 @@ AccelerationStructureKHRSubState::LockedBuildStateGpuBuffers AccelerationStructu
                     build_state_gpu_buffers.index_buffer_copies[geom_i];
                 if (stored_index_buffer_copy.byte_size < index_buffer_copy_size) {
                     retired_build_buffers.emplace_back(stored_index_buffer_copy);
-                    stored_index_buffer_copy =
-                        validator.gpu_resources_manager_.GetDeviceLocalBufferRange<vko::Array<uint8_t>>(index_buffer_copy_size);
+                    stored_index_buffer_copy = validator.gpu_resources_manager_.GetArrayBufferRange<vko::Array<uint8_t>>(
+                        vko::BufferCacheType::DeviceLocal, index_buffer_copy_size);
                 }
             }
         }
@@ -945,41 +947,42 @@ void AccelerationStructureKHRSubState::Destroy() {
     id_tracker.reset();
 
     if (build_state_gpu_buffers.build_cmd_copy.Valid()) {
-        validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(build_state_gpu_buffers.build_cmd_copy);
+        validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal,
+                                                           build_state_gpu_buffers.build_cmd_copy);
     }
 
     for (vko::BufferRange<vko::Array<float>>& br : build_state_gpu_buffers.geometries_x_component_copies) {
         if (br.Valid()) {
-            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+            validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
     }
 
     for (vko::BufferRange<vko::Array<uint8_t>>& br : build_state_gpu_buffers.index_buffer_copies) {
         if (br.Valid()) {
-            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+            validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
     }
 
     for (vko::BufferRange<vko::Array<uint8_t>>& br : retired_build_buffers) {
         if (br.Valid()) {
-            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+            validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
     }
 
     for (vko::BufferRange<vko::Array<float>>& br : retired_geometries_x_component_copies) {
         if (br.Valid()) {
-            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+            validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
     }
 
     for (auto& br : retired_as_geometries_copies) {
         if (br.Valid()) {
-            validator.gpu_resources_manager_.ReturnDeviceLocalBufferRange(br);
+            validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::DeviceLocal, br);
         }
     }
 
-    validator.gpu_resources_manager_.ReturnHostCoherentBufferRange(last_build_as_geometries_gpu_ptr);
-    validator.gpu_resources_manager_.ReturnHostCoherentBufferRange(gpu_state);
+    validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::HostCoherent, last_build_as_geometries_gpu_ptr);
+    validator.gpu_resources_manager_.ReturnBufferRange(vko::BufferCacheType::HostCoherent, gpu_state);
 }
 
 void AccelerationStructureKHRSubState::NotifyInvalidate(const vvl::StateObject::NodeList& invalid_nodes, bool unlink) {

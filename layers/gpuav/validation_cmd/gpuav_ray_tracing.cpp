@@ -447,7 +447,7 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
     }
 
     vko::BufferRange<shader::TrackedAccelerationStructures> tracked_accel_structs_buffer =
-        cb_state.gpu_resources_manager.GetDeviceLocalBufferRange<shader::TrackedAccelerationStructures>();
+        cb_state.gpu_resources_manager.GetBufferRange<shader::TrackedAccelerationStructures>(vko::BufferCacheType::DeviceLocal);
 
     cb_state.on_pre_cb_submission_functions.emplace_back(
         [tracked_accel_structs_buffer](Validator& gpuav, CommandBufferSubState& cb, VkCommandBuffer per_submission_cb,
@@ -458,26 +458,26 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
 
             // valid AS addresses buffer
             vko::BufferRange<shader::AccelerationStructureAddressArray> as_addresses_buffer =
-                queue_submission.resources_manager->GetHostCoherentBufferRange<shader::AccelerationStructureAddressArray>(
-                    gpuav.device_state->as_with_addresses.array.size());
+                queue_submission.resources_manager->GetArrayBufferRange<shader::AccelerationStructureAddressArray>(
+                    vko::BufferCacheType::HostCoherent, gpuav.device_state->as_with_addresses.array.size());
 
             as_addresses_buffer.mapped_ptr->count = (uint32_t)gpuav.device_state->as_with_addresses.array.size();
 
             // valid AS CPU submit state buffer
             vko::BufferRange<vko::Array<shader::AccelerationStructureCpuState>> as_cpu_buffer =
-                queue_submission.resources_manager->GetHostCachedBufferRange<vko::Array<shader::AccelerationStructureCpuState>>(
-                    gpuav.device_state->as_with_addresses.array.size());
+                queue_submission.resources_manager->GetArrayBufferRange<vko::Array<shader::AccelerationStructureCpuState>>(
+                    vko::BufferCacheType::HostCached, gpuav.device_state->as_with_addresses.array.size());
 
             // valid AS GPU state
             vko::BufferRange<vko::Array<vko::GpuPointer<shader::AccelerationStructureGpuState>>> as_gpu_state_buffer =
                 queue_submission.resources_manager
-                    ->GetHostCachedBufferRange<vko::Array<vko::GpuPointer<shader::AccelerationStructureGpuState>>>(
-                        gpuav.device_state->as_with_addresses.array.size());
+                    ->GetArrayBufferRange<vko::Array<vko::GpuPointer<shader::AccelerationStructureGpuState>>>(
+                        vko::BufferCacheType::HostCached, gpuav.device_state->as_with_addresses.array.size());
 
             // valid AS buffer address ranges buffer
             vko::BufferRange<vko::Array<shader::Range>> as_buffer_addr_ranges_buffer =
-                queue_submission.resources_manager->GetHostCoherentBufferRange<vko::Array<shader::Range>>(
-                    gpuav.device_state->as_with_addresses.array.size());
+                queue_submission.resources_manager->GetArrayBufferRange<vko::Array<shader::Range>>(
+                    vko::BufferCacheType::HostCoherent, gpuav.device_state->as_with_addresses.array.size());
 
             uint32_t written_count = 0;
             for (const vvl::AccelerationStructureKHR* as : gpuav.device_state->as_with_addresses.array) {
@@ -508,7 +508,8 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
 
             // Fill a GPU buffer with a pointer to the AS metadata
             vko::BufferRange<shader::TrackedAccelerationStructures> submit_time_tracked_accel_structs_buffer =
-                queue_submission.resources_manager->GetHostCoherentBufferRange<shader::TrackedAccelerationStructures>();
+                queue_submission.resources_manager->GetBufferRange<shader::TrackedAccelerationStructures>(
+                    vko::BufferCacheType::HostCoherent);
 
             submit_time_tracked_accel_structs_buffer.mapped_ptr->addresses_ptr = as_addresses_buffer.DeviceAddress();
             submit_time_tracked_accel_structs_buffer.mapped_ptr->buffer_ranges_ptr = as_buffer_addr_ranges_buffer.DeviceAddress();
@@ -527,8 +528,8 @@ void TLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
         // Fill a buffer with BLAS built in this cmd
         vko::BufferRange<vko::Array<shader::Range>> blas_built_in_cmd_buffer;
         if (!blas_built_in_cmd_array.empty()) {
-            blas_built_in_cmd_buffer =
-                cb_state.gpu_resources_manager.GetHostCachedBufferRange<vko::Array<shader::Range>>(blas_built_in_cmd_array.size());
+            blas_built_in_cmd_buffer = cb_state.gpu_resources_manager.GetArrayBufferRange<vko::Array<shader::Range>>(
+                vko::BufferCacheType::HostCached, blas_built_in_cmd_array.size());
             for (const auto [i, blas_built_in_cmd] : vvl::enumerate(blas_built_in_cmd_array)) {
                 const vvl::range<VkDeviceAddress> blas_built_in_cmd_buffer_addr_range =
                     blas_built_in_cmd.blas->GetVvlEffectiveDeviceAddressRange();
@@ -1065,8 +1066,8 @@ void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state
             dst_as_gpuav_state.AllocateBuildStateGpuBuffer(info, pp_build_ranges_infos[info_i]);
 
         vko::BufferRange<shader::AccelerationStructureGeometriesGPU> as_geometries =
-            cb_state.gpu_resources_manager.GetHostCoherentBufferRange<shader::AccelerationStructureGeometriesGPU>(
-                info.geometryCount);
+            cb_state.gpu_resources_manager.GetArrayBufferRange<shader::AccelerationStructureGeometriesGPU>(
+                vko::BufferCacheType::HostCoherent, info.geometryCount);
         ASSERT_AND_CONTINUE(as_geometries.Valid());
         as_geometries.Clear();
         as_geometries.mapped_ptr->count = info.geometryCount;

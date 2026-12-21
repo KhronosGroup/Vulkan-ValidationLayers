@@ -27,8 +27,8 @@ namespace gpuav {
 
 struct BufferDeviceAddressCbState {
     BufferDeviceAddressCbState(CommandBufferSubState& cb) {
-        bda_ranges_snapshot_ptr =
-            cb.gpu_resources_manager.GetDeviceLocalBufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>();
+        bda_ranges_snapshot_ptr = cb.gpu_resources_manager.GetBufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>(
+            vko::BufferCacheType::DeviceLocal);
     }
 
     vko::BufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>> bda_ranges_snapshot_ptr{};
@@ -150,7 +150,8 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
         // to the same snapshot.
         const size_t bda_ranges_count = gpuav.device_state->GetBufferAddressRangesCount();
         vko::BufferRange<shader::BufferDeviceAddressRanges> bda_table =
-            queue_submission.resources_manager->GetHostCachedBufferRange<shader::BufferDeviceAddressRanges>(bda_ranges_count);
+            queue_submission.resources_manager->GetArrayBufferRange<shader::BufferDeviceAddressRanges>(
+                vko::BufferCacheType::HostCached, bda_ranges_count);
 
         bda_table.mapped_ptr->bda_range_count = (uint32_t)bda_ranges_count;
         gpuav.device_state->GetBufferAddressRanges((vvl::DeviceState::BufferAddressRange*)bda_table.mapped_ptr->bda_ranges());
@@ -158,7 +159,8 @@ void RegisterBufferDeviceAddressValidation(Validator& gpuav, CommandBufferSubSta
 
         // Fill a GPU buffer with a pointer to the BDA table
         vko::BufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>> bda_table_ptr =
-            queue_submission.resources_manager->GetHostCoherentBufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>();
+            queue_submission.resources_manager->GetBufferRange<vko::GpuPointer<shader::BufferDeviceAddressRanges>>(
+                vko::BufferCacheType::HostCoherent);
         *bda_table_ptr.mapped_ptr = bda_table.DeviceAddress();
 
         vko::CmdSynchronizedCopyBufferRange(per_submission_cb, bda_cb_state->bda_ranges_snapshot_ptr, bda_table_ptr);

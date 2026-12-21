@@ -57,6 +57,8 @@ class DescriptorSetManager {
     mutable std::mutex lock_;
 };
 
+enum class BufferCacheType { HostCoherent, HostCached, DeviceLocal, DeviceLocalForIndirect, Staging };
+
 // Register/Create and register GPU resources, all to be destroyed upon a call to DestroyResources
 class GpuResourcesManager {
   public:
@@ -65,23 +67,24 @@ class GpuResourcesManager {
     VkDescriptorSet GetManagedDescriptorSet(VkDescriptorSetLayout desc_set_layout);
 
     template <typename T>
-    vko::BufferRange<T> GetHostCoherentBufferRange(VkDeviceSize array_count = 0) {
-        vko::BufferRange<vko::Array<uint8_t>> range =
-            InternalGetHostCoherentBufferRange(internal::BufferRangeByteSize<T>::Get(array_count));
+    vko::BufferRange<T> GetBufferRange(BufferCacheType type) {
+        vko::BufferRange<vko::Array<uint8_t>> range = InternalGetBufferRange(type, internal::BufferRangeByteSize<T>::Get(0));
         return vvl_bit_cast<BufferRange<T>>(range);
-    }
-    // WARNING: When returning a range, make sure the GPU cannot happen to use it anymore
-    template <typename T>
-    void ReturnHostCoherentBufferRange(const vko::BufferRange<T>& buffer_range) {
-        InternalReturnHostCoherentBufferRange(vvl_bit_cast<vko::BufferRange<vko::Array<uint8_t>>>(buffer_range));
     }
 
     template <typename T>
-    vko::BufferRange<T> GetHostCachedBufferRange(VkDeviceSize array_count = 0) {
+    vko::BufferRange<T> GetArrayBufferRange(BufferCacheType type, VkDeviceSize array_count) {
         vko::BufferRange<vko::Array<uint8_t>> range =
-            InternalGetHostCachedBufferRange(internal::BufferRangeByteSize<T>::Get(array_count));
+            InternalGetBufferRange(type, internal::BufferRangeByteSize<T>::Get(array_count));
         return vvl_bit_cast<BufferRange<T>>(range);
     }
+
+    // WARNING: When returning a range, make sure the GPU cannot happen to use it anymore
+    template <typename T>
+    void ReturnBufferRange(BufferCacheType type, const vko::BufferRange<T>& buffer_range) {
+        InternalReturnRange(type, vvl_bit_cast<vko::BufferRange<vko::Array<uint8_t>>>(buffer_range));
+    }
+
     template <typename T>
     void FlushAllocation(const vko::BufferRange<T>& buffer_range) {
         InternalFlushAllocation(vvl_bit_cast<vko::BufferRange<vko::Array<uint8_t>>>(buffer_range));
@@ -89,32 +92,6 @@ class GpuResourcesManager {
     template <typename T>
     void InvalidateAllocation(const vko::BufferRange<T>& buffer_range) {
         InternalInvalidateAllocation(vvl_bit_cast<vko::BufferRange<vko::Array<uint8_t>>>(buffer_range));
-    }
-
-    template <typename T>
-    vko::BufferRange<T> GetDeviceLocalBufferRange(VkDeviceSize array_count = 0) {
-        vko::BufferRange<vko::Array<uint8_t>> range =
-            InternalGetDeviceLocalBufferRange(internal::BufferRangeByteSize<T>::Get(array_count));
-        return vvl_bit_cast<BufferRange<T>>(range);
-    }
-    // WARNING: When returning a range, make sure the GPU cannot happen to use it anymore
-    template <typename T>
-    void ReturnDeviceLocalBufferRange(const vko::BufferRange<T>& buffer_range) {
-        InternalReturnDeviceLocalBufferRange(vvl_bit_cast<vko::BufferRange<vko::Array<uint8_t>>>(buffer_range));
-    }
-
-    template <typename T>
-    vko::BufferRange<T> GetDeviceLocalIndirectBufferRange(VkDeviceSize array_count = 0) {
-        vko::BufferRange<vko::Array<uint8_t>> range =
-            InternalGetDeviceLocalIndirectBufferRange(internal::BufferRangeByteSize<T>::Get(array_count));
-        return vvl_bit_cast<BufferRange<T>>(range);
-    }
-
-    template <typename T>
-    vko::BufferRange<T> GetStagingBufferRange(VkDeviceSize array_count = 0) {
-        vko::BufferRange<vko::Array<uint8_t>> range =
-            InternalGetStagingBufferRange(internal::BufferRangeByteSize<T>::Get(array_count));
-        return vvl_bit_cast<BufferRange<T>>(range);
     }
 
     void ReturnResources();
@@ -199,15 +176,10 @@ class GpuResourcesManager {
         }
     } buffer_caches_;
 
-    vko::BufferRange<vko::Array<uint8_t>> InternalGetHostCoherentBufferRange(VkDeviceSize size);
-    void InternalReturnHostCoherentBufferRange(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range);
-    vko::BufferRange<vko::Array<uint8_t>> InternalGetHostCachedBufferRange(VkDeviceSize size);
+    vko::BufferRange<vko::Array<uint8_t>> InternalGetBufferRange(BufferCacheType type, VkDeviceSize size);
+    void InternalReturnRange(BufferCacheType type, const vko::BufferRange<vko::Array<uint8_t>>& buffer_range);
     void InternalFlushAllocation(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range);
     void InternalInvalidateAllocation(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range);
-    vko::BufferRange<vko::Array<uint8_t>> InternalGetDeviceLocalBufferRange(VkDeviceSize size);
-    void InternalReturnDeviceLocalBufferRange(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range);
-    vko::BufferRange<vko::Array<uint8_t>> InternalGetDeviceLocalIndirectBufferRange(VkDeviceSize size);
-    vko::BufferRange<vko::Array<uint8_t>> InternalGetStagingBufferRange(VkDeviceSize size);
 };
 
 // A GpuResourcesManager is needed per queue submission.
