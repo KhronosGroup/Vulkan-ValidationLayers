@@ -941,9 +941,15 @@ void vvl::DescriptorSet::UpdateImageLayoutDrawStates(vvl::DeviceState* device_da
     }
 }
 
-// This is used to decide if we should validate the Descriptors on the CPU or GPU-AV
 bool vvl::DescriptorSet::ValidateBindingOnGPU(const DescriptorBinding& binding,
                                               const spirv::ResourceInterfaceVariable& variable) const {
+    return layout_->ValidateBindingOnGPU(binding.binding_flags, variable.IsRuntimeArray());
+}
+
+// This is used to decide if we should validate the Descriptors on the CPU or GPU-AV
+//
+// Done in DescriptorSetLayoutDef so GPU-AV can skip instrumenting if done on the CPU
+bool vvl::DescriptorSetLayoutDef::ValidateBindingOnGPU(VkDescriptorBindingFlags binding_flags, bool is_runtime_array) const {
     // Some applications (notably Doom Eternal) might have large non-bindless descriptors attached (basically doing Descriptor
     // Indexing without the extension). Trying to loop through these on the CPU will bring FPS down by over 50% so we make use of
     // the post processing to detect which descriptors were actually accessed
@@ -955,10 +961,10 @@ bool vvl::DescriptorSet::ValidateBindingOnGPU(const DescriptorBinding& binding,
     if (GetGpuAVTrackedDescriptorCount() > max_descriptor_on_cpu) {
         // If too much CPU work
         return true;
-    } else if (IsBindless(binding.binding_flags)) {
+    } else if (IsBindless(binding_flags)) {
         // If flags allow descriptor to be "bindless" (can be invalid up until submit time)
         return true;
-    } else if (variable.array_length == spirv::kRuntimeArray) {
+    } else if (is_runtime_array) {
         // We don't know where OOB is on the CPU
         //
         // True if the Resource variable itself is runtime descriptor array

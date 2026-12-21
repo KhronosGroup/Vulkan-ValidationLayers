@@ -61,6 +61,8 @@ struct BindingLayout {
     uint32_t start;
     uint32_t count;
     bool variable_count = false;
+    // False if the descriptors in this binding are validated on the CPU at draw time
+    bool validate_on_gpu = true;
 };
 
 // When instrumenting, we need information about the array of VkDescriptorSetLayouts. The core issue is that for pipelines, we
