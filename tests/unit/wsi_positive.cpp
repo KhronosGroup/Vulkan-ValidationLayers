@@ -4316,3 +4316,64 @@ TEST_F(PositiveWsi, MSRTSSwapchainCreateInfo) {
     image_ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     vkt::Image image(*m_device, image_ci, vkt::no_mem);
 }
+
+TEST_F(PositiveWsi, SwapchainMutableFormatExtendedUsageStorage) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13934");
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddSurfaceExtension();
+    AddRequiredExtensions(VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_IMAGE_FORMAT_LIST_EXTENSION_NAME);
+    RETURN_IF_SKIP(Init());
+    RETURN_IF_SKIP(InitSurface());
+    InitSwapchainInfo();
+
+    const VkFormat srgb = VK_FORMAT_B8G8R8A8_SRGB;
+    const VkFormat unorm = VK_FORMAT_B8G8R8A8_UNORM;
+    const VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
+
+    VkSurfaceFormatKHR surface_format{VK_FORMAT_UNDEFINED, VK_COLOR_SPACE_MAX_ENUM_KHR};
+    for (const auto& f : m_surface_formats) {
+        if (f.format == srgb && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) surface_format = f;
+    }
+    if (surface_format.format == VK_FORMAT_UNDEFINED) {
+        GTEST_SKIP() << "B8G8R8A8_SRGB surface format not supported";
+    }
+    if ((m_surface_capabilities.supportedUsageFlags & VK_IMAGE_USAGE_STORAGE_BIT) == 0) {
+        GTEST_SKIP() << "Surface does not support STORAGE usage";
+    }
+    if (FormatFeaturesAreSupported(Gpu(), srgb, VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)) {
+        GTEST_SKIP() << "Need an SRGB format without STORAGE_IMAGE support";
+    }
+
+    const VkFormat view_formats[2] = {srgb, unorm};
+    VkImageFormatListCreateInfo format_list = vku::InitStructHelper();
+    format_list.viewFormatCount = 2;
+    format_list.pViewFormats = view_formats;
+
+    VkPhysicalDeviceImageFormatInfo2 image_format_info = vku::InitStructHelper(&format_list);
+    image_format_info.format = srgb;
+    image_format_info.type = VK_IMAGE_TYPE_2D;
+    image_format_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_format_info.usage = usage;
+    image_format_info.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
+    VkImageFormatProperties2 image_format_props = vku::InitStructHelper();
+    if (vk::GetPhysicalDeviceImageFormatProperties2(Gpu(), &image_format_info, &image_format_props) != VK_SUCCESS) {
+        GTEST_SKIP() << "Implied swapchain image parameters not supported";
+    }
+
+    VkSwapchainCreateInfoKHR swapchain_ci = vku::InitStructHelper(&format_list);
+    swapchain_ci.flags = VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR;
+    swapchain_ci.surface = m_surface;
+    swapchain_ci.minImageCount = m_surface_capabilities.minImageCount;
+    swapchain_ci.imageFormat = surface_format.format;
+    swapchain_ci.imageColorSpace = surface_format.colorSpace;
+    swapchain_ci.imageExtent = GetSwapchainExtent(m_surface_capabilities);
+    swapchain_ci.imageArrayLayers = 1;
+    swapchain_ci.imageUsage = usage;
+    swapchain_ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    swapchain_ci.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    swapchain_ci.compositeAlpha = m_surface_composite_alpha;
+    swapchain_ci.presentMode = m_surface_non_shared_present_mode;
+    swapchain_ci.clipped = VK_FALSE;
+    m_swapchain.Init(*m_device, swapchain_ci);
+}
