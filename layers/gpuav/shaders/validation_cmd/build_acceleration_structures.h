@@ -107,12 +107,12 @@ static const uint32_t kBLASValidationMode_transform_matrix = 3;
 struct AccelerationStructureGeometryGPU {
     uint64_t stride;
     uint64_t index_buffer;
-    GPU_POINTER(uint8_t, index_buffer_copies);
+    GPU_POINTER(uint8_t, index_buffer_copy);
     // WARNING: Read start at offset primitive_offset
     uint64_t geometry_buffer;
-    GPU_POINTER(float, geometry_x_components_copies);
+    GPU_POINTER(float, x_components_copy);
     // WARNING: Read start at offset transform_offset
-    uint64_t transform;
+    uint64_t transform_buffer;
     uint32_t is_update_build;
     uint32_t geometry_type;
     uint32_t index_type;
@@ -139,7 +139,7 @@ static const uint32_t blas_validation_shader_wg_x = 64;
 struct BLASValidationShaderPushData {
     // Pointer to pointer: dst AS last build geometries address is written on the GPU timeline
     GPU_POINTER(GPU_POINTER_TYPE(AccelerationStructureGeometriesGPU), last_build_as_geometries_gpu_ptr);
-    GPU_POINTER(AccelerationStructureGeometryGPU, as_geometry_gpu);
+    GPU_POINTER(AccelerationStructureGeometryGPU, as_geometry_ptr);
     uint32_t validation_mode;
 };
 

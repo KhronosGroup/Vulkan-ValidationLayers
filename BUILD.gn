@@ -250,7 +250,7 @@ vvl_sources = [
   "layers/gpuav/shaders/setup/descriptor_encoding_update.h",
   "layers/gpuav/shaders/validation_cmd/build_acceleration_structures.h",
   "layers/gpuav/shaders/validation_cmd/copy_buffer_to_image.h",
-  "layers/gpuav/shaders/validation_cmd/copy_geometries_x_component.h",
+  "layers/gpuav/shaders/validation_cmd/copy_geometry_x_components.h",
   "layers/gpuav/shaders/validation_cmd/copy_memory_indirect.h",
   "layers/gpuav/shaders/validation_cmd/mem.h",
   "layers/gpuav/shaders/validation_cmd/push_data.h",

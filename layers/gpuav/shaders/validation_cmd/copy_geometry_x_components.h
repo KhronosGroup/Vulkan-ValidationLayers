@@ -22,11 +22,11 @@
 namespace gpuav {
 namespace shader {
 
-#define COPY_GEOMETRIES_X_COMPONENT_SHADER_WG_SIZE_X 64
-struct CopyGeometriesXComponentShaderPushData {
-    GPU_POINTER(float, geometries_x_component_copy);
+#define COPY_GEOMETRY_X_COMPONENTS_SHADER_WG_SIZE_X 64
+struct CopyGeometryXComponentsShaderPushData {
+    GPU_POINTER(float, x_components_copy);
     // Elements are stride sized, only the bytes can be typed
-    uint64_t build_cmd_vertex;
+    uint64_t build_time_geometry_buffer;
     uint32_t count;
     uint32_t stride;
 };

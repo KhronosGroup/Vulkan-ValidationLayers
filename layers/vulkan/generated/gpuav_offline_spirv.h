@@ -141,8 +141,8 @@ extern const uint32_t validation_cmd_blas_slang[];
 extern const uint32_t validation_cmd_copy_buffer_to_image_comp_size;
 extern const uint32_t validation_cmd_copy_buffer_to_image_comp[];
 
-extern const uint32_t validation_cmd_copy_geometries_x_component_slang_size;
-extern const uint32_t validation_cmd_copy_geometries_x_component_slang[];
+extern const uint32_t validation_cmd_copy_geometry_x_components_slang_size;
+extern const uint32_t validation_cmd_copy_geometry_x_components_slang[];
 
 extern const uint32_t validation_cmd_copy_memory_indirect_comp_size;
 extern const uint32_t validation_cmd_copy_memory_indirect_comp[];

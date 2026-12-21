@@ -34,8 +34,8 @@ void TLAS(Validator &gpuav, const Location &loc, CommandBufferSubState &cb_state
           const VkAccelerationStructureBuildGeometryInfoKHR *infos,
           const VkAccelerationStructureBuildRangeInfoKHR *const *pp_build_ranges_infos);
 
-void BLAS(Validator &gpuav, const Location &loc, CommandBufferSubState &cb_state, const LastBound &last_bound, uint32_t info_count,
-          const VkAccelerationStructureBuildGeometryInfoKHR *infos,
-          const VkAccelerationStructureBuildRangeInfoKHR *const *pp_build_ranges_infos);
+void BLAS(Validator& gpuav, const Location& loc, CommandBufferSubState& cb_state, const LastBound& last_bound, uint32_t info_count,
+          const VkAccelerationStructureBuildGeometryInfoKHR* infos,
+          const VkAccelerationStructureBuildRangeInfoKHR* const* pp_build_range_infos);
 }
 }  // namespace gpuav

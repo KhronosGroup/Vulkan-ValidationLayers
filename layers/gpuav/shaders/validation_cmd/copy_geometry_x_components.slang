@@ -15,37 +15,37 @@
 // limitations under the License.
 
 #include "gpuav/shaders/validation_cmd/common.h"
-#include "gpuav/shaders/validation_cmd/copy_geometries_x_component.h"
+#include "gpuav/shaders/validation_cmd/copy_geometry_x_components.h"
 
 using namespace gpuav::shader;
 
 [vk::push_constant]
-ConstantBuffer<CopyGeometriesXComponentShaderPushData> pc;
+ConstantBuffer<CopyGeometryXComponentsShaderPushData> pc;
 
 // Vertex format assumed to be this
 static const uint VK_FORMAT_R32G32B32_SFLOAT = 106;
 
 // Reference:
 // https://docs.vulkan.org/refpages/latest/refpages/source/VkAccelerationStructureBuildRangeInfoKHR.html#_description
-float LoadVertexX(uint64_t vertices, uint64_t stride, uint vertex_i) {
-    float vertex_x = 0;
-    float* array_f32 = (float*)(vertices + vertex_i * stride);
-    vertex_x = array_f32[0];
-    return vertex_x;
+float LoadX(uint64_t geometry_buffer, uint64_t stride, uint element_i) {
+    float x = 0;
+    float* array_f32 = (float*)(geometry_buffer + element_i * stride);
+    x = array_f32[0];
+    return x;
 }
 
 [shader("compute")]
-[numthreads(COPY_GEOMETRIES_X_COMPONENT_SHADER_WG_SIZE_X, 1, 1)]
+[numthreads(COPY_GEOMETRY_X_COMPONENTS_SHADER_WG_SIZE_X, 1, 1)]
 void main(uint3 thread_id: SV_DispatchThreadID) {
-    const uint vertex_i = thread_id.x;
+    const uint element_i = thread_id.x;
 
-    if (vertex_i >= pc.count) {
+    if (element_i >= pc.count) {
         return;
     }
 
-    const float vertex_x = LoadVertexX(
-        pc.build_cmd_vertex,
-        pc.stride, vertex_i);
+    const float x = LoadX(
+        pc.build_time_geometry_buffer,
+        pc.stride, element_i);
 
-    pc.geometries_x_component_copy[vertex_i] = vertex_x;
+    pc.x_components_copy[element_i] = x;
 }

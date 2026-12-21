@@ -26,7 +26,7 @@ static const uint sizeof_u32 = 4;
 static const uint sizeof_u16 = 2;
 static const uint sizeof_uvec4 = 4 * sizeof_u32;
 
-// CPU will try to dispatch `primitive_count` threads
+// CPU dispatches uvec4_count + u32_count + u16_count threads, see SetMemShaderThreadsCount
 [shader("compute")]
 [numthreads(MEM_SHADER_WG_SIZE_X, 1, 1)]
 void main(uint3 thread_id: SV_DispatchThreadID) {
@@ -34,9 +34,9 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
 
     // First work on as many uvec4 as possible
     if (gid < pc.uvec4_count) {
-        uint4* update_time_indices_uvec4_array = (uint4*)pc.update_time_indices;
-        uint4* build_time_indices_uvec4_array = (uint4*)pc.index_buffer_copy;
-        build_time_indices_uvec4_array[gid] = update_time_indices_uvec4_array[gid];
+        uint4* build_time_indices_uvec4_array = (uint4*)pc.build_time_indices;
+        uint4* index_buffer_copy_uvec4_array = (uint4*)pc.index_buffer_copy;
+        index_buffer_copy_uvec4_array[gid] = build_time_indices_uvec4_array[gid];
         return;
     }
 
@@ -44,9 +44,9 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
     if (gid < (pc.u32_count + pc.uvec4_count)) {
         const uint u32_i = gid - pc.uvec4_count;
         const uint u32_start_byte_offset = pc.uvec4_count * sizeof_uvec4;
-        uint* update_time_indices_u32_array = (uint*)(pc.update_time_indices + u32_start_byte_offset);
-        uint* build_time_indices_u32_array = (uint*)(pc.index_buffer_copy + uint64_t(u32_start_byte_offset));
-        build_time_indices_u32_array[u32_i] = update_time_indices_u32_array[u32_i];
+        uint* build_time_indices_u32_array = (uint*)(pc.build_time_indices + u32_start_byte_offset);
+        uint* index_buffer_copy_u32_array = (uint*)(pc.index_buffer_copy + uint64_t(u32_start_byte_offset));
+        index_buffer_copy_u32_array[u32_i] = build_time_indices_u32_array[u32_i];
         return;
     }
 
@@ -54,9 +54,9 @@ void main(uint3 thread_id: SV_DispatchThreadID) {
     if (gid < (pc.u32_count + pc.uvec4_count + pc.u16_count)) {
         const uint u16_i = gid - pc.uvec4_count - pc.u32_count;
         const uint u16_start_byte_offset = pc.uvec4_count * sizeof_uvec4 + pc.u32_count * sizeof_u32;
-        uint16_t* update_time_indices_u16_array = (uint16_t*)(pc.update_time_indices + u16_start_byte_offset);
-        uint16_t* build_time_indices_u16_array = (uint16_t*)(pc.index_buffer_copy + uint64_t(u16_start_byte_offset));
-        build_time_indices_u16_array[u16_i] = update_time_indices_u16_array[u16_i];
+        uint16_t* build_time_indices_u16_array = (uint16_t*)(pc.build_time_indices + u16_start_byte_offset);
+        uint16_t* index_buffer_copy_u16_array = (uint16_t*)(pc.index_buffer_copy + uint64_t(u16_start_byte_offset));
+        index_buffer_copy_u16_array[u16_i] = build_time_indices_u16_array[u16_i];
         return;
     }
 }
