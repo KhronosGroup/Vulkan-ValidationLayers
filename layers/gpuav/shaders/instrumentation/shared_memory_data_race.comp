@@ -126,25 +126,27 @@ void inst_do_load(const in uint start, const in uint idx, const in uint inst_off
         return;
     }
     uint ret_no_offset = ret & FLAG_AND_TID_MASK;
+    uint sub_code = kErrorSubCode_SharedMemoryDataRace_RaceOnLoad;
+    bool race = false;
     if ((ret & ATOMIC_BIT) != 0) {
-        REPORT_RACE(kErrorSubCode_SharedMemoryDataRace_RaceOnLoadStoreVsAtomic, inst_offset, thread_id, ret, variable_idx);
+        sub_code = kErrorSubCode_SharedMemoryDataRace_RaceOnLoadStoreVsAtomic;
+        race = true;
     } else if (ret_no_offset == (STORE_BIT | thread_id)) {
         // This thread previously stored. Restore the original store word so a later
         // racing access reports the store's source line as the other half, not this load's.
         uint restore = ret;
         ret = atomicExchange(shadow[start + idx], restore);
-        if ((ret & FLAG_AND_TID_MASK) != thread_id) {
-            REPORT_RACE(kErrorSubCode_SharedMemoryDataRace_RaceOnLoad, inst_offset, thread_id, ret, variable_idx);
-        }
+        race = (ret & FLAG_AND_TID_MASK) != thread_id;
     } else if ((ret & STORE_BIT) != 0) {
-        REPORT_RACE(kErrorSubCode_SharedMemoryDataRace_RaceOnLoad, inst_offset, thread_id, ret, variable_idx);
+        race = true;
     } else if ((ret & MULTI_LOAD_BIT) != 0 || (ret & (FLAG_AND_TID_MASK & ~MULTI_LOAD_BIT)) != thread_id) {
         // Another thread loaded here first. Promote to multi-load via atomicOr; thread_id and
         // inst_offset stay as the first loader wrote them, which is what we want to report.
         ret = atomicOr(shadow[start + idx], MULTI_LOAD_BIT);
-        if ((ret & (STORE_BIT | ATOMIC_BIT)) != 0) {
-            REPORT_RACE(kErrorSubCode_SharedMemoryDataRace_RaceOnLoad, inst_offset, thread_id, ret, variable_idx);
-        }
+        race = (ret & (STORE_BIT | ATOMIC_BIT)) != 0;
+    }
+    if (race) {
+        REPORT_RACE(sub_code, inst_offset, thread_id, ret, variable_idx);
     }
 }
 
