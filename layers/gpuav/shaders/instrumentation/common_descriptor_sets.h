@@ -27,10 +27,12 @@
 #define GPUAV_ERROR_BUFFER_DESC_BINDING kBindingInstErrorBuffer
 #include "gpuav/shaders/gpuav_error_buffer.h"
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstActionIndex, scalar) buffer ActionIndexBuffer { uint data; }
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstActionIndex, scalar) readonly buffer ActionIndexBuffer { uint data; }
 inst_action_index_buffer;
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstCmdResourceIndex, scalar) buffer ErrorLoggerIndexBuffer { uint data; }
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstCmdResourceIndex, scalar) readonly buffer ErrorLoggerIndexBuffer {
+    uint data;
+}
 inst_error_logger_index_buffer;
 
 layout(set = kInstDefaultDescriptorSet, binding = kBindingInstCmdErrorsCount, scalar) buffer CmdErrorsCountBuffer {

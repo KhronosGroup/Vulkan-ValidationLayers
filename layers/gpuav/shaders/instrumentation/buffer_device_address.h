@@ -34,7 +34,7 @@ struct BufferDeviceAddressRange {
 // Ranges are supposed to:
 // 1) be stored from low to high
 // 2) not overlap
-STRUCT_POINTER_BEG(BufferDeviceAddressRanges)
+STRUCT_POINTER_READONLY_BEG(BufferDeviceAddressRanges)
 uint bda_range_count;
 uint padding_unused;
 STRUCT_RUNTIME_ARRAY(BufferDeviceAddressRange, bda_ranges)

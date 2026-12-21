@@ -22,7 +22,7 @@
 #include "gpuav/shaders/instrumentation/error_payload.h"
 #include "gpuav/shaders/instrumentation/buffer_device_address.h"
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstBufferDeviceAddress, scalar) buffer BuffAddrInputBuffer {
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstBufferDeviceAddress, scalar) readonly buffer BuffAddrInputBuffer {
     BufferDeviceAddressRanges bda_ranges_ptr;
 };
 

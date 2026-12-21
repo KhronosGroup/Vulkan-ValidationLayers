@@ -69,6 +69,9 @@ struct GpuPointer {
 #define STRUCT_POINTER_BEG(struct_name) \
     struct struct_name {                \
         using Self = struct_name;
+// The readonly improve compile (and runtime) as compiler can do better reordering.
+// Found massive gains around RT shaders on RADV
+#define STRUCT_POINTER_READONLY_BEG(struct_name) STRUCT_POINTER_BEG(struct_name)
 #define STRUCT_POINTER_END() \
     }                        \
     ;
@@ -96,6 +99,7 @@ struct GpuPointer {
 #define STRUCT_DECLARATION_END()
 
 #define STRUCT_POINTER_BEG(struct_name) struct struct_name {
+#define STRUCT_POINTER_READONLY_BEG(struct_name) struct struct_name {
 #define STRUCT_POINTER_END() \
     }                        \
     ;
@@ -122,6 +126,8 @@ struct GpuPointer {
 #define STRUCT_DECLARATION_END()
 
 #define STRUCT_POINTER_BEG(struct_name) layout(buffer_reference, buffer_reference_align = 8, scalar) buffer struct_name {
+#define STRUCT_POINTER_READONLY_BEG(struct_name) \
+    layout(buffer_reference, buffer_reference_align = 8, scalar) readonly buffer struct_name {
 #define STRUCT_POINTER_END() \
     }                        \
     ;
