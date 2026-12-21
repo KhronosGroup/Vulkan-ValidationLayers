@@ -39,7 +39,8 @@ namespace gpuav {
 // We hope people don't ever use Descriptor Buffer and Heap together or we will have double allocation for no reason
 struct DescriptorChecksBufferHashTable {
     DescriptorChecksBufferHashTable(CommandBufferSubState& cb, VkDeviceSize slot_count) {
-        gpu_slots = cb.gpu_resources_manager.GetDeviceLocalBufferRange<shader::DescriptorHashTableSlots>(slot_count);
+        gpu_slots = cb.gpu_resources_manager.GetArrayBufferRange<shader::DescriptorHashTableSlots>(
+            vko::BufferCacheType::DeviceLocal, slot_count);
     }
     vko::BufferRange<shader::DescriptorHashTableSlots> gpu_slots{};
 };
@@ -69,11 +70,12 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         const vvl::PipelineLayout& pipeline_layout = *last_bound.desc_set_pipeline_layout;
 
         vko::BufferRange<shader::DescriptorBufferEncoding> output_range =
-            cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorBufferEncoding>();
+            cb.gpu_resources_manager.GetBufferRange<shader::DescriptorBufferEncoding>(vko::BufferCacheType::HostCoherent);
         shader::DescriptorBufferEncoding* buffer_encoding = output_range.mapped_ptr;
 
         vko::BufferRange<shader::DescriptorBufferSets> buffer_sets_range =
-            cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorBufferSets>(last_bound.ds_slots.size());
+            cb.gpu_resources_manager.GetArrayBufferRange<shader::DescriptorBufferSets>(vko::BufferCacheType::HostCoherent,
+                                                                                       last_bound.ds_slots.size());
         buffer_encoding->descriptors = buffer_sets_range.DeviceAddress();
         vko::GpuPointer<shader::DescriptorBufferSetEncoding>* buffer_sets_ptr = buffer_sets_range.mapped_ptr->sets();
 
@@ -106,7 +108,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
             }
 
             vko::BufferRange<shader::DescriptorBufferSetEncoding> set_encoding_range =
-                cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorBufferSetEncoding>();
+                cb.gpu_resources_manager.GetBufferRange<shader::DescriptorBufferSetEncoding>(vko::BufferCacheType::HostCoherent);
             shader::DescriptorBufferSetEncoding* set_encoding_ptr = set_encoding_range.mapped_ptr;
 
             if (skip_set) {
@@ -134,8 +136,8 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
 
                 const size_t binding_encoding_size = sizeof(shader::DescriptorBufferBindingEncoding) * binding_encoding.size();
                 vko::BufferRange<shader::DescriptorBufferBindingEncodings> binding_encoding_range =
-                    cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::DescriptorBufferBindingEncodings>(
-                        binding_encoding.size());
+                    cb.gpu_resources_manager.GetArrayBufferRange<shader::DescriptorBufferBindingEncodings>(
+                        vko::BufferCacheType::HostCoherent, binding_encoding.size());
                 memcpy(binding_encoding_range.mapped_ptr->data(), binding_encoding.data(), binding_encoding_size);
 
                 set_encoding_ptr->buffer_address = buffer_address;
@@ -181,8 +183,8 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         const VkDeviceSize table_size = descriptor_hashing.table.Size();
 
         vko::BufferRange<shader::DescriptorHashTableSlots> staging_buffer =
-            queue_submission.resources_manager->GetHostCachedBufferRange<shader::DescriptorHashTableSlots>(
-                descriptor_hashing.table.capacity);
+            queue_submission.resources_manager->GetArrayBufferRange<shader::DescriptorHashTableSlots>(
+                vko::BufferCacheType::HostCached, descriptor_hashing.table.capacity);
         memcpy(staging_buffer.mapped_ptr->slots(), descriptor_hashing.table.slots.data(), static_cast<size_t>(table_size));
         queue_submission.resources_manager->FlushAllocation(staging_buffer);
 

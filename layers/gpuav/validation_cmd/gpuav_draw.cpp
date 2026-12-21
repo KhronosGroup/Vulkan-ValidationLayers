@@ -810,7 +810,7 @@ void DrawIndexedIndirectIndexBuffer(Validator& gpuav, CommandBufferSubState& cb_
         const uint32_t max_indices_in_buffer = static_cast<uint32_t>(index_buffer_binding.size / index_byte_size);
 
         vko::BufferRange<shader::DispatchIndirect> validation_dispatch_params_buffer_range =
-            cb_state.gpu_resources_manager.GetDeviceLocalIndirectBufferRange<shader::DispatchIndirect>();
+            cb_state.gpu_resources_manager.GetBufferRange<shader::DispatchIndirect>(vko::BufferCacheType::DeviceLocalForIndirect);
 
         shader::DrawIndexedIndirectIndexBufferPushData push_constants{};
         if (api_count_buffer != VK_NULL_HANDLE) {

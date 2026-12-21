@@ -233,26 +233,48 @@ VkDescriptorSet GpuResourcesManager::GetManagedDescriptorSet(VkDescriptorSetLayo
 // Arbitrary, big enough
 constexpr VkDeviceSize buffer_address_alignment = 128;
 
-vko::BufferRange<vko::Array<uint8_t>> GpuResourcesManager::InternalGetHostCoherentBufferRange(VkDeviceSize size) {
+vko::BufferRange<vko::Array<uint8_t>> GpuResourcesManager::InternalGetBufferRange(BufferCacheType type, VkDeviceSize size) {
     // Kind of arbitrary, considered "big enough"
     constexpr VkDeviceSize min_buffer_block_size = 4 * 1024;
     // Buffers are used as storage buffers, align to corresponding limit
     const VkDeviceSize alignment =
         std::max<VkDeviceSize>(gpuav_.phys_dev_props.limits.minStorageBufferOffsetAlignment, buffer_address_alignment);
-    return buffer_caches_.host_coherent.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+
+    switch (type) {
+        case BufferCacheType::HostCoherent:
+            return buffer_caches_.host_coherent.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+        case BufferCacheType::HostCached:
+            return buffer_caches_.host_cached.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+        case BufferCacheType::DeviceLocal:
+            return buffer_caches_.device_local.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+        case BufferCacheType::DeviceLocalForIndirect:
+            return buffer_caches_.device_local_indirect.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+        case BufferCacheType::Staging:
+            return buffer_caches_.staging.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+    }
+
+    assert(false);
+    return {};
 }
 
-void GpuResourcesManager::InternalReturnHostCoherentBufferRange(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range) {
-    buffer_caches_.host_coherent.ReturnBufferRange(buffer_range);
-}
-
-vko::BufferRange<vko::Array<uint8_t>> GpuResourcesManager::InternalGetHostCachedBufferRange(VkDeviceSize size) {
-    // Kind of arbitrary, considered "big enough"
-    constexpr VkDeviceSize min_buffer_block_size = 4 * 1024;
-    // Buffers are used as storage buffers, align to corresponding limit
-    const VkDeviceSize alignment =
-        std::max<VkDeviceSize>(gpuav_.phys_dev_props.limits.minStorageBufferOffsetAlignment, buffer_address_alignment);
-    return buffer_caches_.host_cached.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
+void GpuResourcesManager::InternalReturnRange(BufferCacheType type, const vko::BufferRange<vko::Array<uint8_t>>& buffer_range) {
+    switch (type) {
+        case BufferCacheType::HostCoherent:
+            buffer_caches_.host_coherent.ReturnBufferRange(buffer_range);
+            break;
+        case BufferCacheType::HostCached:
+            buffer_caches_.host_cached.ReturnBufferRange(buffer_range);
+            break;
+        case BufferCacheType::DeviceLocal:
+            buffer_caches_.device_local.ReturnBufferRange(buffer_range);
+            break;
+        case BufferCacheType::DeviceLocalForIndirect:
+            buffer_caches_.device_local_indirect.ReturnBufferRange(buffer_range);
+            break;
+        case BufferCacheType::Staging:
+            buffer_caches_.staging.ReturnBufferRange(buffer_range);
+            break;
+    }
 }
 
 // Only used for Host Cache
@@ -263,37 +285,6 @@ void GpuResourcesManager::InternalFlushAllocation(const vko::BufferRange<vko::Ar
 // Only used for Host Cache
 void GpuResourcesManager::InternalInvalidateAllocation(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range) {
     vmaInvalidateAllocation(gpuav_.vma_allocator_, buffer_range.vma_alloc, 0, VK_WHOLE_SIZE);
-}
-
-vko::BufferRange<vko::Array<uint8_t>> GpuResourcesManager::InternalGetDeviceLocalBufferRange(VkDeviceSize size) {
-    // Kind of arbitrary, considered "big enough"
-    constexpr VkDeviceSize min_buffer_block_size = 4 * 1024;
-    // Buffers are used as storage buffers, align to corresponding limit
-    const VkDeviceSize alignment =
-        std::max<VkDeviceSize>(gpuav_.phys_dev_props.limits.minStorageBufferOffsetAlignment, buffer_address_alignment);
-    return buffer_caches_.device_local.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
-}
-
-void GpuResourcesManager::InternalReturnDeviceLocalBufferRange(const vko::BufferRange<vko::Array<uint8_t>>& buffer_range) {
-    buffer_caches_.device_local.ReturnBufferRange(buffer_range);
-}
-
-vko::BufferRange<vko::Array<uint8_t>> GpuResourcesManager::InternalGetDeviceLocalIndirectBufferRange(VkDeviceSize size) {
-    // Kind of arbitrary, considered "big enough"
-    constexpr VkDeviceSize min_buffer_block_size = 4 * 1024;
-    // Buffers are used as storage buffers, align to corresponding limit
-    const VkDeviceSize alignment =
-        std::max<VkDeviceSize>(gpuav_.phys_dev_props.limits.minStorageBufferOffsetAlignment, buffer_address_alignment);
-    return buffer_caches_.device_local_indirect.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
-}
-
-vko::BufferRange<vko::Array<uint8_t>> GpuResourcesManager::InternalGetStagingBufferRange(VkDeviceSize size) {
-    // Kind of arbitrary, considered "big enough"
-    constexpr VkDeviceSize min_buffer_block_size = 4 * 1024;
-    // Buffers are used as storage buffers, align to corresponding limit
-    const VkDeviceSize alignment =
-        std::max<VkDeviceSize>(gpuav_.phys_dev_props.limits.minStorageBufferOffsetAlignment, buffer_address_alignment);
-    return buffer_caches_.staging.GetBufferRange(gpuav_, size, alignment, min_buffer_block_size);
 }
 
 void GpuResourcesManager::ReturnResources() {
@@ -421,7 +412,7 @@ void GpuResourcesManager::BufferCache::ReturnBufferRange(const vko::BufferRange<
 
         const VkDeviceAddress buffer_range_end_addr = buffer_range.device_address + buffer_range.byte_size;
         if (buffer_range_end_addr != cached_buffer_block.used_range.end) {
-            continue;
+            return;
         }
 
         cached_buffer_block.used_range.end -= buffer_range.byte_size;

@@ -321,7 +321,7 @@ void RegisterVertexAttributeFetchOobValidation(Validator& gpuav, CommandBufferSu
 
     auto get_vertex_attribute_fetch_limits_buffer_range = [error_info](CommandBufferSubState& cb) {
         vko::BufferRange<shader::VertexAttributeFetchLimits> vertex_attribute_fetch_limits_buffer_range =
-            cb.gpu_resources_manager.GetHostCoherentBufferRange<shader::VertexAttributeFetchLimits>();
+            cb.gpu_resources_manager.GetBufferRange<shader::VertexAttributeFetchLimits>(vko::BufferCacheType::HostCoherent);
         if (vertex_attribute_fetch_limits_buffer_range.buffer == VK_NULL_HANDLE) {
             return vertex_attribute_fetch_limits_buffer_range;
         }

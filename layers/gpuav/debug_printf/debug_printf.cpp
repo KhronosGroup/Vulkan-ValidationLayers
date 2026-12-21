@@ -438,7 +438,8 @@ void RegisterDebugPrintf(Validator& gpuav, CommandBufferSubState& cb_state) {
 
             // Ceil to dwords, DebugPrintfPass relies on it to compute its data[] buffer length
             vko::BufferRange<vko::Array<uint32_t>> output_buffer =
-                cb.gpu_resources_manager.GetHostCoherentBufferRange<vko::Array<uint32_t>>((debug_printf_buffer_size + 3) / 4);
+                cb.gpu_resources_manager.GetArrayBufferRange<vko::Array<uint32_t>>(vko::BufferCacheType::HostCoherent,
+                                                                                   (debug_printf_buffer_size + 3) / 4);
             output_buffer.Clear();
 
             out_update.buffer = output_buffer.buffer;

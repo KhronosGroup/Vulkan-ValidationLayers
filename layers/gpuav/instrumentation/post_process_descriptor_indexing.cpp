@@ -42,7 +42,7 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
             PostProcessingCbState& pp_cb_state = cb.shared_resources_cache.GetOrCreate<PostProcessingCbState>();
 
             pp_cb_state.last_desc_set_binding_to_post_process_buffers_lut =
-                cb.gpu_resources_manager.GetDeviceLocalBufferRange<shader::PostProcessSSBO>();
+                cb.gpu_resources_manager.GetBufferRange<shader::PostProcessSSBO>(vko::BufferCacheType::DeviceLocal);
 
             desc_binding_cmd.desc_set_binding_to_post_process_buffers_lut =
                 pp_cb_state.last_desc_set_binding_to_post_process_buffers_lut;
@@ -67,7 +67,8 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
                 // or else it will be marked as invalid for not being updated
                 if (dummy_buffer_range.buffer == VK_NULL_HANDLE) {
                     // Capture the dummy_buffer_range so if found multiple time, only allocate it once
-                    dummy_buffer_range = cb.gpu_resources_manager.GetDeviceLocalBufferRange<shader::PostProcessSSBO>();
+                    dummy_buffer_range =
+                        cb.gpu_resources_manager.GetBufferRange<shader::PostProcessSSBO>(vko::BufferCacheType::DeviceLocal);
                 }
                 out_update.buffer = dummy_buffer_range.buffer;
                 out_update.offset = dummy_buffer_range.byte_offset;
@@ -88,7 +89,7 @@ void RegisterPostProcessingValidation(Validator& gpuav, CommandBufferSubState& c
         for (const DescriptorSetBindings::BindingCommand& desc_binding_cmd : desc_set_bindings.descriptor_set_binding_commands) {
             // No driver offers more than kDebugInputBindlessMaxDescSets (32) descriptor set bindings
             vko::BufferRange<shader::PostProcessSSBO> desc_set_buffer_lut_buffer_range =
-                queue_submission.resources_manager->GetHostCoherentBufferRange<shader::PostProcessSSBO>();
+                queue_submission.resources_manager->GetBufferRange<shader::PostProcessSSBO>(vko::BufferCacheType::HostCoherent);
 
             // For each unique bound descriptor set in this command buffer,
             // create an appropriate post processing buffer,

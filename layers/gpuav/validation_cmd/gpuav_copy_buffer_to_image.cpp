@@ -120,7 +120,8 @@ void CopyBufferToImage(Validator& gpuav, const Location& loc, CommandBufferSubSt
                                                copy_buffer_to_img_info->pRegions[0].imageExtent.depth;
 
         vko::BufferRange<shader::CopySrcRegions> copy_src_regions_mem_buffer_range =
-            cb_state.gpu_resources_manager.GetHostCoherentBufferRange<shader::CopySrcRegions>(copy_buffer_to_img_info->regionCount);
+            cb_state.gpu_resources_manager.GetArrayBufferRange<shader::CopySrcRegions>(vko::BufferCacheType::HostCoherent,
+                                                                                       copy_buffer_to_img_info->regionCount);
         shader::CopySrcRegions* copy_src_regions = copy_src_regions_mem_buffer_range.mapped_ptr;
 
         // Buffer addressing for a depth aspect copy uses the depth aspect format, not the image format
