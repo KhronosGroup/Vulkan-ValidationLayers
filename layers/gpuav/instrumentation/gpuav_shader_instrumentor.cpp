@@ -1352,12 +1352,13 @@ void GpuShaderInstrumentor::BuildDescriptorSetLayoutInfo(const vvl::DescriptorSe
         auto& dsl_binding = dsl_bindings[binding_index];
         const VkDescriptorBindingFlags flags = set_layout_state.GetDescriptorBindingFlagsFromBinding(dsl_binding.binding);
 
+        const bool validate_on_gpu = set_layout_state.ValidateBindingOnGPU(flags, false);
         if (dsl_binding.descriptorType == VK_DESCRIPTOR_TYPE_INLINE_UNIFORM_BLOCK) {
-            binding_layouts[dsl_binding.binding] = {start, 1};
+            binding_layouts[dsl_binding.binding] = {start, 1, false, validate_on_gpu};
             start += 1;
         } else {
             const bool variable_count = (flags & VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT) != 0;
-            binding_layouts[dsl_binding.binding] = {start, dsl_binding.descriptorCount, variable_count};
+            binding_layouts[dsl_binding.binding] = {start, dsl_binding.descriptorCount, variable_count, validate_on_gpu};
             start += dsl_binding.descriptorCount;
         }
 

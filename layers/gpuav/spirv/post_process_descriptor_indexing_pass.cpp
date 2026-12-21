@@ -78,6 +78,14 @@ bool PostProcessDescriptorIndexingPass::RequiresInstrumentation(const Function& 
         return false;
     }
 
+    // ValidateBindingOnGPU has already marked what is possible to be done on the CPU, so skip them here
+    const DescriptorInterface& interface = meta.access_path->variable->interface_;
+    const BindingLayout& binding_layout =
+        module_.interface_.instrumentation_dsl.set_index_to_bindings_layout_lut[interface.set][interface.binding];
+    if (!binding_layout.validate_on_gpu && meta.access_path->pointer_type->spv_type_ != SpvType::kRuntimeArray) {
+        return false;
+    }
+
     meta.target_instruction = &inst;
 
     return true;

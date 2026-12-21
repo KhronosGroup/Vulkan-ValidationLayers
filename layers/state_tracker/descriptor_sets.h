@@ -173,6 +173,7 @@ class DescriptorSetLayoutDef {
 
     uint32_t GetTotalDescriptorCount() const { return descriptor_count_; };
     uint32_t GetGpuAVTrackedDescriptorCount() const { return gpuav_tracked_descriptor_count_; };
+    bool ValidateBindingOnGPU(VkDescriptorBindingFlags binding_flags, bool is_runtime_array) const;
     uint32_t GetDynamicDescriptorCount() const { return dynamic_descriptor_count_; };
     bool HasImmutableSamplers() const { return !immutable_sampler_create_infos_.empty(); };
     bool HasImmutableSamplersAtBinding(uint32_t binding) const {
@@ -326,6 +327,9 @@ class DescriptorSetLayout : public StateObject {
     DescriptorSetLayoutId GetLayoutId() const { return layout_id_; }
     uint32_t GetTotalDescriptorCount() const { return layout_id_->GetTotalDescriptorCount(); };
     uint32_t GetGpuAVTrackedDescriptorCount() const { return layout_id_->GetGpuAVTrackedDescriptorCount(); };
+    bool ValidateBindingOnGPU(VkDescriptorBindingFlags binding_flags, bool is_runtime_array) const {
+        return layout_id_->ValidateBindingOnGPU(binding_flags, is_runtime_array);
+    }
     uint32_t GetDynamicDescriptorCount() const { return layout_id_->GetDynamicDescriptorCount(); };
     uint32_t GetBindingCount() const { return layout_id_->GetBindingCount(); };
     bool HasImmutableSamplers() const { return layout_id_->HasImmutableSamplers(); };
