@@ -987,3 +987,41 @@ TEST_F(PositiveRayTracingPipeline, LibraryLayoutIdenticallyDefined) {
 
     vkt::Pipeline pipeline(*m_device, pipeline_ci);
 }
+
+TEST_F(PositiveRayTracingPipeline, ModuleAndShaderModuleCreateInfo) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::rayTracingPipeline);
+    AddRequiredFeature(vkt::Feature::maintenance5);
+    RETURN_IF_SKIP(InitFrameworkForRayTracingTest());
+    RETURN_IF_SKIP(InitState());
+
+    std::vector<uint32_t> spirv;
+    GLSLtoSPV(m_device->Physical().limits_, VK_SHADER_STAGE_RAYGEN_BIT_KHR, kRayTracingMinimalGlsl, spirv, SPV_ENV_VULKAN_1_2);
+    VkShaderModuleCreateInfo module_ci = vku::InitStructHelper();
+    module_ci.codeSize = spirv.size() * sizeof(uint32_t);
+    module_ci.pCode = spirv.data();
+    vkt::ShaderModule rgen_module(*m_device, module_ci);
+
+    // The VkShaderModuleCreateInfo is ignored because module is not VK_NULL_HANDLE
+    VkPipelineShaderStageCreateInfo stage_ci = vku::InitStructHelper(&module_ci);
+    stage_ci.stage = VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+    stage_ci.module = rgen_module;
+    stage_ci.pName = "main";
+
+    VkRayTracingShaderGroupCreateInfoKHR group_ci = vku::InitStructHelper();
+    group_ci.type = VK_RAY_TRACING_SHADER_GROUP_TYPE_GENERAL_KHR;
+    group_ci.generalShader = 0;
+    group_ci.closestHitShader = VK_SHADER_UNUSED_KHR;
+    group_ci.anyHitShader = VK_SHADER_UNUSED_KHR;
+    group_ci.intersectionShader = VK_SHADER_UNUSED_KHR;
+
+    const vkt::PipelineLayout pipeline_layout(*m_device, {});
+    VkRayTracingPipelineCreateInfoKHR pipeline_ci = vku::InitStructHelper();
+    pipeline_ci.stageCount = 1;
+    pipeline_ci.pStages = &stage_ci;
+    pipeline_ci.groupCount = 1;
+    pipeline_ci.pGroups = &group_ci;
+    pipeline_ci.layout = pipeline_layout;
+    vkt::Pipeline pipeline(*m_device, pipeline_ci);
+}
