@@ -3288,8 +3288,9 @@ namespace vvl {
 // Need to allow a way to not waste time copying over to spirv::Module::words_ when we don't want to store the SPIR-V
 std::shared_ptr<spirv::Module> CreateSpirvModuleState(size_t codeSize, const uint32_t* pCode, const GlobalSettings& global_settings,
                                                       spirv::StatelessData* stateless_data) {
-    const bool is_valid_spirv = (pCode && pCode[0] == spv::MagicNumber && IsIntegerMultipleOf(codeSize, 4));
-    if (!global_settings.spirv_store) {
+    const bool is_valid_spirv =
+        pCode && codeSize >= sizeof(uint32_t) && IsIntegerMultipleOf(codeSize, 4) && pCode[0] == spv::MagicNumber;
+    if (!global_settings.spirv_store || !pCode) {
         return std::make_shared<spirv::Module>(is_valid_spirv);
     }
     return std::make_shared<spirv::Module>(codeSize, pCode, is_valid_spirv, global_settings.spirv_parse, stateless_data);

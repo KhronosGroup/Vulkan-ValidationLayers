@@ -140,6 +140,56 @@ TEST_F(NegativeShaderSpirv, CodeSizeMaintenance5Compute) {
     m_errorMonitor->VerifyFound();
 }
 
+// Apps return VK_FALSE from the debug callback, so the call keeps going after the error and must not crash
+TEST_F(NegativeShaderSpirv, CodeSizeZeroErrorIgnored) {
+    RETURN_IF_SKIP(Init());
+    std::vector<uint32_t> shader = GLSLToSPV(VK_SHADER_STAGE_COMPUTE_BIT, kMinimalShaderGlsl);
+    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+    module_create_info.pCode = shader.data();
+    module_create_info.codeSize = 0;
+
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-codeSize-01085");
+    vkt::ShaderModule module(*m_device, module_create_info);
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.LateBindPipelineInfo();
+    pipe.cp_ci_.stage.module = module;
+    pipe.CreateComputePipeline(false);
+}
+
+TEST_F(NegativeShaderSpirv, NullCodeErrorIgnored) {
+    RETURN_IF_SKIP(Init());
+    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+    module_create_info.pCode = nullptr;
+    module_create_info.codeSize = 4;
+
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-parameter");
+    vkt::ShaderModule module(*m_device, module_create_info);
+}
+
+TEST_F(NegativeShaderSpirv, NullCodeMaintenance5ErrorIgnored) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance5);
+    RETURN_IF_SKIP(Init());
+
+    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+    module_create_info.pCode = nullptr;
+    module_create_info.codeSize = 64;
+
+    VkPipelineShaderStageCreateInfo stage_ci = vku::InitStructHelper(&module_create_info);
+    stage_ci.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    stage_ci.module = VK_NULL_HANDLE;
+    stage_ci.pName = "main";
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.LateBindPipelineInfo();
+    pipe.cp_ci_.stage = stage_ci;
+
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-parameter");
+    pipe.CreateComputePipeline(false);
+}
+
 TEST_F(NegativeShaderSpirv, Magic) {
     TEST_DESCRIPTION("Test that an error is produced for a spirv module with a bad magic number");
     RETURN_IF_SKIP(Init());

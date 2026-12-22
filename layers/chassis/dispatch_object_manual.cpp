@@ -963,7 +963,7 @@ DispatchDevice::~DispatchDevice() {
 
 BaseDevice* DispatchDevice::GetValidationObject(LayerObjectTypeId object_type) const {
     for (auto& validation_object : object_dispatch) {
-        if (validation_object->container_type == object_type) {
+        if (validation_object && validation_object->container_type == object_type) {
             return validation_object.get();
         }
     }
