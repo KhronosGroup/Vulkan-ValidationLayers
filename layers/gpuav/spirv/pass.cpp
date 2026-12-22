@@ -655,26 +655,25 @@ uint32_t Pass::ConvertTo32(uint32_t id, BasicBlock& block, InstructionIt* inst_i
     return new_id;  // Return an id to the 32bit equivalent.
 }
 
-// Generate code to cast integer it to 32bit unsigned, if needed.
-// TODO - Have a fast path for int32 to uint32
+// Generate code to cast integer id to 32bit unsigned, if needed.
 uint32_t Pass::CastToUint32(uint32_t id, BasicBlock& block, InstructionIt* inst_it) const {
-    // Convert value to 32-bit if necessary
-    uint32_t int32_id = ConvertTo32(id, block, inst_it);
-
-    const Type* type = type_manager_.FindTypeGlobal(*block.function_, int32_id);
+    const Type* type = type_manager_.FindTypeGlobal(*block.function_, id);
     if (!type) {
-        return int32_id;
+        return id;
     }
     assert(type->spv_type_ == SpvType::kInt);
+    const uint32_t bit_width = type->inst_.Word(2);
     const bool is_signed = type->inst_.Word(3) != 0;
-    if (!is_signed) {
-        return int32_id;
+    if (bit_width == 32 && !is_signed) {
+        // common case, its already a uint32 so find the type, confirm, and return
+        return id;
     }
 
+    const spv::Op opcode = bit_width == 32 ? spv::OpBitcast : (is_signed ? spv::OpSConvert : spv::OpUConvert);
     const Type& uint32_type = type_manager_.GetTypeInt(32, false);
     const uint32_t new_id = module_.TakeNextId();
-    block.CreateInstruction(spv::OpBitcast, {uint32_type.Id(), new_id, int32_id}, inst_it);
-    return new_id;  // Return an id to the Uint equivalent.
+    block.CreateInstruction(opcode, {uint32_type.Id(), new_id, id}, inst_it);
+    return new_id;
 }
 
 InstructionIt Pass::FindTargetInstruction(BasicBlock& block, const Instruction& target_instruction) const {
