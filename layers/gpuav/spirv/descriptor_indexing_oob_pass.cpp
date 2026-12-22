@@ -69,37 +69,6 @@ uint32_t DescriptorIndexingOOBPass::GetBindingLayoutSizeId(const BindingLayout& 
 uint32_t DescriptorIndexingOOBPass::CreateFunctionCall(BasicBlock& block, InstructionIt* inst_it, const InstructionMeta& meta) {
     const AccessPath::Descriptor& descriptor_path = meta.access_path->descriptor;
 
-    // TODO - This logic is not obvious and should be either fixed or moved to a common util
-    // If dealing with a separate sampler, only need to do it on the resource
-    // To add to the fire, this needs to go first otherwise the Function::CreateInstruction will break the inst_it
-    if (descriptor_path.image_load_inst) {
-        const uint32_t opcode = meta.target_instruction->Opcode();
-        if (opcode != spv::OpImageRead && opcode != spv::OpImageFetch && opcode != spv::OpImageWrite) {
-            // if not a direct read/write/fetch, will be a OpSampledImage
-            // "All OpSampledImage instructions must be in the same block in which their Result <id> are consumed"
-            // the simple way around this is to add a OpCopyObject to be consumed by the target instruction
-            uint32_t image_id = meta.target_instruction->Operand(0);
-            const Instruction* sampled_image_inst = block.function_->FindInstruction(image_id);
-            // TODO - Add tests to understand what else can be here other then OpSampledImage
-            if (sampled_image_inst->Opcode() == spv::OpSampledImage) {
-                const uint32_t type_id = sampled_image_inst->TypeId();
-                const uint32_t copy_id = module_.TakeNextId();
-                const_cast<Instruction*>(meta.target_instruction)->ReplaceOperandId(image_id, copy_id);
-
-                // in case the OpSampledImage is shared, copy the previous OpCopyObject
-                auto copied = copy_object_map_.find(image_id);
-                if (copied != copy_object_map_.end()) {
-                    image_id = copied->second;
-                    block.CreateInstruction(spv::OpCopyObject, {type_id, copy_id, image_id}, inst_it);
-                } else {
-                    copy_object_map_.emplace(image_id, copy_id);
-                    // slower, but need to guarantee it is placed after a OpSampledImage
-                    block.function_->CreateInstruction(spv::OpCopyObject, {type_id, copy_id, image_id}, image_id, inst_it);
-                }
-            }
-        }
-    }
-
     const DescriptorInterface& interface = meta.access_path->variable->interface_;
     const Constant& set_constant = type_manager_.GetConstantUInt32(interface.set);
     const Constant& binding_constant = type_manager_.GetConstantUInt32(interface.binding);
@@ -247,24 +216,6 @@ bool DescriptorIndexingOOBPass::Instrument() {
                 InstructionMeta meta;
                 // Every instruction is analyzed by the specific pass and lets us know if we need to inject a function or not
                 if (!RequiresInstrumentation(function, *(inst_it->get()), meta)) {
-                    // TODO - This should be cleaned up then having it injected here
-                    // we can have a situation where the incoming SPIR-V looks like
-                    // %a = OpSampledImage %type %image %sampler
-                    // ... other stuff we inject a function around
-                    // %b = OpImageSampleExplicitLod %type2 %a %3893 Lod %3918
-                    // and we get an error "All OpSampledImage instructions must be in the same block in which their Result <id> are
-                    // consumed" to get around this we inject a OpCopyObject right after the OpSampledImage
-                    //
-                    // https://github.com/KhronosGroup/SPIRV-Tools/issues/5830
-                    if ((*inst_it)->Opcode() == spv::OpSampledImage) {
-                        const uint32_t result_id = (*inst_it)->ResultId();
-                        const uint32_t type_id = (*inst_it)->TypeId();
-                        const uint32_t copy_id = module_.TakeNextId();
-                        function.ReplaceAllUsesWith(result_id, copy_id);
-                        inst_it++;
-                        current_block.CreateInstruction(spv::OpCopyObject, {type_id, copy_id, result_id}, &inst_it);
-                        inst_it--;
-                    }
                     continue;
                 }
 

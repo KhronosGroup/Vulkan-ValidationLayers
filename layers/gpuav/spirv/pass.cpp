@@ -832,7 +832,35 @@ InjectConditionalData Pass::InjectFunctionPre(Function& function, const BasicBlo
                                      std::make_move_iterator(original_block.instructions_.end()));
     original_block.instructions_.erase(inst_it, original_block.instructions_.end());
 
+    CloneSampledImages(original_block, valid_block);
+    CloneSampledImages(original_block, merge_block);
+
     return InjectConditionalData{merge_block_label, valid_block_label, invalid_block_label, 0, merge_block_it};
+}
+
+// "All OpSampledImage instructions must be in the same block in which their Result <id> are consumed"
+// Splitting a block can move a consumer away from its OpSampledImage, so recreate the OpSampledImage in front of the consumer
+void Pass::CloneSampledImages(const BasicBlock& original_block, BasicBlock& new_block) {
+    for (const auto& sampled_image : original_block.instructions_) {
+        if (sampled_image->Opcode() != spv::OpSampledImage) {
+            continue;
+        }
+        const uint32_t original_id = sampled_image->ResultId();
+        uint32_t clone_id = 0;
+        for (auto inst_it = new_block.instructions_.begin(); inst_it != new_block.instructions_.end(); ++inst_it) {
+            for (uint32_t i = 1; clone_id == 0 && i < (*inst_it)->Length(); i++) {
+                if ((*inst_it)->Word(i) == original_id) {
+                    clone_id = module_.TakeNextId();
+                    new_block.CreateInstruction(
+                        spv::OpSampledImage,
+                        {sampled_image->TypeId(), clone_id, sampled_image->Operand(0), sampled_image->Operand(1)}, &inst_it);
+                }
+            }
+            if (clone_id != 0) {
+                (*inst_it)->ReplaceOperandId(original_id, clone_id);
+            }
+        }
+    }
 }
 
 // Don't worry, this isn't a compiler, but it is possible (but rare) to need to validate in the loop header which break when we want

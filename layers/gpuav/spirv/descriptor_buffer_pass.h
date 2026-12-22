@@ -39,9 +39,6 @@ class DescriptorBufferPass : public Pass {
     bool RequiresInstrumentation(const Function& function, const Instruction& inst, InstructionMeta& meta);
     uint32_t CreateFunctionCall(BasicBlock& block, InstructionIt* inst_it, const InstructionMeta& meta);
 
-    // < original ID, new CopyObject ID >
-    vvl::unordered_map<uint32_t, uint32_t> copy_object_map_;
-
     uint32_t link_function_id_ = 0;
     uint32_t GetLinkFunctionId();
 };
