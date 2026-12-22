@@ -136,6 +136,7 @@ class TestIcdGenerator(BaseGenerator):
             'vkGetMemoryWin32HandlePropertiesKHR',
             'vkCreatePipelineBinariesKHR',
             'vkGetPipelineBinaryDataKHR',
+            'vkGetPipelineKeyKHR',
             'vkGetPartitionedAccelerationStructuresBuildSizesNV',
             'vkGetPhysicalDeviceDescriptorSizeEXT',
         ]

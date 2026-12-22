@@ -393,6 +393,11 @@ class DispatchDevice : public HandleWrapper {
     };
     // Uses unwrapped handles
     vvl::unordered_map<VkRenderPass, SubpassesUsageStates> renderpasses_states;
+
+    // Copy and unwrap, nulling the ignored pointers the same way for every command that takes a VkGraphicsPipelineCreateInfo
+    void InitGraphicsPipelineCreateInfo(vku::safe_VkGraphicsPipelineCreateInfo& safe_ci, const VkGraphicsPipelineCreateInfo& ci);
+    void InitPipelineCreateInfoKHR(vku::safe_VkPipelineCreateInfoKHR& safe_ci, const VkPipelineCreateInfoKHR& ci);
+
     // Map of wrapped swapchain handles to arrays of wrapped swapchain image IDs
     // Each swapchain has an immutable list of wrapped swapchain image IDs -- always return these IDs if they exist
     vvl::unordered_map<VkSwapchainKHR, std::vector<VkImage>> swapchain_wrapped_image_handle_map;

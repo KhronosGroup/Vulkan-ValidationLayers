@@ -207,6 +207,35 @@ TEST_F(PositivePipelineBinary, GetPipelineKey) {
     ASSERT_EQ(VK_SUCCESS, vk::GetPipelineKeyKHR(device(), &pipeline_create_info, &pipeline_key));
 }
 
+TEST_F(PositivePipelineBinary, GetPipelineKeyGraphicsState) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13944");
+    SetTargetApiVersion(VK_API_VERSION_1_3);
+    AddRequiredExtensions(VK_KHR_PIPELINE_BINARY_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::pipelineBinaries);
+    AddRequiredFeature(vkt::Feature::dynamicRendering);
+    RETURN_IF_SKIP(Init());
+
+    const VkFormat color_format = VK_FORMAT_R8G8B8A8_UNORM;
+    VkPipelineRenderingCreateInfo rendering_info = vku::InitStructHelper();
+    rendering_info.colorAttachmentCount = 1;
+    rendering_info.pColorAttachmentFormats = &color_format;
+    rendering_info.depthAttachmentFormat = FindSupportedDepthOnlyFormat(Gpu());
+
+    CreatePipelineHelper pipe(*this, &rendering_info);
+    pipe.ds_ci_ = vku::InitStructHelper();
+    pipe.LateBindPipelineInfo();
+
+    VkPipelineCreateInfoKHR pipeline_create_info = vku::InitStructHelper(&pipe.gp_ci_);
+    VkPipelineBinaryKeyKHR pipeline_key = vku::InitStructHelper();
+    ASSERT_EQ(VK_SUCCESS, vk::GetPipelineKeyKHR(device(), &pipeline_create_info, &pipeline_key));
+
+    // The TestICD key tells if it received pColorBlendState and pDepthStencilState
+    if (IsPlatformMockICD()) {
+        ASSERT_EQ(pipeline_key.key[0], 1);
+        ASSERT_EQ(pipeline_key.key[1], 1);
+    }
+}
+
 TEST_F(PositivePipelineBinary, GetPipelineKeyGlobal) {
     TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/8544");
     SetTargetApiVersion(VK_API_VERSION_1_1);
