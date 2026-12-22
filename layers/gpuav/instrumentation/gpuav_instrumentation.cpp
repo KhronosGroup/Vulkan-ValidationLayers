@@ -123,6 +123,7 @@ void UpdateInstrumentationDescBuffer(Validator& gpuav, CommandBufferSubState& cb
 
     for (const auto& func : vvl::make_span(cb_state.on_instrumentation_common_desc_update_functions)) {
         CommonDescriptorUpdate common_update;
+        common_update.mode = vvl::DescriptorModeBuffer;
         func(cb_state, last_bound, loc, common_update);
 
         if (common_update.address == 0) {
@@ -158,6 +159,7 @@ void UpdateInstrumentationDescHeap(Validator& gpuav, CommandBufferSubState& cb_s
 
     for (const auto& func : vvl::make_span(cb_state.on_instrumentation_common_desc_update_functions)) {
         CommonDescriptorUpdate common_update;
+        common_update.mode = vvl::DescriptorModeHeap;
         func(cb_state, last_bound, loc, common_update);
         if (common_update.address == 0) {
             continue;  // case like VertexAttributeFetchOff returning without a binding
@@ -237,6 +239,7 @@ void UpdateInstrumentationDescSet(Validator& gpuav, CommandBufferSubState& cb_st
     std::vector<VkDescriptorBufferInfo> buffer_infos(cb_state.on_instrumentation_common_desc_update_functions.size());
     for (const auto [func_i, func] : vvl::enumerate(cb_state.on_instrumentation_common_desc_update_functions)) {
         CommonDescriptorUpdate common_update;
+        common_update.mode = vvl::DescriptorModeClassic;
         func(cb_state, last_bound, loc, common_update);
         if (common_update.buffer == VK_NULL_HANDLE) {
             continue;  // case like VertexAttributeFetchOff returning without a binding

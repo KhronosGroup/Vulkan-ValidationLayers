@@ -50,7 +50,7 @@ STRUCT_POINTER_BEG(DescriptorBufferSets)
 STRUCT_RUNTIME_ARRAY(GPU_POINTER_TYPE(DescriptorBufferSetEncoding), sets)
 STRUCT_POINTER_END()
 
-// Content of the kBindingInstDescriptorBuffer storage buffer
+// Content of the kBindingInstDescriptorChecks storage buffer
 struct DescriptorBufferEncoding {
     GPU_POINTER(DescriptorBufferSets, descriptors);
     GPU_POINTER(DescriptorHashTableSlots, hash_table);

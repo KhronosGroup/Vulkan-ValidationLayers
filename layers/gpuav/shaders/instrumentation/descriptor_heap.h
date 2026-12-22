@@ -38,7 +38,7 @@ uint64_t heap_begin_addr;
 STRUCT_POINTER_END()
 
 // VK_EXT_descriptor_heap
-STRUCT_BUFFER_BINDING_BEG(DescriptorHeapEncoding, kInstDefaultDescriptorSet, kBindingInstDescriptorHeap)
+STRUCT_BUFFER_BINDING_BEG(DescriptorHeapEncoding, kInstDefaultDescriptorSet, kBindingInstDescriptorChecks)
 GPU_POINTER(BoundHeapInfo, bound_resource_heap);
 GPU_POINTER(BoundHeapInfo, bound_sampler_heap);
 GPU_POINTER(DescriptorHashTableSlots, hash_table);

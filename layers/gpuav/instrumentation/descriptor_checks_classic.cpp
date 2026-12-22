@@ -358,6 +358,9 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
     cb.on_instrumentation_common_desc_update_functions.emplace_back(
         [dummy_buffer_range = vko::BufferRange<shader::BoundDescriptorSetsSSBO>{}](
             CommandBufferSubState& cb, const LastBound&, const Location&, CommonDescriptorUpdate& out_update) mutable {
+            if (out_update.mode != vvl::DescriptorModeClassic) {
+                return;
+            }
             DescriptorChecksClassicCbState* dc_cb_state = cb.shared_resources_cache.TryGet<DescriptorChecksClassicCbState>();
             if (dc_cb_state) {
                 const vko::BufferRange<shader::BoundDescriptorSetsSSBO>& buffer_range = dc_cb_state->last_bound_desc_sets_ssbo;
@@ -366,10 +369,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                 out_update.range = buffer_range.byte_size;
                 out_update.address = buffer_range.device_address;
             } else {
-                // TODO - This will always hit the case for Buffer/Heap mode, this is wrong and just an issue with the fact
-                // on_update_bound_descriptor_sets is never called
-
-                // [For Classic mode] If no descriptor set was bound in command buffer, we still need "something" to be in the slot
+                // If no descriptor set was bound in command buffer, we still need "something" to be in the slot
                 // or else it will be marked as invalid for not being updated
                 if (dummy_buffer_range.buffer == VK_NULL_HANDLE) {
                     // Capture the dummy_buffer_range so if found multiple time, only allocate it once
@@ -382,7 +382,7 @@ void RegisterDescriptorChecksClassicValidation(Validator& gpuav, CommandBufferSu
                 out_update.address = dummy_buffer_range.device_address;
             }
 
-            out_update.binding = shader::kBindingInstDescriptorIndexingOOB;
+            out_update.binding = shader::kBindingInstDescriptorChecks;
         });
 
     // For every descriptor binding command, and for each set bound by this command, update a GPU buffer holding its

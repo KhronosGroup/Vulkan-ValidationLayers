@@ -58,16 +58,14 @@ const int kBindingInstErrorBuffer = 1;
 // An output binding to get info off the GPU and run on the CPU
 const int kBindingInstPostProcess = 2;
 // Each check that requires additional input to be sent must reserve its own binding slot
-const int kBindingInstDescriptorIndexingOOB = 3;
-// TODO - We could just combine kBindingInstDescriptorIndexingOOB and kBindingInstDescriptorHeap and kBindingInstDescriptorBuffer
-const int kBindingInstDescriptorBuffer = 4;
-const int kBindingInstDescriptorHeap = 5;
-const int kBindingInstBufferDeviceAddress = 6;
-const int kBindingInstActionIndex = 7;
-const int kBindingInstCmdResourceIndex = 8;
-const int kBindingInstCmdErrorsCount = 9;
-const int kBindingInstVertexAttributeFetchLimits = 10;
-const int kTotalInstrumentationBindings = 11;
+// Classic, Descriptor Buffer and Descriptor Heap checks share one slot, a shader is only instrumented for one of the modes
+const int kBindingInstDescriptorChecks = 3;
+const int kBindingInstBufferDeviceAddress = 4;
+const int kBindingInstActionIndex = 5;
+const int kBindingInstCmdResourceIndex = 6;
+const int kBindingInstCmdErrorsCount = 7;
+const int kBindingInstVertexAttributeFetchLimits = 8;
+const int kTotalInstrumentationBindings = 9;
 
 // Validation pipelines
 // ---
