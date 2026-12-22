@@ -270,9 +270,9 @@ std::vector<ShaderStageState> Pipeline::GetDataGraphStageStates(const DeviceStat
     return stage_states;
 }
 
-std::vector<ShaderStageState> Pipeline::GetRayTracingStageStates(
-    const DeviceState& state_data, const Pipeline& pipe_state, VkPipelineLayout pipeline_layout,
-    std::vector<spirv::StatelessData>* inout_per_shader_stateless_data) {
+std::vector<ShaderStageState> Pipeline::GetRayTracingStageStates(const DeviceState& state_data, const Pipeline& pipe_state,
+                                                                 VkPipelineLayout pipeline_layout,
+                                                                 std::vector<spirv::StatelessData>* stateless_data) {
     std::vector<ShaderStageState> stage_states;
 
     // Duplicated code because we decided to form GetStageStates for RTX sadly
@@ -290,12 +290,10 @@ std::vector<ShaderStageState> Pipeline::GetRayTracingStageStates(
         }
 
         if (!module_state || !module_state->spirv) {
-            if (const auto shader_ci = vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(stage_ci.pNext)) {
-                (void)shader_ci;
-                inout_per_shader_stateless_data->resize(inout_per_shader_stateless_data->size() + 1);
-                spirv::StatelessData* stateless_data =
-                    &inout_per_shader_stateless_data->at(inout_per_shader_stateless_data->size() - 1);
-                module_state = GetShaderModuleFromInlinedSpirv(state_data, stage_ci, stateless_data);
+            if (vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(stage_ci.pNext)) {
+                spirv::StatelessData* stage_stateless_data =
+                    (stateless_data && stage_index < stateless_data->size()) ? &(*stateless_data)[stage_index] : nullptr;
+                module_state = GetShaderModuleFromInlinedSpirv(state_data, stage_ci, stage_stateless_data);
             }
         }
 
@@ -310,8 +308,9 @@ std::vector<ShaderStageState> Pipeline::GetRayTracingStageStates(
         for (VkPipeline lib : vvl::make_span(rt_ci.pLibraryInfo->pLibraries, rt_ci.pLibraryInfo->libraryCount)) {
             auto lib_state = state_data.Get<vvl::Pipeline>(lib);
             ASSERT_AND_CONTINUE(lib_state);
+            // The library's own inlined SPIR-V was already validated when the library was created
             std::vector<ShaderStageState> lib_stage_stages =
-                GetRayTracingStageStates(state_data, *lib_state, pipeline_layout, inout_per_shader_stateless_data);
+                GetRayTracingStageStates(state_data, *lib_state, pipeline_layout, nullptr);
             for (size_t i = 0; i < lib_stage_stages.size(); ++i) {
                 stage_states.emplace_back(lib_stage_stages[i]);
             }

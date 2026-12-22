@@ -216,16 +216,12 @@ bool CoreChecks::PreCallValidateCreateRayTracingPipelinesKHR(VkDevice device, Vk
                                                 create_info_loc.dot(Field::pStages, stage_index++));
         }
 
-        uint32_t stateless_data_i = 0;
-        for (uint32_t stage = 0; stage < pCreateInfos[i].stageCount; stage++) {
-            if (const auto shader_ci =
-                    vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(pCreateInfos[i].pStages[stage].pNext)) {
-                (void)shader_ci;
+        const std::vector<spirv::StatelessData>& stateless_data = chassis_state.stateless_data[i];
+        for (uint32_t stage = 0; stage < stateless_data.size(); stage++) {
+            if (stateless_data[stage].pipeline_pnext_module) {
                 skip |= stateless_spirv_validator.Validate(
-                    *chassis_state.stateless_data[i][stateless_data_i].pipeline_pnext_module,
-                    chassis_state.stateless_data[i][stateless_data_i],
+                    *stateless_data[stage].pipeline_pnext_module, stateless_data[stage],
                     create_info_loc.dot(Field::pStages, stage).pNext(Struct::VkShaderModuleCreateInfo, Field::pCode));
-                ++stateless_data_i;
             }
         }
 

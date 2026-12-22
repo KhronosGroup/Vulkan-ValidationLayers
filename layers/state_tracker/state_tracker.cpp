@@ -2558,6 +2558,7 @@ bool DeviceState::PreCallValidateCreateRayTracingPipelinesKHR(VkDevice device, V
     auto pipeline_cache = Get<PipelineCache>(pipelineCache);
     chassis_state.stateless_data.resize(count);
     for (uint32_t i = 0; i < count; i++) {
+        chassis_state.stateless_data[i].resize(pCreateInfos[i].stageCount);
         // Create and initialize internal tracking data structure
         pipeline_states.push_back(CreateRayTracingPipelineStateKHR(
             &pCreateInfos[i], pipeline_cache, Get<PipelineLayout>(pCreateInfos[i].layout), chassis_state.stateless_data[i]));

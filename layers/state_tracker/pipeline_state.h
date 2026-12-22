@@ -448,9 +448,9 @@ class Pipeline : public StateObject, public SubStateManager<PipelineSubState> {
 
     static std::vector<ShaderStageState> GetStageStates(const DeviceState &state_data, const Pipeline &pipe_state,
                                                         VkPipelineLayout pipeline_layout, spirv::StatelessData *stateless_data);
-    static std::vector<ShaderStageState> GetRayTracingStageStates(
-        const DeviceState &state_data, const Pipeline &pipe_state, VkPipelineLayout pipeline_layout,
-        std::vector<spirv::StatelessData> *inout_per_shader_stateless_data);
+    static std::vector<ShaderStageState> GetRayTracingStageStates(const DeviceState& state_data, const Pipeline& pipe_state,
+                                                                  VkPipelineLayout pipeline_layout,
+                                                                  std::vector<spirv::StatelessData>* stateless_data);
     static std::vector<ShaderStageState> GetDataGraphStageStates(const DeviceState &state_data, Pipeline &pipe_state, VkPipelineLayout pipeline_layout, spirv::StatelessData *stateless_data);
 
     // Return true if for a given PSO, the given state enum is dynamic, else return false
