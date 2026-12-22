@@ -191,8 +191,8 @@ bool DescriptorClassGeneralBufferPass::Instrument() {
 
             auto& block_instructions = current_block.instructions_;
 
-            // < Descriptor SSA ID, Highest offset byte that will be accessed >
-            vvl::unordered_map<uint32_t, uint32_t> block_highest_offset_map;
+            // < Variable ID, < Descriptor index ID, Highest offset byte that will be accessed > >
+            vvl::unordered_map<uint32_t, vvl::unordered_map<uint32_t, uint32_t>> block_highest_offset_map;
 
             if (!module_.settings_.WrapCheck()) {
                 // Pre-pass loop the Block to get the highest offset accessed (statically known)
@@ -206,12 +206,10 @@ bool DescriptorClassGeneralBufferPass::Instrument() {
 
                     if (meta.access_offset != 0) {
                         // set offset for the first loop of the block
-                        auto map_it = block_highest_offset_map.find(meta.descriptor_block_type_id);
-                        if (map_it == block_highest_offset_map.end()) {
-                            block_highest_offset_map[meta.descriptor_block_type_id] = meta.access_offset;
-                        } else {
-                            map_it->second = std::max(map_it->second, meta.access_offset);
-                        }
+                        const uint32_t variable_id = meta.access_path->variable->Id();
+                        const uint32_t descriptor_index_id = meta.access_path->descriptor.index_id;
+                        uint32_t& highest_offset = block_highest_offset_map[variable_id][descriptor_index_id];
+                        highest_offset = std::max(highest_offset, meta.access_offset);
                     }
                 }
             }
@@ -224,7 +222,9 @@ bool DescriptorClassGeneralBufferPass::Instrument() {
                 }
 
                 if (!module_.settings_.WrapCheck() && meta.access_offset != 0) {
-                    const uint32_t block_highest_offset = block_highest_offset_map[meta.descriptor_block_type_id];
+                    const uint32_t variable_id = meta.access_path->variable->Id();
+                    const uint32_t descriptor_index_id = meta.access_path->descriptor.index_id;
+                    const uint32_t block_highest_offset = block_highest_offset_map[variable_id][descriptor_index_id];
                     if (meta.access_offset < block_highest_offset) {
                         continue;  // skipping because other instruction in block will be a higher offset
                     }
