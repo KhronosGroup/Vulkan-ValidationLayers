@@ -86,11 +86,16 @@ struct AccessPath {
         // Optional index if there is a separate sampler as well
         uint32_t sampler_index_id = 0;
 
-        // TODO - Need to handle OffsetIdEXT correctly, this is a dumb hack
-        uint32_t heap_offset_member_index = 0;
-        uint32_t sampler_heap_offset_member_index = 0;
-        bool has_heap_offset_member_index = false;
-        bool has_sampler_heap_offset_member_index = false;
+        // Only for untyped heap accesses, constants from the OffsetIdEXT/Offset and ArrayStrideIdEXT/ArrayStride decorations
+        struct UntypedLayout {
+            // If zero, means it is implicitly zero
+            uint32_t offset_id = 0;
+            uint32_t array_stride_id = 0;
+            // Temp value until we properly support MultidimensionalArray
+            bool is_multidimensional_array = false;
+        };
+        UntypedLayout untyped_layout;
+        UntypedLayout sampler_untyped_layout;
 
         VkDescriptorType type = VK_DESCRIPTOR_TYPE_MAX_ENUM;
     } descriptor;

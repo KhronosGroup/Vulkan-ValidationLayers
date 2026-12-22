@@ -128,6 +128,48 @@ static std::vector<uint32_t> GetAccessChainIndexes(const std::vector<const Instr
     return indexes;
 }
 
+static AccessPath::Descriptor::UntypedLayout GetUntypedLayout(const Module& module, TypeManager& type_manager,
+                                                              const Type& pointer_type, const Instruction* access_chain) {
+    AccessPath::Descriptor::UntypedLayout untyped_layout;
+    const Type* descriptor_array = &pointer_type;
+
+    // If there is no struct member index
+    // This means we are pointing to the start of the struct, which is heap offset zero... not member zero
+    // https://gitlab.khronos.org/spirv/SPIR-V/-/work_items/965
+    if (pointer_type.spv_type_ == SpvType::kStruct && access_chain && access_chain->Length() > 5) {
+        assert(access_chain->IsUntypedAccessChain());
+        // https://godbolt.org/z/hWz84zdTW - this is required to be a constant
+        const Constant* member_index_constant = type_manager.FindConstantById(access_chain->Word(5));
+        assert(member_index_constant);
+        const uint32_t member_index = member_index_constant->GetValueUint32();
+
+        if (const Instruction* offset_id =
+                module.GetMemberDecoration(pointer_type.Id(), member_index, spv::DecorationOffsetIdEXT)) {
+            untyped_layout.offset_id = offset_id->Word(4);
+        } else if (const Instruction* offset = module.GetMemberDecoration(pointer_type.Id(), member_index, spv::DecorationOffset)) {
+            // user has hardcoded offsets, if still can't find, then we can assume an implicit zero value
+            untyped_layout.offset_id = type_manager.GetConstantUInt32(offset->Word(4)).Id();
+        }
+
+        descriptor_array = type_manager.FindTypeById(pointer_type.inst_.Operand(member_index));
+    }
+
+    if (descriptor_array->IsArray()) {
+        const Type* element_type = type_manager.FindTypeById(descriptor_array->inst_.Word(2));
+        if (element_type->IsArray()) {
+            // TODO - Handle MultidimensionalArray (GPU Dump has support for reference)
+            untyped_layout.is_multidimensional_array = true;
+        } else if (const Instruction* array_stride_id =
+                       module.GetDecoration(descriptor_array->Id(), spv::DecorationArrayStrideIdEXT)) {
+            untyped_layout.array_stride_id = array_stride_id->Word(3);
+        } else if (const Instruction* array_stride = module.GetDecoration(descriptor_array->Id(), spv::DecorationArrayStride)) {
+            // user has hardcoded array stride
+            untyped_layout.array_stride_id = type_manager.GetConstantUInt32(array_stride->Word(3)).Id();
+        }
+    }
+    return untyped_layout;
+}
+
 // This is the "hide all the ugliness here" function
 // The goal is a new pass can just call this and have everything it needs to know about the memory access
 AccessPath::AccessPath(const Module& module, TypeManager& type_manager, const Function& function, const Instruction& inst) {
@@ -386,22 +428,17 @@ AccessPath::AccessPath(const Module& module, TypeManager& type_manager, const Fu
         // There is no array of this descriptor, so we essentially have an array of 1
         descriptor.index_id = type_manager.GetConstantZeroUint32().Id();
 
-        // Hack for Offset in Heaps until get better understanding
+        // Untyped heap struct, the first index is the struct member (see GetUntypedLayout)
         if (variable->interface_.IsHeap() && pointer_type->spv_type_ == SpvType::kStruct) {
             assert(next_inst->IsUntypedAccessChain());
-            // https://godbolt.org/z/hWz84zdTW - this is required to be a constant
-
-            // If doesn't have an index, it's implicitly the zero index
-            if (next_inst->Length() > 5) {
-                const Constant* struct_member_index_constant = type_manager.FindConstantById(next_inst->Word(5));
-                assert(struct_member_index_constant);
-                descriptor.heap_offset_member_index = struct_member_index_constant->GetValueUint32();
-                descriptor.has_heap_offset_member_index = true;
-            }
             if (next_inst->Length() > 6) {
                 descriptor.index_id = next_inst->Word(6);
             }
         }
+    }
+
+    if (variable->interface_.IsHeap()) {
+        descriptor.untyped_layout = GetUntypedLayout(module, type_manager, *pointer_type, next_inst);
     }
 
     // When using a SAMPLED_IMAGE and SAMPLER, they are accessed together so we need to check for 2 descriptors
@@ -442,17 +479,8 @@ AccessPath::AccessPath(const Module& module, TypeManager& type_manager, const Fu
             assert(descriptor.sampler_pointer_type);
         }
 
-        // Hack for Offset in Heaps until get better understanding
-        if (descriptor.sampler_pointer_type && !descriptor.sampler_pointer_type->IsArray()) {
-            if (descriptor.sampler_variable->interface_.IsHeap() &&
-                descriptor.sampler_pointer_type->spv_type_ == SpvType::kStruct) {
-                if (next_inst && next_inst->IsUntypedAccessChain() && next_inst->Length() > 5) {
-                    const Constant* struct_member_index_constant = type_manager.FindConstantById(next_inst->Word(5));
-                    assert(struct_member_index_constant);
-                    descriptor.sampler_heap_offset_member_index = struct_member_index_constant->GetValueUint32();
-                    descriptor.has_sampler_heap_offset_member_index = true;
-                }
-            }
+        if (descriptor.sampler_pointer_type && descriptor.sampler_variable->interface_.IsHeap()) {
+            descriptor.sampler_untyped_layout = GetUntypedLayout(module, type_manager, *descriptor.sampler_pointer_type, next_inst);
         }
     }
 

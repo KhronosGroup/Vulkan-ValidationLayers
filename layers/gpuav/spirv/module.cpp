@@ -462,6 +462,28 @@ void Module::AddMemberDecoration(uint32_t target_id, uint32_t index, spv::Decora
     annotations_.emplace_back(std::move(new_inst));
 }
 
+const Instruction* Module::GetDecoration(uint32_t id, spv::Decoration decoration) const {
+    for (const auto& annotation : annotations_) {
+        const uint32_t opcode = annotation->Opcode();
+        if ((opcode == spv::OpDecorate || opcode == spv::OpDecorateId) && annotation->Word(1) == id &&
+            spv::Decoration(annotation->Word(2)) == decoration) {
+            return annotation.get();
+        }
+    }
+    return nullptr;
+}
+
+const Instruction* Module::GetMemberDecoration(uint32_t id, uint32_t member_index, spv::Decoration decoration) const {
+    for (const auto& annotation : annotations_) {
+        const uint32_t opcode = annotation->Opcode();
+        if ((opcode == spv::OpMemberDecorate || opcode == spv::OpMemberDecorateIdEXT) && annotation->Word(1) == id &&
+            annotation->Word(2) == member_index && spv::Decoration(annotation->Word(3)) == decoration) {
+            return annotation.get();
+        }
+    }
+    return nullptr;
+}
+
 const Variable& Module::GetBuiltInVariable(uint32_t built_in) {
     uint32_t variable_id = 0;
     for (const auto& annotation : annotations_) {

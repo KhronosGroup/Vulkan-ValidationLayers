@@ -20,6 +20,8 @@
 namespace gpuav {
 namespace spirv {
 
+struct AccessPath;
+
 // Will make sure Texel Buffers that are non bindless are not OOB Uses robustBufferAccess to ensure if we
 // are OOB that it won't crash and we will return the error safely
 class DescriptorClassTexelBufferPass : public Pass {
@@ -35,13 +37,7 @@ class DescriptorClassTexelBufferPass : public Pass {
     // This is metadata tied to a single instruction gathered during RequiresInstrumentation() to be used later
     struct InstructionMeta {
         const Instruction* target_instruction = nullptr;
-        const Instruction* access_chain_inst = nullptr;
-        const Instruction* image_inst = nullptr;
-
-        const Variable* descriptor_var = nullptr;
-
-        // This is the ID of the uint that indexes in the array (or constant zero if no array)
-        uint32_t descriptor_index_id = 0;
+        const AccessPath* access_path = nullptr;
     };
 
     bool RequiresInstrumentation(const Function& function, const Instruction& inst, InstructionMeta& meta);
