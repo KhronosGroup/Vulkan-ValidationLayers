@@ -177,37 +177,6 @@ uint32_t DescriptorHeapPass::CreateFunctionCall(BasicBlock& block, InstructionIt
                                                 bool is_separate_sampler) {
     const AccessPath::Descriptor& descriptor_path = meta.access_path->descriptor;
 
-    // TODO - This logic is not obvious and should be either fixed or moved to a common util
-    // If dealing with a separate sampler, only need to do it on the resource
-    // To add to the fire, this needs to go first otherwise the Function::CreateInstruction will break the inst_it
-    if (descriptor_path.image_load_inst && !is_separate_sampler) {
-        const uint32_t opcode = meta.target_instruction->Opcode();
-        if (opcode != spv::OpImageRead && opcode != spv::OpImageFetch && opcode != spv::OpImageWrite) {
-            // if not a direct read/write/fetch, will be a OpSampledImage
-            // "All OpSampledImage instructions must be in the same block in which their Result <id> are consumed"
-            // the simple way around this is to add a OpCopyObject to be consumed by the target instruction
-            uint32_t image_id = meta.target_instruction->Operand(0);
-            const Instruction* sampled_image_inst = block.function_->FindInstruction(image_id);
-            // TODO - Add tests to understand what else can be here other then OpSampledImage
-            if (sampled_image_inst->Opcode() == spv::OpSampledImage) {
-                const uint32_t type_id = sampled_image_inst->TypeId();
-                const uint32_t copy_id = module_.TakeNextId();
-                const_cast<Instruction*>(meta.target_instruction)->ReplaceOperandId(image_id, copy_id);
-
-                // in case the OpSampledImage is shared, copy the previous OpCopyObject
-                auto copied = copy_object_map_.find(image_id);
-                if (copied != copy_object_map_.end()) {
-                    image_id = copied->second;
-                    block.CreateInstruction(spv::OpCopyObject, {type_id, copy_id, image_id}, inst_it);
-                } else {
-                    copy_object_map_.emplace(image_id, copy_id);
-                    // slower, but need to guarantee it is placed after a OpSampledImage
-                    block.function_->CreateInstruction(spv::OpCopyObject, {type_id, copy_id, image_id}, image_id, inst_it);
-                }
-            }
-        }
-    }
-
     const Variable& descriptor_variable = is_separate_sampler ? *descriptor_path.sampler_variable : *meta.access_path->variable;
     const uint32_t descriptor_index = is_separate_sampler ? descriptor_path.sampler_index_id : descriptor_path.index_id;
     const uint32_t descriptor_index_id = CastToUint32(descriptor_index, block, inst_it);  // might be int32

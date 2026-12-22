@@ -83,6 +83,7 @@ class Pass {
     InjectConditionalData InjectFunctionPre(Function& function, const BasicBlockIt original_block_it, InstructionIt inst_it);
     void InjectFunctionPost(BasicBlock& original_block, const InjectConditionalData& ic_data);
     void SplitLoopHeader(Function& function, BasicBlockIt block_it, InstructionIt& inst_it);
+    void CloneSampledImages(const BasicBlock& original_block, BasicBlock& new_block);
     void CreateAbortBlock(BasicBlock& abort_block, uint32_t stage_info_id);
 
   protected:

@@ -18,6 +18,7 @@
 #include "layer_validation_tests.h"
 #include "pipeline_helper.h"
 #include "descriptor_helper.h"
+#include "test_framework.h"
 
 class PositiveGpuAVSpirv : public GpuAVTest {};
 
@@ -753,6 +754,80 @@ TEST_F(PositiveGpuAVSpirv, SamplerCopyObject) {
     CreateComputePipelineHelper pipe(*this);
     pipe.cp_ci_.layout = pipeline_layout;
     pipe.cs_ = VkShaderObj(*m_device, spv_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_0, SPV_SOURCE_ASM);
+    pipe.CreateComputePipeline();
+}
+
+TEST_F(PositiveGpuAVSpirv, SampledImageConsumedAfterSplit) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/SPIRV-Tools/issues/5830");
+    RETURN_IF_SKIP(InitGpuAvFramework());
+    RETURN_IF_SKIP(InitState());
+
+    const char* spv_source = R"(
+            OpCapability Shader
+            OpMemoryModel Logical GLSL450
+            OpEntryPoint GLCompute %main "main"
+            OpExecutionMode %main LocalSize 1 1 1
+            OpDecorate %image_array DescriptorSet 0
+            OpDecorate %image_array Binding 0
+            OpDecorate %sampler DescriptorSet 0
+            OpDecorate %sampler Binding 1
+            OpDecorate %ssbo DescriptorSet 0
+            OpDecorate %ssbo Binding 2
+            OpDecorate %ssbo_type Block
+            OpMemberDecorate %ssbo_type 0 Offset 0
+            OpMemberDecorate %ssbo_type 1 Offset 16
+            %void = OpTypeVoid
+            %func_type = OpTypeFunction %void
+            %float = OpTypeFloat 32
+            %float_0 = OpConstant %float 0
+            %vec2 = OpTypeVector %float 2
+            %vec4 = OpTypeVector %float 4
+            %uv = OpConstantNull %vec2
+            %uint = OpTypeInt 32 0
+            %uint_0 = OpConstant %uint 0
+            %uint_1 = OpConstant %uint 1
+            %uint_2 = OpConstant %uint 2
+            %image_type = OpTypeImage %float 2D 0 0 0 1 Unknown
+            %sampler_type = OpTypeSampler
+            %sampled_image_type = OpTypeSampledImage %image_type
+            %image_array_type = OpTypeArray %image_type %uint_2
+            %ptr_image_array = OpTypePointer UniformConstant %image_array_type
+            %ptr_image = OpTypePointer UniformConstant %image_type
+            %ptr_sampler = OpTypePointer UniformConstant %sampler_type
+            %ssbo_type = OpTypeStruct %uint %vec4
+            %ptr_ssbo = OpTypePointer StorageBuffer %ssbo_type
+            %ptr_ssbo_uint = OpTypePointer StorageBuffer %uint
+            %ptr_ssbo_vec4 = OpTypePointer StorageBuffer %vec4
+            %image_array = OpVariable %ptr_image_array UniformConstant
+            %sampler = OpVariable %ptr_sampler UniformConstant
+            %ssbo = OpVariable %ptr_ssbo StorageBuffer
+            %main = OpFunction %void None %func_type
+            %entry = OpLabel
+            %index_ptr = OpAccessChain %ptr_ssbo_uint %ssbo %uint_0
+            %index = OpLoad %uint %index_ptr
+            %image_ptr = OpAccessChain %ptr_image %image_array %index
+            %image = OpLoad %image_type %image_ptr
+            %sampler_handle = OpLoad %sampler_type %sampler
+            %sampled_image = OpSampledImage %sampled_image_type %image %sampler_handle
+            %color_a = OpImageSampleExplicitLod %vec4 %sampled_image %uv Lod %float_0
+            %index_2 = OpLoad %uint %index_ptr
+            %color_b = OpImageSampleExplicitLod %vec4 %sampled_image %uv Lod %float_0
+            %color = OpFAdd %vec4 %color_a %color_b
+            %out_ptr = OpAccessChain %ptr_ssbo_vec4 %ssbo %uint_1
+            OpStore %out_ptr %color
+            OpReturn
+            OpFunctionEnd
+    )";
+    OneOffDescriptorSet descriptor_set(m_device, {
+                                                     {0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 2, VK_SHADER_STAGE_ALL, nullptr},
+                                                     {1, VK_DESCRIPTOR_TYPE_SAMPLER, 1, VK_SHADER_STAGE_ALL, nullptr},
+                                                     {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_ALL, nullptr},
+                                                 });
+    const vkt::PipelineLayout pipeline_layout(*m_device, {&descriptor_set.layout_});
+
+    CreateComputePipelineHelper pipe(*this);
+    pipe.cp_ci_.layout = pipeline_layout;
+    pipe.cs_ = VkShaderObj(*m_device, spv_source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_1, SPV_SOURCE_ASM);
     pipe.CreateComputePipeline();
 }
 
