@@ -28,6 +28,7 @@
 #include "state_tracker/descriptor_sets.h"      // DescriptorSetLayoutDict can't be forward declared
 #include "state_tracker/video_session_state.h"  // TODO - Remove from this header
 #include "state_tracker/special_supported.h"
+#include "state_tracker/spirv_val.h"
 #include "device_state.h"
 #include "chassis/dispatch_object.h"
 #include "error_message/logging.h"
@@ -1996,6 +1997,7 @@ class DeviceState : public vvl::BaseDevice {
 
     VkDeviceGroupDeviceCreateInfo device_group_create_info = {};
     uint32_t physical_device_count;
+    SpirvVal spirv_val;
     uint32_t custom_border_color_sampler_count = 0;
     bool disable_internal_pipeline_cache;
 

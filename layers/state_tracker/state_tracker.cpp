@@ -1453,6 +1453,8 @@ void DeviceState::FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const
     assert(found_tracy_required_time_domain);
 
 #endif
+
+    spirv_val.Init(*this, loc);
 }
 
 void DeviceState::DestroyObjectMaps() {
@@ -1514,6 +1516,8 @@ void DeviceState::PreCallRecordDestroyDevice(VkDevice device, const VkAllocation
     if (enabled[debug_printf_validation] && DispatchDeviceWaitIdle(device) == VK_SUCCESS) {
         PostCallRecordDeviceWaitIdle(device, RecordObject(record_obj.location.function, VK_SUCCESS));
     }
+
+    spirv_val.Destroy(*this);
 
     DestroyObjectMaps();
 
@@ -5889,8 +5893,7 @@ void DeviceState::CreateShaderModuleState(const VkShaderModuleCreateInfo& create
     chassis_state.module_state =
         CreateSpirvModuleState(create_info.codeSize, create_info.pCode, global_settings, &chassis_state.stateless_data);
     if (chassis_state.module_state && chassis_state.stateless_data.has_group_decoration) {
-        spv_target_env spirv_environment = PickSpirvEnv(api_version, IsExtEnabled(extensions.vk_khr_spirv_1_4));
-        spvtools::Optimizer optimizer(spirv_environment);
+        spvtools::Optimizer optimizer(spirv_val.environment);
         optimizer.RegisterPass(spvtools::CreateFlattenDecorationPass());
         std::vector<uint32_t> optimized_binary;
         // Run optimizer to flatten decorations only, set skip_validation so as to not re-run validator

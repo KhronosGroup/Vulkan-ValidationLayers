@@ -438,6 +438,8 @@ target_sources(vvl_core PRIVATE
     state_tracker/shader_object_state.h
     state_tracker/shader_stage_state.cpp
     state_tracker/shader_stage_state.h
+    state_tracker/spirv_val.cpp
+    state_tracker/spirv_val.h
     state_tracker/state_tracker.h
     state_tracker/submission_reference.h
     state_tracker/submit_time_tracker.cpp
