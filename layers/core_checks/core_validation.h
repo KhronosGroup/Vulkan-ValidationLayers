@@ -248,16 +248,6 @@ class CoreChecks : public vvl::DeviceProxy {
 
     GlobalQFOTransferBarrierMap<QFOImageTransferBarrier> qfo_release_image_barrier_map;
     GlobalQFOTransferBarrierMap<QFOBufferTransferBarrier> qfo_release_buffer_barrier_map;
-    VkValidationCacheEXT core_validation_cache = VK_NULL_HANDLE;
-    std::string validation_cache_path;
-
-    // The options are set from extensions/features only, so only need ot create once.
-    // This also is needed for shader caching (You can have the same SPIR-V, but different Vulkan features making it legal/illegal
-    // the second time).
-    spvtools::ValidatorOptions spirv_val_options;
-    uint32_t spirv_val_option_hash;
-    std::string spirv_val_command;
-    spv_target_env spirv_environment;
     stateless::SpirvValidator stateless_spirv_validator;
 
     // Tracks submission batches for submit time validation
@@ -952,7 +942,7 @@ class CoreChecks : public vvl::DeviceProxy {
     void PreCallRecordCreateShadersEXT(VkDevice device, uint32_t createInfoCount, const VkShaderCreateInfoEXT* pCreateInfos,
                                        const VkAllocationCallbacks* pAllocator, VkShaderEXT* pShaders,
                                        const RecordObject& record_obj, chassis::ShaderObject& chassis_state) override;
-    bool RunSpirvValidation(spv_const_binary_t& binary, const Location& loc, ValidationCache* cache) const;
+    bool RunSpirvValidation(const uint32_t* pCode, size_t codeSize, const void* pNext, const Location& loc) const;
     bool ValidateShaderModuleCreateInfo(const VkShaderModuleCreateInfo& create_info, const Location& create_info_loc) const;
     bool PreCallValidateCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo* pCreateInfo,
                                            const VkAllocationCallbacks* pAllocator, VkShaderModule* pShaderModule,
@@ -1589,7 +1579,6 @@ class CoreChecks : public vvl::DeviceProxy {
                                                  const ErrorObject& error_obj) const override;
     bool ValidateDeferredOperation(VkDevice device, VkDeferredOperationKHR deferred_operation, const Location& loc,
                                    const char* vuid) const;
-    void FinishDeviceSetup(const VkDeviceCreateInfo* pCreateInfo, const Location& loc) override;
     bool PreCallValidateCmdUpdateBuffer(VkCommandBuffer commandBuffer, VkBuffer dstBuffer, VkDeviceSize dstOffset,
                                         VkDeviceSize dataSize, const void* pData, const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdUpdateMemoryKHR(VkCommandBuffer commandBuffer, const VkDeviceAddressRangeKHR* pDstRange,
@@ -1621,8 +1610,6 @@ class CoreChecks : public vvl::DeviceProxy {
     bool PreCallValidateCmdInsertDebugUtilsLabelEXT(VkCommandBuffer commandBuffer, const VkDebugUtilsLabelEXT* pLabelInfo,
                                                     const ErrorObject& error_obj) const override;
     bool PreCallValidateCmdEndDebugUtilsLabelEXT(VkCommandBuffer commandBuffer, const ErrorObject& error_obj) const override;
-    void PreCallRecordDestroyDevice(VkDevice device, const VkAllocationCallbacks* pAllocator,
-                                    const RecordObject& record_obj) override;
     bool PreCallValidateQueueSubmit(VkQueue queue, uint32_t submitCount, const VkSubmitInfo* pSubmits, VkFence fence,
                                     const ErrorObject& error_obj) const override;
     bool ValidateRenderPassStripeSubmitInfo(VkQueue queue, const vvl::CommandBuffer& cb_state, const void* pNext,

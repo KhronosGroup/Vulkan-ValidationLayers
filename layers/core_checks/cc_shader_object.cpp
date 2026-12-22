@@ -287,10 +287,6 @@ bool CoreChecks::ValidateCreateShadersSpirvEXT(uint32_t createInfoCount, const V
     vvl::TessellationExecutionModes tesc;
     vvl::TessellationExecutionModes tese;
 
-    // Currently we don't provide a way for apps to supply their own cache for shader object
-    // https://gitlab.khronos.org/vulkan/vulkan/-/issues/3570
-    ValidationCache* cache = CastFromHandle<ValidationCache*>(core_validation_cache);
-
     for (uint32_t i = 0; i < createInfoCount; ++i) {
         const VkShaderCreateInfoEXT& create_info = pCreateInfos[i];
 
@@ -313,8 +309,10 @@ bool CoreChecks::ValidateCreateShadersSpirvEXT(uint32_t createInfoCount, const V
         skip |= stateless_spirv_validator.Validate(*spirv, chassis_state.stateless_data[i], create_info_loc);
 
         // Then we can run spirv-val
-        spv_const_binary_t binary{static_cast<const uint32_t*>(create_info.pCode), create_info.codeSize / sizeof(uint32_t)};
-        skip |= RunSpirvValidation(binary, create_info_loc.dot(Field::pCode), cache);
+        // Currently we don't provide a way for apps to supply their own cache for shader object (the default one is used)
+        // https://gitlab.khronos.org/vulkan/vulkan/-/issues/3570
+        skip |= RunSpirvValidation(static_cast<const uint32_t*>(create_info.pCode), create_info.codeSize, nullptr,
+                                   create_info_loc.dot(Field::pCode));
 
         // We need to do this here because we have not created the vvl::ShaderObject state yet
         vvl::DescriptorSetLayoutList set_layouts(create_info.setLayoutCount);

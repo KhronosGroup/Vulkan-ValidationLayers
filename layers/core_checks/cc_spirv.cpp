@@ -1037,13 +1037,13 @@ struct SpirvValDiagInfo {
 
 // We want to search inside the spirv-val error message to see if there is VUID in it as it allows people to silence just that VUID
 // and not the whole spirv-val check
-static SpirvValDiagInfo ExtractSpirvValDiagnostic(spv_diagnostic diag, const char* fallback_vuid) {
+static SpirvValDiagInfo ExtractSpirvValDiagnostic(const char* error, const char* fallback_vuid) {
     SpirvValDiagInfo info;
     info.vuid = fallback_vuid;
-    info.error_msg = (diag && diag->error) ? diag->error : "(no error text)";
+    info.error_msg = error ? error : "(no error text)";
 
     // Note: Will always start with "[VUID-xxx-00000]" if there is one
-    if (diag && diag->error && std::strncmp(info.error_msg.c_str(), "[VUID", 5) == 0) {
+    if (error && std::strncmp(info.error_msg.c_str(), "[VUID", 5) == 0) {
         const char* start = info.error_msg.c_str();
         const char* bracket_end = std::strchr(start, ']');
         const char* space_pos = std::strchr(start, ' ');
@@ -1136,7 +1136,8 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
     // If spirv_const_fold is turned off, the default spec constants values are used
     if (module_state_ptr->static_data_.has_specialization_constants && global_settings.spirv_const_fold) {
         // setup the call back if the optimizer fails
-        spvtools::Optimizer optimizer(spirv_environment);
+        const vvl::SpirvVal& spirv_val = device_state->spirv_val;
+        spvtools::Optimizer optimizer(spirv_val.environment);
         spvtools::MessageConsumer consumer = [&skip, &module_state_ptr, &stage, loc, this](
                                                  spv_message_level_t level, const char* source, const spv_position_t& position,
                                                  const char* message) {
@@ -1318,22 +1319,22 @@ bool CoreChecks::ValidateShaderStage(const ShaderStageState& stage_state, const 
         // Example of the SPIR-V Optimization occuring (https://godbolt.org/z/Y7WYczEq4)
         std::vector<uint32_t> specialized_spirv;
         auto const optimized = optimizer.Run(module_state_ptr->words_.data(), module_state_ptr->words_.size(), &specialized_spirv,
-                                             spirv_val_options, true);
+                                             spirv_val.options, true);
         if (optimized) {
-            spv_context ctx = spvContextCreate(spirv_environment);
+            spv_context ctx = spvContextCreate(spirv_val.environment);
             spv_const_binary_t binary{specialized_spirv.data(), specialized_spirv.size()};
             spv_diagnostic diag = nullptr;
-            auto const spv_valid = spvValidateWithOptions(ctx, spirv_val_options, &binary, &diag);
+            auto const spv_valid = spvValidateWithOptions(ctx, spirv_val.options, &binary, &diag);
             if (spv_valid != SPV_SUCCESS) {
                 const char* fallback_vuid = pipeline ? "VUID-VkPipelineShaderStageCreateInfo-pSpecializationInfo-06849"
                                                      : "VUID-VkShaderCreateInfoEXT-pCode-08460";
-                const auto diag_info = ExtractSpirvValDiagnostic(diag, fallback_vuid);
+                const auto diag_info = ExtractSpirvValDiagnostic(diag ? diag->error : nullptr, fallback_vuid);
                 std::string name = pipeline ? FormatHandle(module_state_ptr->handle()) : "shader object";
                 skip |= LogError(diag_info.vuid.c_str(), device, loc,
                                  "after specialization was applied, %s produces a spirv-val error (stage %s):\n%s\nCommand to "
                                  "reproduce:\n\t%s\n",
                                  name.c_str(), string_VkShaderStageFlagBits(stage), diag_info.error_msg.c_str(),
-                                 spirv_val_command.c_str());
+                                 spirv_val.command.c_str());
             }
 
             // There is only 3 real ways to handle spec constants
@@ -1518,49 +1519,29 @@ void CoreChecks::PreCallRecordCreateShadersEXT(VkDevice device, uint32_t createI
     }
 }
 
-bool CoreChecks::RunSpirvValidation(spv_const_binary_t& binary, const Location& loc, ValidationCache* cache) const {
+bool CoreChecks::RunSpirvValidation(const uint32_t* pCode, size_t codeSize, const void* pNext, const Location& loc) const {
     bool skip = false;
 
-    if (global_settings.debug_disable_spirv_val) {
+    std::string message;
+    const bool valid = device_state->spirv_val.Run(pCode, codeSize, pNext, message);
+    if (message.empty()) {
         return skip;
     }
 
-    uint32_t hash = 0;
-    if (cache) {
-        hash = hash_util::Hash32((void*)binary.code, binary.wordCount * sizeof(uint32_t));
-        if (cache->Contains(hash)) {
-            return skip;
-        }
+    // Umbrella VUID if we can't find one in spirv-val
+    const char* fallback_vuid = loc.function == Func::vkCreateShadersEXT ? "VUID-VkShaderCreateInfoEXT-pCode-08737"
+                                                                         : "VUID-VkShaderModuleCreateInfo-pCode-08737";
+
+    const auto diag_info = ExtractSpirvValDiagnostic(message.c_str(), fallback_vuid);
+
+    if (valid) {
+        skip |=
+            LogWarning(diag_info.vuid.c_str(), device, loc, "(spirv-val produced a warning):\n%s\nCommand to reproduce:\n\t%s\n",
+                       diag_info.error_msg.c_str(), device_state->spirv_val.command.c_str());
+    } else {
+        skip |= LogError(diag_info.vuid.c_str(), device, loc, "(spirv-val produced an error):\n%s\nCommand to reproduce:\n\t%s\n",
+                         diag_info.error_msg.c_str(), device_state->spirv_val.command.c_str());
     }
-
-    // Use SPIRV-Tools validator to try and catch any issues with the module itself. If specialization constants are present,
-    // the default values will be used during validation.
-    spv_context ctx = spvContextCreate(spirv_environment);
-    spv_diagnostic diag = nullptr;
-    const spv_result_t spv_valid = spvValidateWithOptions(ctx, spirv_val_options, &binary, &diag);
-    if (spv_valid != SPV_SUCCESS) {
-        // Umbrella VUID if we can't find one in spirv-val
-        const char* fallback_vuid = loc.function == Func::vkCreateShadersEXT ? "VUID-VkShaderCreateInfoEXT-pCode-08737"
-                                                                             : "VUID-VkShaderModuleCreateInfo-pCode-08737";
-
-        const auto diag_info = ExtractSpirvValDiagnostic(diag, fallback_vuid);
-
-        if (spv_valid == SPV_WARNING) {
-            skip |= LogWarning(diag_info.vuid.c_str(), device, loc,
-                               "(spirv-val produced a warning):\n%s\nCommand to reproduce:\n\t%s\n", diag_info.error_msg.c_str(),
-                               spirv_val_command.c_str());
-        } else {
-            skip |=
-                LogError(diag_info.vuid.c_str(), device, loc, "(spirv-val produced an error):\n%s\nCommand to reproduce:\n\t%s\n",
-                         diag_info.error_msg.c_str(), spirv_val_command.c_str());
-        }
-    } else if (cache) {
-        // No point to cache anything that is not valid, or it will get suppressed on the next run
-        cache->Insert(hash);
-    }
-
-    spvDiagnosticDestroy(diag);
-    spvContextDestroy(ctx);
 
     return skip;
 }
@@ -1593,17 +1574,7 @@ bool CoreChecks::ValidateShaderModuleCreateInfo(const VkShaderModuleCreateInfo& 
                          create_info.pCode[0]);
     } else {
         // if pCode is garbage, don't pass along to spirv-val
-
-        const auto validation_cache_ci = vku::FindStructInPNextChain<VkShaderModuleValidationCacheCreateInfoEXT>(create_info.pNext);
-        ValidationCache* cache =
-            validation_cache_ci ? CastFromHandle<ValidationCache*>(validation_cache_ci->validationCache) : nullptr;
-        // If app isn't using a shader validation cache, use the default one from CoreChecks
-        if (!cache) {
-            cache = CastFromHandle<ValidationCache*>(core_validation_cache);
-        }
-
-        spv_const_binary_t binary{create_info.pCode, create_info.codeSize / sizeof(uint32_t)};
-        skip |= RunSpirvValidation(binary, create_info_loc.dot(Field::pCode), cache);
+        skip |= RunSpirvValidation(create_info.pCode, create_info.codeSize, create_info.pNext, create_info_loc.dot(Field::pCode));
     }
 
     return skip;
