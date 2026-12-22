@@ -85,14 +85,16 @@ uint32_t BufferDeviceAddressPass::CreateFunctionCall(BasicBlock& block, Instruct
         range_checks_count_++;
     }
 
-    const Constant& alignment_constant = type_manager_.GetConstantUInt32(meta.access_path->bda_alignment);
-
-    const uint32_t function_align_result = module_.TakeNextId();
-    const uint32_t function_align_id = GetLinkFunction(function_align_id_, kOfflineFunctionAlign);
-    block.CreateInstruction(spv::OpFunctionCall,
-                            {bool_type, function_align_result, function_align_id, inst_position_id, address_id, access_type.Id(),
-                             alignment_constant.Id()},
-                            inst_it);
+    uint32_t function_align_result = 0;
+    if (!vvl::Contains(block_merge_.aligned_by_other, inst_position)) {
+        const Constant& alignment_constant = type_manager_.GetConstantUInt32(meta.access_path->bda_alignment);
+        function_align_result = module_.TakeNextId();
+        const uint32_t function_align_id = GetLinkFunction(function_align_id_, kOfflineFunctionAlign);
+        block.CreateInstruction(spv::OpFunctionCall,
+                                {bool_type, function_align_result, function_align_id, inst_position_id, address_id,
+                                 access_type.Id(), alignment_constant.Id()},
+                                inst_it);
+    }
 
     module_.need_log_error_ = true;
 
@@ -221,10 +223,16 @@ void BufferDeviceAddressPass::FindMergedRanges(const Function& function, const B
     block_merge_ = {};
 
     // For each pointer, the offsets into it that are statically accessed
+    struct Access {
+        uint32_t instruction;
+        uint32_t offset;
+        uint32_t alignment;
+    };
     struct Range {
         uint32_t min_instruction = 0;           // used to only instrument at the lowest offset
         uint32_t min_offset = vvl::kNoIndex32;  // first byte accessed
         uint32_t max_offset = 0;                // one past the last byte accessed
+        std::vector<Access> accesses;
     };
     vvl::unordered_map<uint32_t, Range> pointer_ranges;
 
@@ -286,10 +294,31 @@ void BufferDeviceAddressPass::FindMergedRanges(const Function& function, const B
         }
         // Use the same size as the normal check, so the range is the union of the checks it replaces
         range.max_offset = std::max(range.max_offset, offsets.begin + meta.access_size);
+        range.accesses.push_back({inst_position, offsets.begin, access_path.bda_alignment});
     }
 
     for (const auto& [pointer_key, range] : pointer_ranges) {
         block_merge_.range_sizes[range.min_instruction] = range.max_offset - range.min_offset;
+
+        // The accesses are all a known offset from the same pointer, so only need to check the alignment of the largest one.
+        // Alignments are a power of two, if the largest is aligned, any other access that is a multiple of its own alignment away
+        // from it has to be aligned as well.
+        const Access* largest = nullptr;
+        for (const Access& access : range.accesses) {
+            if (!largest || access.alignment > largest->alignment) {
+                largest = &access;
+            }
+        }
+        for (const Access& access : range.accesses) {
+            if (&access == largest || access.alignment == 0) {
+                continue;
+            }
+            const uint32_t distance =
+                (access.offset > largest->offset) ? (access.offset - largest->offset) : (largest->offset - access.offset);
+            if ((distance % access.alignment) == 0) {
+                block_merge_.aligned_by_other.insert(access.instruction);
+            }
+        }
     }
 }
 
