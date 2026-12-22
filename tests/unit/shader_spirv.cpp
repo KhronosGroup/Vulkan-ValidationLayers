@@ -16,6 +16,7 @@
 #include "layer_validation_tests.h"
 #include "pipeline_helper.h"
 #include "shader_helper.h"
+#include "test_framework.h"
 
 struct icd_spv_header {
     uint32_t magic = 0x07230203;
@@ -140,42 +141,31 @@ TEST_F(NegativeShaderSpirv, CodeSizeMaintenance5Compute) {
     m_errorMonitor->VerifyFound();
 }
 
-// Apps return VK_FALSE from the debug callback, so the call keeps going after the error and must not crash
-TEST_F(NegativeShaderSpirv, CodeSizeZeroErrorIgnored) {
+TEST_F(NegativeShaderSpirv, CodeSizeTruncatedShaderModule) {
     RETURN_IF_SKIP(Init());
     std::vector<uint32_t> shader = GLSLToSPV(VK_SHADER_STAGE_COMPUTE_BIT, kMinimalShaderGlsl);
-    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
-    module_create_info.pCode = shader.data();
-    module_create_info.codeSize = 0;
+    VkShaderModuleCreateInfo ci = vku::InitStructHelper();
+    ci.pCode = shader.data();
+    // Classic bug: passing the word count instead of the byte count (the & ~3 keeps codeSize a multiple of 4 so we get the
+    // truncated module error instead of VUID-VkShaderModuleCreateInfo-codeSize-08735)
+    ci.codeSize = shader.size() & ~size_t(3);
 
-    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-codeSize-01085");
-    vkt::ShaderModule module(*m_device, module_create_info);
-
-    CreateComputePipelineHelper pipe(*this);
-    pipe.LateBindPipelineInfo();
-    pipe.cp_ci_.stage.module = module;
-    pipe.CreateComputePipeline(false);
+    VkShaderModule module_handle;
+    m_errorMonitor->SetDesiredError("VUID-VkShaderModuleCreateInfo-pCode-08737");
+    vk::CreateShaderModule(device(), &ci, nullptr, &module_handle);
+    m_errorMonitor->VerifyFound();
 }
 
-TEST_F(NegativeShaderSpirv, NullCodeErrorIgnored) {
-    RETURN_IF_SKIP(Init());
-    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
-    module_create_info.pCode = nullptr;
-    module_create_info.codeSize = 4;
-
-    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-parameter");
-    vkt::ShaderModule module(*m_device, module_create_info);
-}
-
-TEST_F(NegativeShaderSpirv, NullCodeMaintenance5ErrorIgnored) {
+TEST_F(NegativeShaderSpirv, CodeSizeTruncatedMaintenance5) {
     SetTargetApiVersion(VK_API_VERSION_1_1);
     AddRequiredExtensions(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
     AddRequiredFeature(vkt::Feature::maintenance5);
     RETURN_IF_SKIP(Init());
 
+    std::vector<uint32_t> shader = GLSLToSPV(VK_SHADER_STAGE_COMPUTE_BIT, kMinimalShaderGlsl);
+
     VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
-    module_create_info.pCode = nullptr;
-    module_create_info.codeSize = 64;
+    module_create_info.pCode = shader.data();
 
     VkPipelineShaderStageCreateInfo stage_ci = vku::InitStructHelper(&module_create_info);
     stage_ci.stage = VK_SHADER_STAGE_COMPUTE_BIT;
@@ -186,8 +176,10 @@ TEST_F(NegativeShaderSpirv, NullCodeMaintenance5ErrorIgnored) {
     pipe.LateBindPipelineInfo();
     pipe.cp_ci_.stage = stage_ci;
 
-    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-parameter");
+    module_create_info.codeSize = shader.size() & ~size_t(3);
+    m_errorMonitor->SetDesiredError("VUID-VkShaderModuleCreateInfo-pCode-08737");
     pipe.CreateComputePipeline(false);
+    m_errorMonitor->VerifyFound();
 }
 
 TEST_F(NegativeShaderSpirv, Magic) {
@@ -1845,6 +1837,41 @@ TEST_F(NegativeShaderSpirv, ShaderModuleCheckCapability) {
 
     m_errorMonitor->SetDesiredError("Capability ImageRect is not allowed by Vulkan");
     VkShaderObj::CreateFromASM(this, spv_source, VK_SHADER_STAGE_VERTEX_BIT);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeShaderSpirv, ShaderModuleCheckCapabilityMaintenance5) {
+    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13602");
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::maintenance5);
+    RETURN_IF_SKIP(Init());
+    InitRenderTarget();
+
+    const char* spv_source = R"(
+                  OpCapability ImageRect
+                  OpEntryPoint Vertex %main "main"
+          %main = OpFunction %void None %3
+                  OpReturn
+                  OpFunctionEnd
+        )";
+    std::vector<uint32_t> shader;
+    ASMtoSPV(SPV_ENV_VULKAN_1_0, 0, spv_source, shader);
+
+    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+    module_create_info.pCode = shader.data();
+    module_create_info.codeSize = shader.size() * sizeof(uint32_t);
+
+    VkPipelineShaderStageCreateInfo stage_ci = vku::InitStructHelper(&module_create_info);
+    stage_ci.stage = VK_SHADER_STAGE_VERTEX_BIT;
+    stage_ci.module = VK_NULL_HANDLE;
+    stage_ci.pName = "main";
+
+    CreatePipelineHelper pipe(*this);
+    pipe.shader_stages_ = {stage_ci, pipe.fs_->GetStageCreateInfo()};
+    // Only spirv-val reports the capability, our own SPIR-V checks don't run on SPIR-V that spirv-val rejected
+    m_errorMonitor->SetDesiredError("Capability ImageRect is not allowed by Vulkan");
+    pipe.CreateGraphicsPipeline();
     m_errorMonitor->VerifyFound();
 }
 

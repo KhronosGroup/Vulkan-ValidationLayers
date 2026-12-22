@@ -52,6 +52,9 @@ bool CoreChecks::PreCallValidateCreateComputePipelines(VkDevice device, VkPipeli
         }
 
         if (chassis_state.stateless_data[i].pipeline_pnext_module) {
+            skip |=
+                ValidateSpirvValMessage(*chassis_state.stateless_data[i].pipeline_pnext_module,
+                                        create_info_loc.dot(Field::stage).pNext(Struct::VkShaderModuleCreateInfo, Field::pCode));
             skip |= stateless_spirv_validator.Validate(
                 *chassis_state.stateless_data[i].pipeline_pnext_module, chassis_state.stateless_data[i],
                 create_info_loc.dot(Field::stage).pNext(Struct::VkShaderModuleCreateInfo, Field::pCode));

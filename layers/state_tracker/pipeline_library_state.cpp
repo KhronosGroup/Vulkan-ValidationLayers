@@ -98,8 +98,8 @@ PreRasterState::PreRasterState(const vvl::Pipeline& p, const vvl::DeviceState& s
             if (const auto shader_ci = vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(stage_ci.pNext)) {
                 spirv::StatelessData* stateless_data_stage =
                     (stateless_data && i < stateless_data->size()) ? &(*stateless_data)[i] : nullptr;
-                auto spirv_module = vvl::CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, state_data.global_settings,
-                                                                stateless_data_stage);
+                auto spirv_module = state_data.CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, shader_ci->pNext,
+                                                                      stateless_data_stage);
                 module_state = std::make_shared<vvl::ShaderModule>(VK_NULL_HANDLE, spirv_module);
                 if (stateless_data_stage) {
                     stateless_data_stage->pipeline_pnext_module = spirv_module;
@@ -219,8 +219,8 @@ void SetFragmentShaderInfoPrivate(const vvl::Pipeline& pipeline_state, FragmentS
             if (const auto shader_ci = vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(create_info.pStages[i].pNext)) {
                 spirv::StatelessData* stateless_data_stage =
                     (stateless_data && i < stateless_data->size()) ? &(*stateless_data)[i] : nullptr;
-                auto spirv_module = vvl::CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, state_data.global_settings,
-                                                                stateless_data_stage);
+                auto spirv_module = state_data.CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, shader_ci->pNext,
+                                                                      stateless_data_stage);
                 module_state = std::make_shared<vvl::ShaderModule>(VK_NULL_HANDLE, spirv_module);
                 if (stateless_data_stage) {
                     stateless_data_stage->pipeline_pnext_module = spirv_module;

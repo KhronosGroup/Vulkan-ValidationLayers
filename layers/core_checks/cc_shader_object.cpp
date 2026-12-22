@@ -305,14 +305,10 @@ bool CoreChecks::ValidateCreateShadersSpirvEXT(uint32_t createInfoCount, const V
 
         const Location create_info_loc = loc.dot(Field::pCreateInfos, i);
 
+        skip |= ValidateSpirvValMessage(*spirv, create_info_loc.dot(Field::pCode));
+
         // Will do the "stateless" validation we also do at vkCreateShaderModule time
         skip |= stateless_spirv_validator.Validate(*spirv, chassis_state.stateless_data[i], create_info_loc);
-
-        // Then we can run spirv-val
-        // Currently we don't provide a way for apps to supply their own cache for shader object (the default one is used)
-        // https://gitlab.khronos.org/vulkan/vulkan/-/issues/3570
-        skip |= RunSpirvValidation(static_cast<const uint32_t*>(create_info.pCode), create_info.codeSize, nullptr,
-                                   create_info_loc.dot(Field::pCode));
 
         // We need to do this here because we have not created the vvl::ShaderObject state yet
         vvl::DescriptorSetLayoutList set_layouts(create_info.setLayoutCount);

@@ -65,6 +65,9 @@ bool CoreChecks::PreCallValidateCreateGraphicsPipelines(VkDevice device, VkPipel
         const std::vector<spirv::StatelessData>& stateless_data = chassis_state.stateless_data[i];
         for (uint32_t stage = 0; stage < stateless_data.size(); stage++) {
             if (stateless_data[stage].pipeline_pnext_module) {
+                skip |= ValidateSpirvValMessage(
+                    *stateless_data[stage].pipeline_pnext_module,
+                    create_info_loc.dot(Field::pStages, stage).pNext(Struct::VkShaderModuleCreateInfo, Field::pCode));
                 skip |= stateless_spirv_validator.Validate(
                     *stateless_data[stage].pipeline_pnext_module, stateless_data[stage],
                     create_info_loc.dot(Field::pStages, stage).pNext(Struct::VkShaderModuleCreateInfo, Field::pCode));
