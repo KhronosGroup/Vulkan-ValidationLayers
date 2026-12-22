@@ -5883,6 +5883,29 @@ void DeviceState::PostCallRecordCmdPreprocessGeneratedCommandsEXT(VkCommandBuffe
     }
 }
 
+// Every way the app gives us SPIR-V makes its spirv::Module here.
+// |pNext| is the pNext chain of the VkShaderModuleCreateInfo for inlining
+std::shared_ptr<spirv::Module> DeviceState::CreateSpirvModuleState(size_t codeSize, const uint32_t* pCode, const void* pNext,
+                                                                   spirv::StatelessData* stateless_data) const {
+    bool is_valid_spirv = (pCode && pCode[0] == spv::MagicNumber && IsIntegerMultipleOf(codeSize, 4));
+
+    // spirv-val runs before anything parses the SPIR-V, so its verdict decides if we parse it (CoreChecks reports the message)
+    std::string spirv_val_message;
+    if (is_valid_spirv) {
+        is_valid_spirv = spirv_val.Run(pCode, codeSize, pNext, spirv_val_message);
+    }
+
+    std::shared_ptr<spirv::Module> module_state;
+    if (!global_settings.spirv_store) {
+        module_state = std::make_shared<spirv::Module>(is_valid_spirv);
+    } else {
+        module_state =
+            std::make_shared<spirv::Module>(codeSize, pCode, is_valid_spirv, global_settings.spirv_parse, stateless_data);
+    }
+    module_state->spirv_val_message = std::move(spirv_val_message);
+    return module_state;
+}
+
 // We store the shader module at a chassis stack level (because we need it for PostCallRecord in things like GPU-AV)
 void DeviceState::CreateShaderModuleState(const VkShaderModuleCreateInfo& create_info,
                                           chassis::CreateShaderModule& chassis_state) const {
@@ -5891,7 +5914,7 @@ void DeviceState::CreateShaderModuleState(const VkShaderModuleCreateInfo& create
     }
 
     chassis_state.module_state =
-        CreateSpirvModuleState(create_info.codeSize, create_info.pCode, global_settings, &chassis_state.stateless_data);
+        CreateSpirvModuleState(create_info.codeSize, create_info.pCode, create_info.pNext, &chassis_state.stateless_data);
     if (chassis_state.module_state && chassis_state.stateless_data.has_group_decoration) {
         spvtools::Optimizer optimizer(spirv_val.environment);
         optimizer.RegisterPass(spvtools::CreateFlattenDecorationPass());
@@ -5906,8 +5929,13 @@ void DeviceState::CreateShaderModuleState(const VkShaderModuleCreateInfo& create
             // raised an issue for a bug that would crash the layers that was around for many releases.
             //
             // We also ignore doing this for any newer way to provide SPIR-V (GPL, shaderObject, RTX, etc) for same reason.
-            chassis_state.module_state = CreateSpirvModuleState(optimized_binary.size() * sizeof(uint32_t), optimized_binary.data(),
-                                                                global_settings, &chassis_state.stateless_data);
+            //
+            // spirv-val already ran on the app's SPIR-V, so keep what it found instead of running it again on our flattened copy
+            auto flattened_module =
+                std::make_shared<spirv::Module>(optimized_binary.size() * sizeof(uint32_t), optimized_binary.data(), true,
+                                                global_settings.spirv_parse, &chassis_state.stateless_data);
+            flattened_module->spirv_val_message = std::move(chassis_state.module_state->spirv_val_message);
+            chassis_state.module_state = std::move(flattened_module);
         }
     }
 }
@@ -5919,9 +5947,10 @@ void DeviceState::CreateShaderObjectStates(uint32_t createInfoCount, const VkSha
         if (create_info.codeSize == 0 || !create_info.pCode || create_info.codeType != VK_SHADER_CODE_TYPE_SPIRV_EXT) {
             continue;
         }
-        chassis_state.module_states[i] =
-            CreateSpirvModuleState(create_info.codeSize, static_cast<const uint32_t*>(create_info.pCode), global_settings,
-                                   &chassis_state.stateless_data[i]);
+        // Currently we don't provide a way for apps to supply their own validation cache for shader object
+        // https://gitlab.khronos.org/vulkan/vulkan/-/issues/3570
+        chassis_state.module_states[i] = CreateSpirvModuleState(
+            create_info.codeSize, static_cast<const uint32_t*>(create_info.pCode), nullptr, &chassis_state.stateless_data[i]);
     }
 }
 

@@ -82,7 +82,7 @@ static std::shared_ptr<vvl::ShaderModule> GetShaderModuleFromInlinedSpirv(
     // Using VkShaderModuleCreateInfo to inline SPIR-V with VK_KHR_maintenance5
     if (const auto shader_ci = vku::FindStructInPNextChain<VkShaderModuleCreateInfo>(shader_stage_ci.pNext)) {
         auto spirv_module =
-            vvl::CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, state_data.global_settings, stateless_data);
+            state_data.CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, shader_ci->pNext, stateless_data);
         if (stateless_data) {
             stateless_data->pipeline_pnext_module = spirv_module;
         }
@@ -250,7 +250,7 @@ std::vector<ShaderStageState> Pipeline::GetDataGraphStageStates(const DeviceStat
         module_state = state_data.Get<vvl::ShaderModule>(dg_shader_ci->module);
     } else if (shader_ci && shader_ci->pCode && shader_ci->codeSize > 0) {
         auto spirv_module =
-            vvl::CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, state_data.global_settings, stateless_data);
+            state_data.CreateSpirvModuleState(shader_ci->codeSize, shader_ci->pCode, shader_ci->pNext, stateless_data);
         module_state = std::make_shared<const vvl::ShaderModule>(VK_NULL_HANDLE, spirv_module);
     }
 

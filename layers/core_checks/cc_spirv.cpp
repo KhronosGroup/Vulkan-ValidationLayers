@@ -1501,9 +1501,8 @@ void CoreChecks::PreCallRecordCreateShaderModule(VkDevice device, const VkShader
                                                  const RecordObject& record_obj, chassis::CreateShaderModule& chassis_state) {
     // Normally would validate in PreCallValidate, but need a non-const function to update chassis_state
     // This is on the stack, we don't have to worry about threading hazards and this could be moved and used const_cast
-    if (!chassis_state.module_state) {
-        return;  // no SPIR-V and error reported, need to just not crash
-    }
+    chassis_state.skip |=
+        ValidateSpirvValMessage(*chassis_state.module_state, record_obj.location.dot(Field::pCreateInfo).dot(Field::pCode));
     chassis_state.skip |=
         stateless_spirv_validator.Validate(*chassis_state.module_state, chassis_state.stateless_data, record_obj.location);
 }
@@ -1519,12 +1518,10 @@ void CoreChecks::PreCallRecordCreateShadersEXT(VkDevice device, uint32_t createI
     }
 }
 
-bool CoreChecks::RunSpirvValidation(const uint32_t* pCode, size_t codeSize, const void* pNext, const Location& loc) const {
+// spirv-val already ran when the spirv::Module was created (see DeviceState::CreateSpirvModuleState), this reports what it found
+bool CoreChecks::ValidateSpirvValMessage(const spirv::Module& module_state, const Location& loc) const {
     bool skip = false;
-
-    std::string message;
-    const bool valid = device_state->spirv_val.Run(pCode, codeSize, pNext, message);
-    if (message.empty()) {
+    if (module_state.spirv_val_message.empty()) {
         return skip;
     }
 
@@ -1532,9 +1529,10 @@ bool CoreChecks::RunSpirvValidation(const uint32_t* pCode, size_t codeSize, cons
     const char* fallback_vuid = loc.function == Func::vkCreateShadersEXT ? "VUID-VkShaderCreateInfoEXT-pCode-08737"
                                                                          : "VUID-VkShaderModuleCreateInfo-pCode-08737";
 
-    const auto diag_info = ExtractSpirvValDiagnostic(message.c_str(), fallback_vuid);
+    const auto diag_info = ExtractSpirvValDiagnostic(module_state.spirv_val_message.c_str(), fallback_vuid);
 
-    if (valid) {
+    // A warning still leaves us with valid SPIR-V
+    if (module_state.valid_spirv) {
         skip |=
             LogWarning(diag_info.vuid.c_str(), device, loc, "(spirv-val produced a warning):\n%s\nCommand to reproduce:\n\t%s\n",
                        diag_info.error_msg.c_str(), device_state->spirv_val.command.c_str());
@@ -1552,7 +1550,7 @@ bool CoreChecks::ValidateShaderModuleCreateInfo(const VkShaderModuleCreateInfo& 
 
     if (disabled[shader_validation]) {
         return skip;  // VK_VALIDATION_FEATURE_DISABLE_SHADERS_EXT
-    } else if (!create_info.pCode || create_info.codeSize == 0) {
+    } else if (!create_info.pCode) {
         return skip;  // will be caught elsewhere
     }
 
@@ -1563,19 +1561,18 @@ bool CoreChecks::ValidateShaderModuleCreateInfo(const VkShaderModuleCreateInfo& 
         }
     }
 
+    const uint32_t first_dword = create_info.pCode[0];
     if (!IsIntegerMultipleOf(create_info.codeSize, 4)) {
         skip |= LogError("VUID-VkShaderModuleCreateInfo-codeSize-08735", device, create_info_loc.dot(Field::codeSize),
                          "(%zu) must be a multiple of 4. You might have forgotten to multiply by sizeof(uint32_t).",
                          create_info.codeSize);
-    } else if (create_info.pCode[0] != spv::MagicNumber) {
+    } else if (first_dword != spv::MagicNumber) {
         skip |= LogError("VUID-VkShaderModuleCreateInfo-pCode-08738", device, create_info_loc.dot(Field::pCode),
                          "doesn't point to a SPIR-V module. The first dword (0x%" PRIx32
                          ") is not the SPIR-V MagicNumber (0x07230203).",
-                         create_info.pCode[0]);
-    } else {
-        // if pCode is garbage, don't pass along to spirv-val
-        skip |= RunSpirvValidation(create_info.pCode, create_info.codeSize, create_info.pNext, create_info_loc.dot(Field::pCode));
+                         first_dword);
     }
+    // spirv-val is reported with ValidateSpirvValMessage once the spirv::Module is created
 
     return skip;
 }
@@ -1968,6 +1965,14 @@ bool CoreChecks::ValidateDataGraphPipelineShaderModuleSpirv(VkDevice device, con
     // location where the VkShaderModule was defined: VkDataGraphPipelineShaderModuleCreateInfoARM or VkShaderModuleCreateInfo?
     const Location module_loc =
         (dg_shader_ci.module) ? dg_shader_ci_loc.dot(Field::module) : create_info_loc.pNext(Struct::VkShaderModuleCreateInfo);
+
+    // A VkShaderModule already reported this when it was created
+    if (!dg_shader_ci.module) {
+        skip |= ValidateSpirvValMessage(module_spirv, module_loc.dot(Field::pCode));
+    }
+    if (!module_spirv.valid_spirv) {
+        return skip;
+    }
 
     if (!enabled_features.dataGraphSpecializationConstants && module_spirv.static_data_.has_specialization_constants) {
         skip |=

@@ -2529,24 +2529,6 @@ TEST_F(NegativeTensor, WrongStageInShader) {
     m_errorMonitor->VerifyFound();
 }
 
-TEST_F(NegativeTensor, GraphARMInShader) {
-    TEST_DESCRIPTION("Try to create a shader including the GraphARM capability.");
-    AddRequiredFeature(vkt::Feature::shaderTensorAccess);
-    AddRequiredFeature(vkt::Feature::dataGraph);
-    RETURN_IF_SKIP(InitBasicTensor());
-
-    vkt::dg::ModifiableShaderParameters params;
-    params.capabilities = "OpCapability GraphARM";
-    const std::string spirv_string = vkt::dg::DataGraphPipelineHelper::GetSpirvModifiableShader(params);
-
-    CreateComputePipelineHelper pipeline(*this);
-    // the GraphARM capability is caught also by spirv-val, causing 08737
-    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-08737");
-    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-GraphARM-09922");
-    VkShaderObj shader(*m_device, spirv_string.c_str(), VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_4, SPV_SOURCE_ASM);
-    m_errorMonitor->VerifyFound();
-}
-
 TEST_F(NegativeTensor, NoRankTensorInShader) {
     TEST_DESCRIPTION("Try to create a shader including a tensor with no rank.");
     AddRequiredFeature(vkt::Feature::shaderTensorAccess);

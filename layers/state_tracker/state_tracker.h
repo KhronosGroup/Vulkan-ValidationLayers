@@ -1084,6 +1084,9 @@ class DeviceState : public vvl::BaseDevice {
     void PreCallRecordDestroySemaphore(VkDevice device, VkSemaphore semaphore, const VkAllocationCallbacks* pAllocator,
                                        const RecordObject& record_obj) override;
 
+    std::shared_ptr<spirv::Module> CreateSpirvModuleState(size_t codeSize, const uint32_t* pCode, const void* pNext,
+                                                          spirv::StatelessData* stateless_data) const;
+
     void CreateShaderModuleState(const VkShaderModuleCreateInfo& create_info, chassis::CreateShaderModule& chassis_state) const;
     void CreateShaderObjectStates(uint32_t createInfoCount, const VkShaderCreateInfoEXT* pCreateInfos,
                                   chassis::ShaderObject& chassis_state) const;

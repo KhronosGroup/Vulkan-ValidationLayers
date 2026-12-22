@@ -794,10 +794,14 @@ struct Module {
         vvl::unordered_map<const Instruction *, uint32_t> image_write_load_id_map;  // <OpImageWrite, load id>
     };
 
-    // VK_KHR_maintenance5 allows VkShaderModuleCreateInfo (the SPIR-V binary) to be passed at pipeline creation time, because the
-    // way we create our pipeline state objects first, we need to still create a valid Module object, but can signal that the
-    // underlying spirv is not worth validating further
+    // False if the SPIR-V header is wrong or spirv-val found an error. The SPIR-V is then never parsed and nothing should validate
+    // it further. We still make a Module for it, because pipeline state objects (VK_KHR_maintenance5 inline SPIR-V for example)
+    // are created before they are validated.
     const bool valid_spirv;
+
+    // What spirv-val found when the Module was created (see DeviceState::CreateSpirvModuleState), empty if it passed.
+    // If valid_spirv is still true, this was only a warning.
+    std::string spirv_val_message;
 
     // This is the SPIR-V module data content
     const std::vector<uint32_t> words_;
@@ -901,21 +905,13 @@ struct Module {
 
 }  // namespace spirv
 
-struct GlobalSettings;
-
 // Represents a VkShaderModule handle
 namespace vvl {
-
-// Need to allow a way to not waste time copying over to spirv::Module::words_ when we don't want to store the SPIR-V
-std::shared_ptr<spirv::Module> CreateSpirvModuleState(size_t codeSize, const uint32_t *pCode, const GlobalSettings &global_settings,
-                                                      spirv::StatelessData *stateless_data = nullptr);
 
 struct ShaderModule : public StateObject {
     ShaderModule(VkShaderModule handle, std::shared_ptr<spirv::Module> &spirv_module)
         : StateObject(handle, kVulkanObjectTypeShaderModule), spirv(spirv_module) {
-        if (spirv) {
-            spirv->handle_ = handle_;
-        }
+        spirv->handle_ = handle_;
     }
 
     // For when we need to create a module with no SPIR-V backing it
