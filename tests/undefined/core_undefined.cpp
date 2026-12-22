@@ -257,3 +257,13 @@ TEST_F(UndefinedCore, VariableDescriptorCountImmutableSamplerOverrun) {
     vk::AllocateDescriptorSets(device(), &alloc_ci, &ds);
     vk::DestroyDescriptorSetLayout(device(), ds_layout, nullptr);
 }
+
+TEST_F(UndefinedCore, NullSpirvCode) {
+    RETURN_IF_SKIP(Init());
+    VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+    module_create_info.pCode = nullptr;
+    module_create_info.codeSize = 4;
+
+    m_errorMonitor->SetAllowedFailureMsg("VUID-VkShaderModuleCreateInfo-pCode-parameter");
+    vkt::ShaderModule module(*m_device, module_create_info);
+}

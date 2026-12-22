@@ -5879,19 +5879,15 @@ void DeviceState::PostCallRecordCmdPreprocessGeneratedCommandsEXT(VkCommandBuffe
     }
 }
 
-void DeviceState::PreCallRecordCreateShaderModule(VkDevice device, const VkShaderModuleCreateInfo* pCreateInfo,
-                                                  const VkAllocationCallbacks* pAllocator, VkShaderModule* pShaderModule,
-                                                  const RecordObject& record_obj, chassis::CreateShaderModule& chassis_state) {
-    if (pCreateInfo->codeSize == 0 || !pCreateInfo->pCode) {
-        return;
-    } else if (chassis_state.module_state) {
-        // We store the shader module at a chassis stack level (because we need it for PostCallRecord in things like GPU-AV)
-        // Only one validation object needs to create it
+// We store the shader module at a chassis stack level (because we need it for PostCallRecord in things like GPU-AV)
+void DeviceState::CreateShaderModuleState(const VkShaderModuleCreateInfo& create_info,
+                                          chassis::CreateShaderModule& chassis_state) const {
+    if (create_info.codeSize == 0 || !create_info.pCode) {
         return;
     }
 
     chassis_state.module_state =
-        CreateSpirvModuleState(pCreateInfo->codeSize, pCreateInfo->pCode, global_settings, &chassis_state.stateless_data);
+        CreateSpirvModuleState(create_info.codeSize, create_info.pCode, global_settings, &chassis_state.stateless_data);
     if (chassis_state.module_state && chassis_state.stateless_data.has_group_decoration) {
         spv_target_env spirv_environment = PickSpirvEnv(api_version, IsExtEnabled(extensions.vk_khr_spirv_1_4));
         spvtools::Optimizer optimizer(spirv_environment);
@@ -5913,10 +5909,8 @@ void DeviceState::PreCallRecordCreateShaderModule(VkDevice device, const VkShade
     }
 }
 
-void DeviceState::PreCallRecordCreateShadersEXT(VkDevice device, uint32_t createInfoCount,
-                                                const VkShaderCreateInfoEXT* pCreateInfos, const VkAllocationCallbacks* pAllocator,
-                                                VkShaderEXT* pShaders, const RecordObject& record_obj,
-                                                chassis::ShaderObject& chassis_state) {
+void DeviceState::CreateShaderObjectStates(uint32_t createInfoCount, const VkShaderCreateInfoEXT* pCreateInfos,
+                                           chassis::ShaderObject& chassis_state) const {
     for (uint32_t i = 0; i < createInfoCount; ++i) {
         const VkShaderCreateInfoEXT& create_info = pCreateInfos[i];
         if (create_info.codeSize == 0 || !create_info.pCode || create_info.codeType != VK_SHADER_CODE_TYPE_SPIRV_EXT) {

@@ -1500,6 +1500,9 @@ void CoreChecks::PreCallRecordCreateShaderModule(VkDevice device, const VkShader
                                                  const RecordObject& record_obj, chassis::CreateShaderModule& chassis_state) {
     // Normally would validate in PreCallValidate, but need a non-const function to update chassis_state
     // This is on the stack, we don't have to worry about threading hazards and this could be moved and used const_cast
+    if (!chassis_state.module_state) {
+        return;  // no SPIR-V and error reported, need to just not crash
+    }
     chassis_state.skip |=
         stateless_spirv_validator.Validate(*chassis_state.module_state, chassis_state.stateless_data, record_obj.location);
 }
@@ -1568,7 +1571,7 @@ bool CoreChecks::ValidateShaderModuleCreateInfo(const VkShaderModuleCreateInfo& 
 
     if (disabled[shader_validation]) {
         return skip;  // VK_VALIDATION_FEATURE_DISABLE_SHADERS_EXT
-    } else if (!create_info.pCode) {
+    } else if (!create_info.pCode || create_info.codeSize == 0) {
         return skip;  // will be caught elsewhere
     }
 
@@ -1579,16 +1582,15 @@ bool CoreChecks::ValidateShaderModuleCreateInfo(const VkShaderModuleCreateInfo& 
         }
     }
 
-    const uint32_t first_dword = create_info.pCode[0];
     if (!IsIntegerMultipleOf(create_info.codeSize, 4)) {
         skip |= LogError("VUID-VkShaderModuleCreateInfo-codeSize-08735", device, create_info_loc.dot(Field::codeSize),
                          "(%zu) must be a multiple of 4. You might have forgotten to multiply by sizeof(uint32_t).",
                          create_info.codeSize);
-    } else if (first_dword != spv::MagicNumber) {
+    } else if (create_info.pCode[0] != spv::MagicNumber) {
         skip |= LogError("VUID-VkShaderModuleCreateInfo-pCode-08738", device, create_info_loc.dot(Field::pCode),
                          "doesn't point to a SPIR-V module. The first dword (0x%" PRIx32
                          ") is not the SPIR-V MagicNumber (0x07230203).",
-                         first_dword);
+                         create_info.pCode[0]);
     } else {
         // if pCode is garbage, don't pass along to spirv-val
 

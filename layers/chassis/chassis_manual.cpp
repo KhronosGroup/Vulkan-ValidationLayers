@@ -981,6 +981,13 @@ VKAPI_ATTR VkResult VKAPI_CALL CreateShaderModule(VkDevice device, const VkShade
 
     chassis::CreateShaderModule chassis_state{};
 
+    // Parsing the SPIR-V only writes to chassis_state (on the stack), so don't hold the DeviceState lock while doing it,
+    // that lock would block every other thread's calls that record state
+    if (auto device_state =
+            dynamic_cast<const vvl::DeviceState*>(device_dispatch->GetValidationObject(LayerObjectTypeStateTracker))) {
+        device_state->CreateShaderModuleState(*pCreateInfo, chassis_state);
+    }
+
     RecordObject record_obj(vvl::Func::vkCreateShaderModule);
     {
         VVL_ZoneScopedN("PreCallRecord_CreateShaderModule");
@@ -1035,6 +1042,12 @@ VKAPI_ATTR VkResult VKAPI_CALL CreateShadersEXT(VkDevice device, uint32_t create
             skip |= vo->PreCallValidateCreateShadersEXT(device, createInfoCount, pCreateInfos, pAllocator, pShaders, error_obj);
             if (skip) return VK_ERROR_VALIDATION_FAILED_EXT;
         }
+    }
+
+    // Same as vkCreateShaderModule, parse the SPIR-V without holding the DeviceState lock
+    if (auto device_state =
+            dynamic_cast<const vvl::DeviceState*>(device_dispatch->GetValidationObject(LayerObjectTypeStateTracker))) {
+        device_state->CreateShaderObjectStates(createInfoCount, pCreateInfos, chassis_state);
     }
 
     RecordObject record_obj(vvl::Func::vkCreateShadersEXT);
