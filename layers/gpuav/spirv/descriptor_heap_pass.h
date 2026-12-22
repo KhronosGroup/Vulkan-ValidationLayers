@@ -33,14 +33,6 @@ class DescriptorHeapPass : public Pass {
     void PrintDebugInfo() const final;
 
   private:
-    struct UntypedLayout {
-        // If zero, means it is implicitly zero
-        uint32_t offset_id = 0;
-        uint32_t array_stride_id = 0;
-        // Temp value until we properly support MultidimensionalArray
-        bool is_multidimensional_array = false;
-    };
-
     struct InstructionMeta {
         const Instruction* target_instruction = nullptr;
 
@@ -55,8 +47,6 @@ class DescriptorHeapPass : public Pass {
         // Null if untyped pointers
         const VkDescriptorSetAndBindingMappingEXT* mapping_ptr = nullptr;
         const VkDescriptorSetAndBindingMappingEXT* mapping_ptr_sampler = nullptr;
-        UntypedLayout untyped_layout_resource;
-        UntypedLayout untyped_layout_sampler;
         uint32_t Hash(const uint32_t descriptor_index, VkDescriptorType vk_type) const;
 
         bool instrument_separate_sampler = false;
@@ -74,8 +64,6 @@ class DescriptorHeapPass : public Pass {
                                     bool is_sampler) const;
     uint32_t GetMapping(const AccessPath& access_path, bool is_sampler) const;
     uint32_t GetMinBufferAlignment(const InstructionMeta& meta) const;
-
-    UntypedLayout GetUntypedLayout(const Type& pointer_type, uint32_t heap_offset_member_index, bool has_heap_offset_member_index);
 
     // < original ID, new CopyObject ID >
     vvl::unordered_map<uint32_t, uint32_t> copy_object_map_;

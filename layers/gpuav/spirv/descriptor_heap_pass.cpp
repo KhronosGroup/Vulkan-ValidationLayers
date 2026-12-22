@@ -87,7 +87,7 @@ bool DescriptorHeapPass::ResourceTypeMatchesBinding(VkSpirvResourceTypeFlagsEXT 
         descriptor_type == VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT) {
         // NonWritable must be on the OpVariable, not the OpTypeStruct
         // https://gitlab.khronos.org/vulkan/vulkan/-/issues/4789
-        const bool nonwritable = GetDecoration(access_path.variable->Id(), spv::DecorationNonWritable) != nullptr;
+        const bool nonwritable = module_.GetDecoration(access_path.variable->Id(), spv::DecorationNonWritable) != nullptr;
         if ((resource_type & VK_SPIRV_RESOURCE_TYPE_READ_ONLY_IMAGE_BIT_EXT) != 0 && nonwritable) {
             return true;
         }
@@ -108,7 +108,7 @@ bool DescriptorHeapPass::ResourceTypeMatchesBinding(VkSpirvResourceTypeFlagsEXT 
     if (descriptor_type == VK_DESCRIPTOR_TYPE_STORAGE_BUFFER) {
         // NonWritable must be on the OpVariable, not the OpTypeStruct
         // https://gitlab.khronos.org/vulkan/vulkan/-/issues/4789
-        const bool nonwritable = GetDecoration(access_path.variable->Id(), spv::DecorationNonWritable) != nullptr;
+        const bool nonwritable = module_.GetDecoration(access_path.variable->Id(), spv::DecorationNonWritable) != nullptr;
         if ((resource_type & VK_SPIRV_RESOURCE_TYPE_READ_ONLY_STORAGE_BUFFER_BIT_EXT) != 0 && nonwritable) {
             return true;
         }
@@ -249,8 +249,8 @@ uint32_t DescriptorHeapPass::CreateFunctionCall(BasicBlock& block, InstructionIt
 
     if (!mapping) {
         assert(descriptor_variable.interface_.IsHeap());  // Untyped
-        const DescriptorHeapPass::UntypedLayout& untyped_layout =
-            is_separate_sampler ? meta.untyped_layout_sampler : meta.untyped_layout_resource;
+        const AccessPath::Descriptor::UntypedLayout& untyped_layout =
+            is_separate_sampler ? descriptor_path.sampler_untyped_layout : descriptor_path.untyped_layout;
         // We need to do the CastToUint32 here otherwise if there are non-uint32 we won't hash duplicates as each access would
         // become a different ID from the result of CastToUint32
         uint32_t heap_offset_id = type_manager_.GetConstantZeroUint32().Id();
@@ -563,55 +563,6 @@ uint32_t DescriptorHeapPass::CreateFunctionCallCombinedSampler(BasicBlock& block
     return function_result;
 }
 
-// TODO - this should just be part of AccessPath
-DescriptorHeapPass::UntypedLayout DescriptorHeapPass::GetUntypedLayout(const Type& pointer_type, uint32_t heap_offset_member_index,
-                                                                       bool has_heap_offset_member_index) {
-    DescriptorHeapPass::UntypedLayout untyped_layout;
-    const Type* descriptor_array = nullptr;
-
-    // If there is no |has_heap_offset_member_index|
-    // This means we are pointing to the start of the struct, which is heap offset zero... not member zero
-    // https://gitlab.khronos.org/spirv/SPIR-V/-/work_items/965
-    if (pointer_type.spv_type_ == SpvType::kStruct && has_heap_offset_member_index) {
-        const Instruction* offset_decoration =
-            GetMemberDecoration(pointer_type.Id(), heap_offset_member_index, spv::DecorationOffsetIdEXT);
-        if (offset_decoration) {
-            untyped_layout.offset_id = offset_decoration->Word(4);
-        } else {
-            // user has hardcoded offsets, if still can't find, then we can assume an implicit zero value
-            offset_decoration = GetMemberDecoration(pointer_type.Id(), heap_offset_member_index, spv::DecorationOffset);
-            if (offset_decoration) {
-                untyped_layout.offset_id = type_manager_.CreateConstantUInt32(offset_decoration->Word(4)).Id();
-            }
-        }
-
-        descriptor_array = type_manager_.FindTypeById(pointer_type.inst_.Operand(heap_offset_member_index));
-    } else {
-        descriptor_array = &pointer_type;
-    }
-
-    if (descriptor_array->IsArray()) {
-        const Type* element_type = type_manager_.FindTypeById(descriptor_array->inst_.Word(2));
-        if (element_type->IsArray()) {
-            // TODO - Handle MultidimensionalArray (GPU Dump has support for reference)
-            untyped_layout.is_multidimensional_array = true;
-            return untyped_layout;
-        }
-        const Instruction* array_stride_decoration = GetDecoration(descriptor_array->Id(), spv::DecorationArrayStrideIdEXT);
-        if (array_stride_decoration) {
-            const Constant* array_stride = type_manager_.FindConstantById(array_stride_decoration->Word(3));
-            untyped_layout.array_stride_id = array_stride->Id();
-        } else {
-            // user has hardcoded array stride
-            array_stride_decoration = GetDecoration(descriptor_array->Id(), spv::DecorationArrayStride);
-            if (array_stride_decoration) {
-                untyped_layout.array_stride_id = type_manager_.CreateConstantUInt32(array_stride_decoration->Word(3)).Id();
-            }
-        }
-    }
-    return untyped_layout;
-}
-
 bool DescriptorHeapPass::RequiresInstrumentation(const Function& function, const Instruction& inst, InstructionMeta& meta) {
     meta.access_path = module_.GetAccessPath(function, inst);
     if (!meta.access_path || !meta.access_path->IsValidDescriptor()) {
@@ -654,17 +605,8 @@ bool DescriptorHeapPass::RequiresInstrumentation(const Function& function, const
     }
     meta.instrument_separate_sampler = descriptor_path.HasSampler() && !has_embedded_sampler;
 
-    if (meta.mapping_index_resource == shader::kInst_DescriptorHeap_MappingIndexUntyped) {
-        meta.untyped_layout_resource = GetUntypedLayout(*meta.access_path->pointer_type, descriptor_path.heap_offset_member_index,
-                                                        descriptor_path.has_heap_offset_member_index);
-    }
-    // again... because samplers
-    if (meta.mapping_index_sampler == shader::kInst_DescriptorHeap_MappingIndexUntyped) {
-        meta.untyped_layout_sampler =
-            GetUntypedLayout(*descriptor_path.sampler_pointer_type, descriptor_path.sampler_heap_offset_member_index,
-                             descriptor_path.has_heap_offset_member_index);
-    }
-    if (meta.untyped_layout_resource.is_multidimensional_array || meta.untyped_layout_sampler.is_multidimensional_array) {
+    if (descriptor_path.untyped_layout.is_multidimensional_array ||
+        descriptor_path.sampler_untyped_layout.is_multidimensional_array) {
         return false;  // no support currently
     }
 
@@ -678,7 +620,8 @@ uint32_t DescriptorHeapPass::InstructionMeta::Hash(const uint32_t descriptor_ind
     uint32_t hash = 0;
     if (mapping_index_resource == shader::kInst_DescriptorHeap_MappingIndexUntyped) {
         const bool is_sampler = vk_type == VK_DESCRIPTOR_TYPE_SAMPLER;
-        const DescriptorHeapPass::UntypedLayout& untyped_layout = is_sampler ? untyped_layout_sampler : untyped_layout_resource;
+        const AccessPath::Descriptor::UntypedLayout& untyped_layout =
+            is_sampler ? access_path->descriptor.sampler_untyped_layout : access_path->descriptor.untyped_layout;
         uint32_t hash_content[4] = {desc_type, descriptor_index, untyped_layout.offset_id, untyped_layout.array_stride_id};
         hash = hash_util::Hash32(hash_content, sizeof(uint32_t) * 4);
     } else if (mapping_ptr->source == VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT) {

@@ -14,6 +14,7 @@
  */
 
 #include "descriptor_class_texel_buffer_pass.h"
+#include "access_path.h"
 #include "function_basic_block.h"
 #include "module.h"
 #include <spirv/unified1/spirv.hpp>
@@ -39,10 +40,9 @@ DescriptorClassTexelBufferPass::DescriptorClassTexelBufferPass(Module& module) :
 uint32_t DescriptorClassTexelBufferPass::GetLinkFunctionId() { return GetLinkFunction(link_function_id_, kOfflineFunction); }
 
 void DescriptorClassTexelBufferPass::CreateFunctionCall(BasicBlock& block, InstructionIt* inst_it, const InstructionMeta& meta) {
-    assert(meta.access_chain_inst && meta.descriptor_var);
-    const DescriptorInterface& interface = meta.descriptor_var->interface_;
+    const DescriptorInterface& interface = meta.access_path->variable->interface_;
     const Constant& set_constant = type_manager_.GetConstantUInt32(interface.set);
-    const uint32_t descriptor_index_id = CastToUint32(meta.descriptor_index_id, block, inst_it);  // might be int32
+    const uint32_t descriptor_index_id = CastToUint32(meta.access_path->descriptor.index_id, block, inst_it);  // might be int32
 
     const uint32_t opcode = meta.target_instruction->Opcode();
     const uint32_t image_operand_position = OpcodeImageOperandsPosition(opcode);
@@ -76,7 +76,6 @@ void DescriptorClassTexelBufferPass::CreateFunctionCall(BasicBlock& block, Instr
     module_.need_log_error_ = true;
 }
 
-// TODO - use AccessPath
 bool DescriptorClassTexelBufferPass::RequiresInstrumentation(const Function& function, const Instruction& inst,
                                                              InstructionMeta& meta) {
     const uint32_t opcode = inst.Opcode();
@@ -84,13 +83,13 @@ bool DescriptorClassTexelBufferPass::RequiresInstrumentation(const Function& fun
     if (opcode != spv::OpImageFetch && opcode != spv::OpImageWrite && opcode != spv::OpImageRead) {
         return false;
     }
-    const uint32_t image_word = OpcodeImageAccessPosition(opcode);
 
-    meta.image_inst = function.FindInstruction(inst.Word(image_word));
-    if (!meta.image_inst) return false;
-    const Type* image_type = type_manager_.FindTypeById(meta.image_inst->TypeId());
-    if (!image_type) return false;
+    meta.access_path = module_.GetAccessPath(function, inst);
+    if (!meta.access_path || !meta.access_path->IsValidDescriptor()) {
+        return false;
+    }
 
+    const Type* image_type = type_manager_.FindTypeById(meta.access_path->descriptor.image_load_inst->TypeId());
     const uint32_t dim = image_type->inst_.Operand(1);
     if (dim != spv::DimBuffer) {
         return false;  // It is a Storage Image
@@ -103,49 +102,12 @@ bool DescriptorClassTexelBufferPass::RequiresInstrumentation(const Function& fun
         return false;
     }
 
-    // walk down to get the actual load
-    const Instruction* load_inst = meta.image_inst;
-    while (load_inst && (load_inst->Opcode() == spv::OpSampledImage || load_inst->Opcode() == spv::OpImage ||
-                         load_inst->Opcode() == spv::OpCopyObject)) {
-        load_inst = function.FindInstruction(load_inst->Operand(0));
-    }
-    if (!load_inst || load_inst->Opcode() != spv::OpLoad) {
-        return false;  // TODO: Handle additional possibilities?
-    }
-
-    const Instruction* var_inst = function.FindInstruction(load_inst->Operand(0));
-    if (!var_inst) {
-        // can be a global variable
-        const Variable* global_var = type_manager_.FindVariableById(load_inst->Operand(0));
-        var_inst = global_var ? &global_var->inst_ : nullptr;
-    }
-    if (!var_inst || (!var_inst->IsNonPtrAccessChain() && var_inst->Opcode() != spv::OpVariable)) {
+    if (meta.access_path->ac_indexes.size() > 1) {
+        module_.InternalError(Name(), "OpAccessChain has more than 1 indexes. 2D Texel Buffers not supported");
         return false;
     }
 
-    // If OpVariable, access_chain_inst_ is never checked because it should be a direct image access
-    meta.access_chain_inst = var_inst;
-
-    if (var_inst->IsNonPtrAccessChain()) {
-        meta.descriptor_index_id = var_inst->Operand(1);
-
-        if (var_inst->Length() > 5) {
-            module_.InternalError(Name(), "OpAccessChain has more than 1 indexes. 2D Texel Buffers not supported");
-            return false;
-        }
-
-        meta.descriptor_var = type_manager_.FindVariableById(var_inst->Operand(0));
-        if (!meta.descriptor_var) {
-            module_.InternalError(Name(), "OpAccessChain base is not a variable");
-            return false;
-        }
-    } else {
-        // There is no array of this descriptor, so we essentially have an array of 1
-        meta.descriptor_index_id = type_manager_.GetConstantZeroUint32().Id();
-        meta.descriptor_var = type_manager_.FindVariableById(var_inst->ResultId());
-    }
-
-    if (meta.descriptor_var->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
+    if (meta.access_path->variable->interface_.set >= shader::kDebugInputBindlessMaxDescSets) {
         module_.InternalWarning(Name(), "Tried to use a descriptor slot over the current max limit");
         return false;
     }

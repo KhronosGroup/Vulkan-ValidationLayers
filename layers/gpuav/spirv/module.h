@@ -89,6 +89,8 @@ class Module {
     void AddDebugName(const char* name, uint32_t id);
     void AddDecoration(uint32_t target_id, spv::Decoration decoration, const std::vector<uint32_t>& operands);
     void AddMemberDecoration(uint32_t target_id, uint32_t index, spv::Decoration decoration, const std::vector<uint32_t>& operands);
+    const Instruction* GetDecoration(uint32_t id, spv::Decoration decoration) const;
+    const Instruction* GetMemberDecoration(uint32_t id, uint32_t member_index, spv::Decoration decoration) const;
 
     // Finds (and creates if needed) decoration and returns the OpVariable it points to
     const Variable& GetBuiltInVariable(uint32_t built_in);

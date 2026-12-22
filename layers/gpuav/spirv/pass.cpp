@@ -229,28 +229,6 @@ uint32_t Pass::GetStageInfo(Function& function, const BasicBlock& target_block_i
     return function.stage_info_id_;
 }
 
-const Instruction* Pass::GetDecoration(uint32_t id, spv::Decoration decoration) const {
-    for (const auto& annotation : module_.annotations_) {
-        const uint32_t opcode = annotation->Opcode();
-        if ((opcode == spv::OpDecorate || opcode == spv::OpDecorateId) && annotation->Word(1) == id &&
-            spv::Decoration(annotation->Word(2)) == decoration) {
-            return annotation.get();
-        }
-    }
-    return nullptr;
-}
-
-const Instruction* Pass::GetMemberDecoration(uint32_t id, uint32_t member_index, spv::Decoration decoration) const {
-    for (const auto& annotation : module_.annotations_) {
-        const uint32_t opcode = annotation->Opcode();
-        if ((opcode == spv::OpMemberDecorate || opcode == spv::OpMemberDecorateIdEXT) && annotation->Word(1) == id &&
-            annotation->Word(2) == member_index && spv::Decoration(annotation->Word(3)) == decoration) {
-            return annotation.get();
-        }
-    }
-    return nullptr;
-}
-
 // In an ideal world, this would be baked into the Type class when we construct it. The core issue is OpTypeMatrix size can be
 // different depending where it is used. Because of this, we need to have a higher level view what is going on in order to correctly
 // figure out the size of a given type.
@@ -290,7 +268,7 @@ uint32_t Pass::FindTypeByteSize(uint32_t type_id, uint32_t matrix_stride, bool c
             return type.meta_.scalar.bit_width / 8u;
         }
         case SpvType::kArray: {
-            const uint32_t array_stride = GetDecoration(type_id, spv::DecorationArrayStride)->Word(3);
+            const uint32_t array_stride = module_.GetDecoration(type_id, spv::DecorationArrayStride)->Word(3);
             return type.meta_.array.length * array_stride;
         }
         case SpvType::kStruct: {
@@ -320,10 +298,10 @@ uint32_t Pass::FindTypeByteSize(uint32_t type_id, uint32_t matrix_stride, bool c
             if (last_offset_type->spv_type_ == SpvType::kMatrix) {
                 // TODO - We need a better way to handle Matrix at the end of structs
                 const Instruction* decoration_matrix_stride =
-                    GetMemberDecoration(struct_id, highest_element_index, spv::DecorationMatrixStride);
+                    module_.GetMemberDecoration(struct_id, highest_element_index, spv::DecorationMatrixStride);
                 matrix_stride = decoration_matrix_stride ? decoration_matrix_stride->Word(4) : 0;
                 const Instruction* decoration_col_major =
-                    GetMemberDecoration(struct_id, highest_element_index, spv::DecorationColMajor);
+                    module_.GetMemberDecoration(struct_id, highest_element_index, spv::DecorationColMajor);
                 col_major = decoration_col_major != nullptr;
                 highest_element_size = FindTypeByteSize(last_offset_id, matrix_stride, col_major, true);
             } else {
@@ -384,7 +362,7 @@ uint32_t Pass::GetLastByte(const AccessPath& access_path, BasicBlock& block, Ins
             case SpvType::kArray:
             case SpvType::kRuntimeArray: {
                 // Get array stride and multiply by current index
-                const uint32_t array_stride = GetDecoration(current_type_id, spv::DecorationArrayStride)->Word(3);
+                const uint32_t array_stride = module_.GetDecoration(current_type_id, spv::DecorationArrayStride)->Word(3);
                 const uint32_t array_stride_id = type_manager_.GetConstantUInt32(array_stride).Id();
                 const uint32_t ac_index_id_32 = ConvertTo32(ac_index_id, block, inst_it);
 
@@ -444,7 +422,7 @@ uint32_t Pass::GetLastByte(const AccessPath& access_path, BasicBlock& block, Ins
                 const Constant* member_constant = type_manager_.FindConstantById(ac_index_id);
                 assert(!member_constant->is_spec_constant_);
                 uint32_t member_index = member_constant->inst_.Operand(0);
-                uint32_t member_offset = GetMemberDecoration(current_type_id, member_index, spv::DecorationOffset)->Word(4);
+                uint32_t member_offset = module_.GetMemberDecoration(current_type_id, member_index, spv::DecorationOffset)->Word(4);
                 current_offset_id = type_manager_.GetConstantUInt32(member_offset).Id();
 
                 // Look for matrix stride for this member if there is one. The matrix
@@ -452,11 +430,11 @@ uint32_t Pass::GetLastByte(const AccessPath& access_path, BasicBlock& block, Ins
                 // enclosing struct type at the member index. If none found, reset
                 // stride to 0.
                 const Instruction* decoration_matrix_stride =
-                    GetMemberDecoration(current_type_id, member_index, spv::DecorationMatrixStride);
+                    module_.GetMemberDecoration(current_type_id, member_index, spv::DecorationMatrixStride);
                 matrix_stride = decoration_matrix_stride ? decoration_matrix_stride->Word(4) : 0;
 
                 const Instruction* decoration_col_major =
-                    GetMemberDecoration(current_type_id, member_index, spv::DecorationColMajor);
+                    module_.GetMemberDecoration(current_type_id, member_index, spv::DecorationColMajor);
                 col_major = decoration_col_major != nullptr;
 
                 // Get element type for next step
@@ -563,7 +541,7 @@ vvl::range<uint32_t> Pass::FindOffsetInStruct(uint32_t struct_id, const Cooperat
             case SpvType::kArray:
             case SpvType::kRuntimeArray: {
                 // Get array stride and multiply by current index
-                const uint32_t array_stride = GetDecoration(current_type_id, spv::DecorationArrayStride)->Word(3);
+                const uint32_t array_stride = module_.GetDecoration(current_type_id, spv::DecorationArrayStride)->Word(3);
                 current_offset = constant_value * array_stride;
 
                 current_type_id = current_type->inst_.Operand(0);  // Get element type for next step
@@ -605,18 +583,18 @@ vvl::range<uint32_t> Pass::FindOffsetInStruct(uint32_t struct_id, const Cooperat
             } break;
             case SpvType::kStruct: {
                 // Get buffer byte offset for the referenced member
-                current_offset = GetMemberDecoration(current_type_id, constant_value, spv::DecorationOffset)->Word(4);
+                current_offset = module_.GetMemberDecoration(current_type_id, constant_value, spv::DecorationOffset)->Word(4);
 
                 // Look for matrix stride for this member if there is one. The matrix
                 // stride is not on the matrix type, but in a OpMemberDecorate on the
                 // enclosing struct type at the member index. If none is found, reset
                 // stride to 0.
                 const Instruction* decoration_matrix_stride =
-                    GetMemberDecoration(current_type_id, constant_value, spv::DecorationMatrixStride);
+                    module_.GetMemberDecoration(current_type_id, constant_value, spv::DecorationMatrixStride);
                 matrix_stride = decoration_matrix_stride ? decoration_matrix_stride->Word(4) : 0;
 
                 const Instruction* decoration_col_major =
-                    GetMemberDecoration(current_type_id, constant_value, spv::DecorationColMajor);
+                    module_.GetMemberDecoration(current_type_id, constant_value, spv::DecorationColMajor);
                 col_major = decoration_col_major != nullptr;
 
                 current_type_id = current_type->inst_.Operand(constant_value);  // Get element type for next step
@@ -629,7 +607,7 @@ vvl::range<uint32_t> Pass::FindOffsetInStruct(uint32_t struct_id, const Cooperat
                 //
                 // And the first PtrAccessChain is going to try and index into.
                 // There should be ArrayStride to know how large the Struct is
-                const uint32_t array_stride = GetDecoration(current_type_id, spv::DecorationArrayStride)->Word(3);
+                const uint32_t array_stride = module_.GetDecoration(current_type_id, spv::DecorationArrayStride)->Word(3);
                 current_offset = constant_value * array_stride;
 
                 current_type_id = current_type->inst_.Word(3);  // Get pointer type
