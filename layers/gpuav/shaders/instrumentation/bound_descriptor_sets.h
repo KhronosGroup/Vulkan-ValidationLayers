@@ -28,7 +28,7 @@ STRUCT_POINTER_BEG(InitializedStatus)
 STRUCT_RUNTIME_ARRAY(uint, data)
 STRUCT_POINTER_END()
 
-// Content of the kBindingInstDescriptorIndexingOOB storage buffer
+// Content of the kBindingInstDescriptorChecks storage buffer
 // Every descriptor set has various BDA pointers to data from the CPU
 // Shared among all Descriptor Indexing GPU-AV checks (so we only have to create a single buffer)
 struct BoundDescriptorSetsSSBO {

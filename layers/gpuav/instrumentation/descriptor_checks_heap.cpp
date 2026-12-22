@@ -579,6 +579,9 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
     cb.on_instrumentation_common_desc_update_functions.emplace_back([&gpuav](CommandBufferSubState& cb, const LastBound& last_bound,
                                                                              const Location&,
                                                                              CommonDescriptorUpdate& out_update) mutable {
+        if (out_update.mode != vvl::DescriptorModeHeap) {
+            return;
+        }
         // Round up in case maxPushDataSize is not a multiple of 4
         const VkDeviceSize push_data_dword_count =
             (gpuav.phys_dev_ext_props.descriptor_heap_props.maxPushDataSize + sizeof(uint32_t) - 1) / sizeof(uint32_t);
@@ -626,7 +629,7 @@ void RegisterDescriptorChecksHeapValidation(Validator& gpuav, CommandBufferSubSt
         out_update.offset = output_range.byte_offset;
         out_update.range = output_range.byte_size;
         out_update.address = output_range.device_address;
-        out_update.binding = shader::kBindingInstDescriptorHeap;
+        out_update.binding = shader::kBindingInstDescriptorChecks;
     });
 
     if (!gpuav.global_settings.descriptor_hashing) {

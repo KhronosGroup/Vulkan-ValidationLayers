@@ -60,6 +60,9 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
     cb.on_instrumentation_common_desc_update_functions.emplace_back([&gpuav](CommandBufferSubState& cb, const LastBound& last_bound,
                                                                              const Location&,
                                                                              CommonDescriptorUpdate& out_update) mutable {
+        if (out_update.mode != vvl::DescriptorModeBuffer) {
+            return;
+        }
         // Only way this can happen if you have no descriptor (push constant only)
         // in which case, no one will care about this buffer so can skip
         if (last_bound.ds_slots.empty()) {
@@ -162,7 +165,7 @@ void RegisterDescriptorChecksBufferValidation(Validator& gpuav, CommandBufferSub
         out_update.offset = output_range.byte_offset;
         out_update.range = output_range.byte_size;
         out_update.address = output_range.device_address;
-        out_update.binding = shader::kBindingInstDescriptorBuffer;
+        out_update.binding = shader::kBindingInstDescriptorChecks;
     });
 
     cb.on_pre_cb_submission_functions.emplace_back([](Validator& gpuav, CommandBufferSubState& cb,

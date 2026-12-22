@@ -74,6 +74,8 @@ struct CommonDescriptorUpdate {
     VkDeviceSize range{0};            // classic/buffer
     VkDeviceAddress address{0};       // heaps/buffer
     uint32_t binding{0};
+    // Input, the mode the bound shaders were instrumented for
+    vvl::DescriptorMode mode{vvl::DescriptorModeUnknown};
 };
 
 struct InstrumentationError {

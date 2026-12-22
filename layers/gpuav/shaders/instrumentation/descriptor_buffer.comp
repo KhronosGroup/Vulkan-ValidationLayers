@@ -29,7 +29,7 @@ layout(buffer_reference, scalar) buffer AppBuffer {
     uint data[];
 };
 
-layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorBuffer, scalar) buffer DescriptorBufferEncodingBuffer {
+layout(set = kInstDefaultDescriptorSet, binding = kBindingInstDescriptorChecks, scalar) buffer DescriptorBufferEncodingBuffer {
     DescriptorBufferEncoding gpuav;
 };
 
