@@ -1175,6 +1175,69 @@ void HandleWrapper::UnwrapGraphicsPipelineCreateInfoHandles(vku::safe_VkGraphics
     UnwrapPnextChainHandles(safe_ci.pNext);
 }
 
+void DispatchDevice::InitGraphicsPipelineCreateInfo(vku::safe_VkGraphicsPipelineCreateInfo& safe_ci,
+                                                    const VkGraphicsPipelineCreateInfo& ci) {
+    bool uses_color_attachment = false;
+    bool uses_depthstencil_attachment = false;
+    {
+        ReadLockGuard lock(dispatch_lock);
+        const auto subpasses_uses_it = renderpasses_states.find(Unwrap(ci.renderPass));
+        if (subpasses_uses_it != renderpasses_states.end()) {
+            const auto& subpasses_uses = subpasses_uses_it->second;
+            if (subpasses_uses.subpasses_using_color_attachment.count(ci.subpass)) uses_color_attachment = true;
+            if (subpasses_uses.subpasses_using_depthstencil_attachment.count(ci.subpass)) uses_depthstencil_attachment = true;
+        }
+    }
+    // We only want to find the case where the user is possibly building non-fragment output libraries
+    bool has_fragment_output_state = true;
+    if (auto lib_info = vku::FindStructInPNextChain<VkGraphicsPipelineLibraryCreateInfoEXT>(ci.pNext)) {
+        has_fragment_output_state = (lib_info->flags & VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT) != 0;
+    }
+
+    const VkFormat* original_color_attachment_formats = nullptr;
+    const VkPipelineRenderingCreateInfo* dynamic_rendering = nullptr;
+    if (ci.renderPass == VK_NULL_HANDLE) {
+        dynamic_rendering = vku::FindStructInPNextChain<VkPipelineRenderingCreateInfo>(ci.pNext);
+    }
+    if (dynamic_rendering) {
+        if (has_fragment_output_state) {
+            uses_color_attachment = (dynamic_rendering->colorAttachmentCount > 0);
+            uses_depthstencil_attachment = (dynamic_rendering->depthAttachmentFormat != VK_FORMAT_UNDEFINED ||
+                                            dynamic_rendering->stencilAttachmentFormat != VK_FORMAT_UNDEFINED);
+        } else {
+            // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/9527
+            // If this is not a Fragment Output library, we need to make sure this is null for the user (who is allowed to
+            // have a garbage pointer) Unlike things like uses_color_attachment we can't do this easily in VUL because
+            // safe_VkGraphicsPipelineCreateInfo calls SafePnextCopy and we have no way to pass the "ignore" info to it We
+            // will just save the value, make a "safe" Safe Struct, then restore the pointer so the user doesn't notice
+            original_color_attachment_formats = dynamic_rendering->pColorAttachmentFormats;
+            const_cast<VkPipelineRenderingCreateInfo*>(dynamic_rendering)->pColorAttachmentFormats = nullptr;
+        }
+    }
+
+    safe_ci.initialize(&ci, uses_color_attachment, uses_depthstencil_attachment);
+
+    if (dynamic_rendering && !has_fragment_output_state) {
+        const_cast<VkPipelineRenderingCreateInfo*>(dynamic_rendering)->pColorAttachmentFormats = original_color_attachment_formats;
+    }
+
+    UnwrapGraphicsPipelineCreateInfoHandles(safe_ci);
+}
+
+// https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13944
+// SafePnextCopy() drops pColorBlendState and pDepthStencilState, the driver needs the same copy as in vkCreateGraphicsPipelines
+void DispatchDevice::InitPipelineCreateInfoKHR(vku::safe_VkPipelineCreateInfoKHR& safe_ci, const VkPipelineCreateInfoKHR& ci) {
+    safe_ci.initialize(&ci);
+    if (const auto* graphics_ci = vku::FindStructInPNextChain<VkGraphicsPipelineCreateInfo>(ci.pNext)) {
+        vku::FreePnextChain(safe_ci.pNext);
+        auto* safe_graphics_ci = new vku::safe_VkGraphicsPipelineCreateInfo();
+        InitGraphicsPipelineCreateInfo(*safe_graphics_ci, *graphics_ci);
+        safe_ci.pNext = safe_graphics_ci;
+    } else {
+        UnwrapPnextChainHandles(safe_ci.pNext);
+    }
+}
+
 VkResult DispatchDevice::CreateGraphicsPipelines(VkDevice device, VkPipelineCache pipelineCache, uint32_t createInfoCount,
                                                  const VkGraphicsPipelineCreateInfo* pCreateInfos,
                                                  const VkAllocationCallbacks* pAllocator, VkPipeline* pPipelines) {
@@ -1184,55 +1247,8 @@ VkResult DispatchDevice::CreateGraphicsPipelines(VkDevice device, VkPipelineCach
     vku::safe_VkGraphicsPipelineCreateInfo* local_pCreateInfos = nullptr;
     if (pCreateInfos) {
         local_pCreateInfos = new vku::safe_VkGraphicsPipelineCreateInfo[createInfoCount];
-        ReadLockGuard lock(dispatch_lock);
         for (uint32_t idx0 = 0; idx0 < createInfoCount; ++idx0) {
-            bool uses_color_attachment = false;
-            bool uses_depthstencil_attachment = false;
-            {
-                const auto subpasses_uses_it = renderpasses_states.find(Unwrap(pCreateInfos[idx0].renderPass));
-                if (subpasses_uses_it != renderpasses_states.end()) {
-                    const auto& subpasses_uses = subpasses_uses_it->second;
-                    if (subpasses_uses.subpasses_using_color_attachment.count(pCreateInfos[idx0].subpass))
-                        uses_color_attachment = true;
-                    if (subpasses_uses.subpasses_using_depthstencil_attachment.count(pCreateInfos[idx0].subpass))
-                        uses_depthstencil_attachment = true;
-                }
-            }
-            // We only want to find the case where the user is possibly building non-fragment output libraries
-            bool has_fragment_output_state = true;
-            if (auto lib_info = vku::FindStructInPNextChain<VkGraphicsPipelineLibraryCreateInfoEXT>(pCreateInfos[idx0].pNext)) {
-                has_fragment_output_state = (lib_info->flags & VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_OUTPUT_INTERFACE_BIT_EXT) != 0;
-            }
-
-            const VkFormat* original_color_attachment_formats = nullptr;
-            const VkPipelineRenderingCreateInfo* dynamic_rendering = nullptr;
-            if (pCreateInfos[idx0].renderPass == VK_NULL_HANDLE) {
-                dynamic_rendering = vku::FindStructInPNextChain<VkPipelineRenderingCreateInfo>(pCreateInfos[idx0].pNext);
-            }
-            if (dynamic_rendering) {
-                if (has_fragment_output_state) {
-                    uses_color_attachment = (dynamic_rendering->colorAttachmentCount > 0);
-                    uses_depthstencil_attachment = (dynamic_rendering->depthAttachmentFormat != VK_FORMAT_UNDEFINED ||
-                                                    dynamic_rendering->stencilAttachmentFormat != VK_FORMAT_UNDEFINED);
-                } else {
-                    // https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/9527
-                    // If this is not a Fragment Output library, we need to make sure this is null for the user (who is allowed to
-                    // have a garbage pointer) Unlike things like uses_color_attachment we can't do this easily in VUL because
-                    // safe_VkGraphicsPipelineCreateInfo calls SafePnextCopy and we have no way to pass the "ignore" info to it We
-                    // will just save the value, make a "safe" Safe Struct, then restore the pointer so the user doesn't notice
-                    original_color_attachment_formats = dynamic_rendering->pColorAttachmentFormats;
-                    const_cast<VkPipelineRenderingCreateInfo*>(dynamic_rendering)->pColorAttachmentFormats = nullptr;
-                }
-            }
-
-            local_pCreateInfos[idx0].initialize(&pCreateInfos[idx0], uses_color_attachment, uses_depthstencil_attachment);
-
-            if (dynamic_rendering && !has_fragment_output_state) {
-                const_cast<VkPipelineRenderingCreateInfo*>(dynamic_rendering)->pColorAttachmentFormats =
-                    original_color_attachment_formats;
-            }
-
-            UnwrapGraphicsPipelineCreateInfoHandles(local_pCreateInfos[idx0]);
+            InitGraphicsPipelineCreateInfo(local_pCreateInfos[idx0], pCreateInfos[idx0]);
         }
     }
     if (pipelineCache) {
@@ -2569,8 +2585,8 @@ VkResult DispatchDevice::CreatePipelineBinariesKHR(VkDevice device, const VkPipe
             if (pCreateInfo->pipeline) {
                 local_pCreateInfo->pipeline = Unwrap(pCreateInfo->pipeline);
             }
-            if (local_pCreateInfo->pPipelineCreateInfo) {
-                UnwrapPnextChainHandles(local_pCreateInfo->pPipelineCreateInfo->pNext);
+            if (pCreateInfo->pPipelineCreateInfo) {
+                InitPipelineCreateInfoKHR(*local_pCreateInfo->pPipelineCreateInfo, *pCreateInfo->pPipelineCreateInfo);
             }
         }
     }
@@ -2596,8 +2612,7 @@ VkResult DispatchDevice::GetPipelineKeyKHR(VkDevice device, const VkPipelineCrea
     {
         if (pPipelineCreateInfo) {
             local_pPipelineCreateInfo = &var_local_pPipelineCreateInfo;
-            local_pPipelineCreateInfo->initialize(pPipelineCreateInfo);
-            UnwrapPnextChainHandles(local_pPipelineCreateInfo->pNext);
+            InitPipelineCreateInfoKHR(*local_pPipelineCreateInfo, *pPipelineCreateInfo);
         }
     }
     VkResult result =

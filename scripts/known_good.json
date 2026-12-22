@@ -19,7 +19,7 @@
             "sub_dir": "Vulkan-Utility-Libraries",
             "build_dir": "Vulkan-Utility-Libraries/build",
             "install_dir": "Vulkan-Utility-Libraries/build/install",
-            "commit": "v1.4.372",
+            "commit": "eae39c3f058eca50fcb69cc7aa53e59c547d82e5",
             "deps": [
                 {
                     "var_name": "VULKAN_HEADERS_INSTALL_DIR",

@@ -2384,6 +2384,17 @@ static VKAPI_ATTR VkResult VKAPI_CALL GetPipelineBinaryDataKHR(VkDevice device, 
     return VK_SUCCESS;
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL GetPipelineKeyKHR(VkDevice device, const VkPipelineCreateInfoKHR* pPipelineCreateInfo,
+                                                        VkPipelineBinaryKeyKHR* pPipelineKey) {
+    // The key tells the test which graphics state reached the driver
+    const VkGraphicsPipelineCreateInfo* graphics_ci =
+        pPipelineCreateInfo ? vku::FindStructInPNextChain<VkGraphicsPipelineCreateInfo>(pPipelineCreateInfo->pNext) : nullptr;
+    pPipelineKey->keySize = 2;
+    pPipelineKey->key[0] = graphics_ci && graphics_ci->pColorBlendState;
+    pPipelineKey->key[1] = graphics_ci && graphics_ci->pDepthStencilState;
+    return VK_SUCCESS;
+}
+
 static VKAPI_ATTR void VKAPI_CALL
 GetPartitionedAccelerationStructuresBuildSizesNV(VkDevice device, const VkPartitionedAccelerationStructureInstancesInputNV* pInfo,
                                                  VkAccelerationStructureBuildSizesInfoKHR* pSizeInfo) {
