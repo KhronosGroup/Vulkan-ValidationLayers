@@ -65,6 +65,8 @@ class BufferDeviceAddressPass : public Pass {
         std::vector<const Instruction*> push_constant_loads;
         // <pointer (or an OpLoad of one), key of the value it holds>
         vvl::unordered_map<uint32_t, uint32_t> pointer_keys;
+        // Instruction position of the accesses where the alignment check of another access covers it
+        vvl::unordered_set<uint32_t> aligned_by_other;
     };
     BlockMerge block_merge_;
 };
