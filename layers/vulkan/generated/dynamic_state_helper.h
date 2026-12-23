@@ -147,11 +147,6 @@ const CBDynamicFlags kVertexDynamicState =
 
 // Some extra const also used, not sure where to put these otherwise
 //
-// VkPipelineColorBlendStateCreateInfo::attachmentCount
-const CBDynamicFlags kColorBlendStateAttachmentCountDynamic =
-    CBDynamicFlags(1) << CB_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT | CBDynamicFlags(1) << CB_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT |
-    CBDynamicFlags(1) << CB_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT | CBDynamicFlags(1) << CB_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT;
-
 // VkGraphicsPipelineCreateInfo::pDepthStencilState
 const CBDynamicFlags kDepthStencilStateDynamic =
     CBDynamicFlags(1) << CB_DYNAMIC_STATE_DEPTH_TEST_ENABLE | CBDynamicFlags(1) << CB_DYNAMIC_STATE_DEPTH_WRITE_ENABLE |

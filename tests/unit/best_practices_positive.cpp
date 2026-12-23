@@ -139,40 +139,6 @@ TEST_F(PositiveBestPractices, DrawingWithUnboundUnusedSet) {
     m_command_buffer.End();
 }
 
-TEST_F(PositiveBestPractices, DynStateIgnoreAttachments) {
-    TEST_DESCRIPTION("Make sure pAttachments is ignored if dynamic state is enabled");
-
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendAdvanced);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEquation);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorWriteMask);
-    RETURN_IF_SKIP(InitBestPracticesFramework());
-    if (!IsPlatformMockICD()) {
-        // Several drivers have been observed to crash on the legal null pAttachments - restrict to MockICD for now
-        GTEST_SKIP() << "This test only runs on MockICD";
-    }
-    RETURN_IF_SKIP(InitState());
-    InitRenderTarget();
-
-    m_errorMonitor->ExpectSuccess(kErrorBit | kWarningBit);
-
-    // pAttachments should be ignored with these four states set
-    VkDynamicState dynamic_states[4] = {VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT, VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT,
-                                        VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT, VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT};
-    VkPipelineDynamicStateCreateInfo dynamic_create_info = vku::InitStructHelper();
-    dynamic_create_info.pDynamicStates = dynamic_states;
-    dynamic_create_info.dynamicStateCount = 4;
-
-    CreatePipelineHelper pipe(*this);
-    pipe.cb_ci_.pAttachments = nullptr;
-    pipe.gp_ci_.pDynamicState = &dynamic_create_info;
-    pipe.CreateGraphicsPipeline();
-    m_command_buffer.Begin();
-    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    m_command_buffer.End();
-}
-
 TEST_F(PositiveBestPractices, PipelineLibraryNoRendering) {
     TEST_DESCRIPTION("Create a pipeline library without a render pass or rendering info");
     SetTargetApiVersion(VK_API_VERSION_1_2);

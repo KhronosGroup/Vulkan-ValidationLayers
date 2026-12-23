@@ -424,29 +424,6 @@ TEST_F(PositiveGraphicsLibrary, VertexAttributeDivisorInstanceRateZero) {
     frag_shader_lib.CreateGraphicsPipeline();
 }
 
-TEST_F(PositiveGraphicsLibrary, NotAttachmentDynamicBlendEnable) {
-    TEST_DESCRIPTION("make sure using an empty pAttachments doesn't crash a GPL pipeline");
-    SetTargetApiVersion(VK_API_VERSION_1_2);
-    AddRequiredExtensions(VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-    AddRequiredFeature(vkt::Feature::dualSrcBlend);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEquation);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorWriteMask);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendAdvanced);
-    RETURN_IF_SKIP(InitBasicGraphicsLibrary());
-    InitRenderTarget();
-
-    CreatePipelineHelper pipe(*this);
-    pipe.InitFragmentOutputLibInfo();
-    pipe.cb_ci_.pAttachments = nullptr;
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT);
-    pipe.CreateGraphicsPipeline(false);
-}
-
 TEST_F(PositiveGraphicsLibrary, DynamicPrimitiveTopolgyAllState) {
     TEST_DESCRIPTION("VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY works when GPL sets it in every state");
     SetTargetApiVersion(VK_API_VERSION_1_3);
@@ -2789,26 +2766,4 @@ TEST_F(PositiveGraphicsLibrary, InterpolationDecorationMismatch) {
     frag_out_lib.CreateGraphicsPipeline(false);
 
     vkt::Pipeline exe_pipe(*m_device, {vertex_input_lib, shader_lib, frag_out_lib}, shader_lib.gp_ci_.layout, RenderPass());
-}
-
-TEST_F(PositiveGraphicsLibrary, ColorBlendAttachmentCountIgnored) {
-    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/13691");
-    SetTargetApiVersion(VK_API_VERSION_1_2);
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEquation);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorWriteMask);
-    RETURN_IF_SKIP(InitBasicGraphicsLibrary());
-    InitRenderTarget();
-
-    VkPipelineColorBlendAttachmentState color_blend = DefaultColorBlendAttachmentState();
-
-    CreatePipelineHelper pipe(*this);
-    pipe.InitFragmentOutputLibInfo();
-    pipe.cb_ci_.attachmentCount = 0xDEADBEEFu;  // Ignored.
-    pipe.cb_ci_.pAttachments = &color_blend;    // Ignored, but not null.
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
-    pipe.CreateGraphicsPipeline(false);
 }

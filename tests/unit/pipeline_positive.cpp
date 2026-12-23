@@ -1777,25 +1777,6 @@ TEST_F(PositivePipeline, IgnoredPipelineCreateFlags) {
     pipe.CreateGraphicsPipeline();
 }
 
-TEST_F(PositivePipeline, AttachmentCountIgnored) {
-    TEST_DESCRIPTION("https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/6535");
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEquation);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorWriteMask);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendAdvanced);
-    RETURN_IF_SKIP(Init());
-    InitRenderTarget();
-
-    CreatePipelineHelper pipe(*this);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT);
-    pipe.cb_ci_.attachmentCount = 0;
-    pipe.CreateGraphicsPipeline();
-}
-
 TEST_F(PositivePipeline, NoRasterizationState) {
     TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/7899");
     TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/8051");

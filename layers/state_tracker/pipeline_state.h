@@ -470,13 +470,6 @@ class Pipeline : public StateObject, public SubStateManager<PipelineSubState> {
         return (dynamic_state & kRasterizationStateDynamic) == kRasterizationStateDynamic;
     }
 
-    // From VkPipelineColorBlendStateCreateInfo::attachmentCount definition of when it is ignored
-    inline bool IsColorBlendStateAttachmentCountIgnore(bool advance_blend_coherent_operations) const {
-        return IsDynamic(CB_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT) && IsDynamic(CB_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT) &&
-               IsDynamic(CB_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT) &&
-               (IsDynamic(CB_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT) || !advance_blend_coherent_operations);
-    }
-
     std::string DescribeDynamicStateSet(const CBDynamicFlags& states) const;
 
     template <typename CreateInfo>
