@@ -134,6 +134,10 @@ Module::Module(vvl::span<const uint32_t> words, DebugReport* debug_report, const
                     id_to_spec_id[target_id] = new_inst->Word(3);
                     // We don't add because after we set/freeze the SpecConstant these can be removed
                 } else {
+                    if (new_inst->Word(2) == spv::DecorationWeightTextureQCOM ||
+                        new_inst->Word(2) == spv::DecorationBlockMatchTextureQCOM) {
+                        image_processing_decorated_ids_.insert(new_inst->Word(1));
+                    }
                     annotations_.emplace_back(std::move(new_inst));
                 }
                 break;
