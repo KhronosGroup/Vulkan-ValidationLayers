@@ -2869,6 +2869,13 @@ bool CoreChecks::ValidateDrawVertexBinding(const LastBound& last_bound, const Lo
         }
 
         for (const auto& location : binding_description.locations) {
+            // Only attributes for Input variables statically used by the vertex shader are fetched
+            // https://gitlab.khronos.org/vulkan/vulkan/-/work_items/4549
+            if (vertex_entry_point->input_interface_locations.find(location.first) ==
+                vertex_entry_point->input_interface_locations.end()) {
+                continue;
+            }
+
             const auto attr_index = location.second.index;
             const auto& attr_desc = location.second.desc;
             // TODO - Handle https://gitlab.khronos.org/vulkan/Vulkan-ValidationLayers/-/issues/45 for Vertex
