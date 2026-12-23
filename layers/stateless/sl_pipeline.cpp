@@ -1666,8 +1666,7 @@ bool Device::ValidateGraphicsPipelineColorBlendState(const Context& context,
                                   (IsExtEnabled(extensions.vk_ext_blend_operation_advanced) &&
                                    !vvl::Contains(dynamic_state_map, VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT)));
 
-    // If any of the dynamic states are not set still need a valid array
-    if ((color_blend_state.attachmentCount > 0) && dynamic_not_set) {
+    if (color_blend_state.attachmentCount > 0) {
         skip |= context.ValidateArray(color_loc.dot(Field::attachmentCount), color_loc.dot(Field::pAttachments),
                                       color_blend_state.attachmentCount, &color_blend_state.pAttachments, false, true,
                                       kVUIDUndefined, "VUID-VkPipelineColorBlendStateCreateInfo-pAttachments-07353");

@@ -1109,31 +1109,6 @@ TEST_F(PositiveDynamicRendering, ExecuteCommandsFlags) {
     m_command_buffer.End();
 }
 
-TEST_F(PositiveDynamicRendering, ColorAttachmentMismatch) {
-    TEST_DESCRIPTION("colorAttachmentCount and attachmentCount don't match but it is dynamically ignored");
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_2_EXTENSION_NAME);
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState2);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState2LogicOp);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3LogicOpEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEquation);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorWriteMask);
-    RETURN_IF_SKIP(InitBasicDynamicRendering());
-
-    CreatePipelineHelper pipe(*this);
-    pipe.SetDynamicRendering({});
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_LOGIC_OP_ENABLE_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_LOGIC_OP_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_BLEND_CONSTANTS);
-    pipe.CreateGraphicsPipeline();
-}
-
 TEST_F(PositiveDynamicRendering, PipelineUnusedAttachments) {
     TEST_DESCRIPTION("Draw with Dynamic Rendering with mismatching color attachment counts and depth/stencil formats");
     AddRequiredExtensions(VK_EXT_DYNAMIC_RENDERING_UNUSED_ATTACHMENTS_EXTENSION_NAME);
@@ -1330,30 +1305,6 @@ TEST_F(PositiveDynamicRendering, LegacyDithering) {
     vk::CmdDraw(m_command_buffer, 3, 1, 0, 0);
     m_command_buffer.EndRendering();
     m_command_buffer.End();
-}
-
-TEST_F(PositiveDynamicRendering, AttachmentCountDynamicState) {
-    TEST_DESCRIPTION("https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/7881");
-    AddRequiredExtensions(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEnable);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendEquation);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorWriteMask);
-    AddRequiredFeature(vkt::Feature::extendedDynamicState3ColorBlendAdvanced);
-    RETURN_IF_SKIP(InitBasicDynamicRendering());
-    InitRenderTarget();
-
-    VkPipelineColorBlendStateCreateInfo color_blend_state_create_info = vku::InitStructHelper();
-    color_blend_state_create_info.attachmentCount = 0;
-    color_blend_state_create_info.pAttachments = nullptr;
-
-    CreatePipelineHelper pipe(*this);
-    pipe.SetDynamicRendering({VK_FORMAT_UNDEFINED});
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_WRITE_MASK_EXT);
-    pipe.AddDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ADVANCED_EXT);
-    pipe.cb_ci_ = color_blend_state_create_info;
-    pipe.CreateGraphicsPipeline();
 }
 
 TEST_F(PositiveDynamicRendering, VertexOnlyDepth) {

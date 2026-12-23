@@ -1933,15 +1933,13 @@ bool CoreChecks::ValidateGraphicsPipelineColorBlendState(const vvl::Pipeline& pi
 
     if (!null_rp && subpass_desc && rp_state->UsesColorAttachment(pipeline.Subpass()) &&
         color_blend_state->attachmentCount != subpass_desc->colorAttachmentCount) {
-        if (!pipeline.IsColorBlendStateAttachmentCountIgnore(enabled_features.advancedBlendCoherentOperations)) {
-            skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-renderPass-07609", rp_state->Handle(),
-                             color_loc.dot(Field::attachmentCount),
-                             "(%" PRIu32 ") is different than %s pSubpasses[%" PRIu32 "].colorAttachmentCount (%" PRIu32
-                             ").\nattachmentCount can be ignored with all the following dynamic states set:\n%s",
-                             color_blend_state->attachmentCount, FormatHandle(rp_state->Handle()).c_str(), pipeline.Subpass(),
-                             subpass_desc->colorAttachmentCount,
-                             pipeline.DescribeDynamicStateSet(kColorBlendStateAttachmentCountDynamic).c_str());
-        }
+        // attachmentCount/pAttachments are not ignored
+        // https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/8807
+        skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-renderPass-07609", rp_state->Handle(),
+                         color_loc.dot(Field::attachmentCount),
+                         "(%" PRIu32 ") is different than %s pSubpasses[%" PRIu32 "].colorAttachmentCount (%" PRIu32 ").",
+                         color_blend_state->attachmentCount, FormatHandle(rp_state->Handle()).c_str(), pipeline.Subpass(),
+                         subpass_desc->colorAttachmentCount);
     }
 
     skip |= ValidateGraphicsPipelineColorBlendAttachmentState(pipeline, subpass_desc, color_loc);
@@ -3444,16 +3442,14 @@ bool CoreChecks::ValidateGraphicsPipelineDynamicRendering(const vvl::Pipeline& p
                              string_VkFormat(rendering_struct->stencilAttachmentFormat));
         }
 
-        if (color_blend_state && rendering_struct->colorAttachmentCount != color_blend_state->attachmentCount &&
-            !pipeline.IsColorBlendStateAttachmentCountIgnore(enabled_features.advancedBlendCoherentOperations)) {
+        if (color_blend_state && rendering_struct->colorAttachmentCount != color_blend_state->attachmentCount) {
+            // attachmentCount/pAttachments are not ignored
+            // https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/8807
             skip |= LogError("VUID-VkGraphicsPipelineCreateInfo-renderPass-06055", device,
                              create_info_loc.pNext(Struct::VkPipelineRenderingCreateInfo, Field::colorAttachmentCount),
-                             "(%" PRIu32 ") is different from %s (%" PRIu32
-                             ").\nattachmentCount can be ignored with all the following dynamic states set:\n%s",
-                             rendering_struct->colorAttachmentCount,
+                             "(%" PRIu32 ") is different from %s (%" PRIu32 ").", rendering_struct->colorAttachmentCount,
                              create_info_loc.dot(Field::pColorBlendState).dot(Field::attachmentCount).Fields().c_str(),
-                             color_blend_state->attachmentCount,
-                             pipeline.DescribeDynamicStateSet(kColorBlendStateAttachmentCountDynamic).c_str());
+                             color_blend_state->attachmentCount);
         }
 
         if (const auto* custom_resolve = vku::FindStructInPNextChain<VkCustomResolveCreateInfoEXT>(pipeline.GetCreateInfoPNext())) {
