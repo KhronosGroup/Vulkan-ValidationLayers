@@ -3543,3 +3543,27 @@ TEST_F(NegativeDeviceGeneratedCommands, DestroyInUse) {
 
     m_default_queue->Wait();
 }
+
+TEST_F(NegativeDeviceGeneratedCommands, MixedMeshStages) {
+    AddRequiredExtensions(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::meshShader);
+    AddRequiredFeature(vkt::Feature::taskShader);
+    RETURN_IF_SKIP(InitBasicDeviceGeneratedCommands());
+
+    VkIndirectCommandsLayoutTokenEXT token = vku::InitStructHelper();
+    token.type = VK_INDIRECT_COMMANDS_TOKEN_TYPE_DRAW_EXT;
+    token.offset = 0;
+
+    VkIndirectCommandsLayoutCreateInfoEXT command_layout_ci = vku::InitStructHelper();
+    command_layout_ci.pipelineLayout = VK_NULL_HANDLE;
+    command_layout_ci.tokenCount = 1;
+    command_layout_ci.pTokens = &token;
+
+    VkIndirectCommandsLayoutEXT command_layout;
+    for (VkShaderStageFlags mesh_stage : {VK_SHADER_STAGE_MESH_BIT_EXT, VK_SHADER_STAGE_TASK_BIT_EXT}) {
+        command_layout_ci.shaderStages = VK_SHADER_STAGE_VERTEX_BIT | mesh_stage;
+        m_errorMonitor->SetDesiredError("VUID-VkIndirectCommandsLayoutCreateInfoEXT-shaderStages-11112");
+        vk::CreateIndirectCommandsLayoutEXT(device(), &command_layout_ci, nullptr, &command_layout);
+        m_errorMonitor->VerifyFound();
+    }
+}
