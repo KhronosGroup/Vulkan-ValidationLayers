@@ -860,16 +860,15 @@ bool CoreChecks::PreCallValidateCreateSemaphore(VkDevice device, const VkSemapho
     const VkSemaphoreType semaphore_type = sem_type_create_info ? sem_type_create_info->semaphoreType : VK_SEMAPHORE_TYPE_BINARY;
 
     if (sem_type_create_info) {
+        const Location semaphore_type_loc = create_info_loc.pNext(Struct::VkSemaphoreTypeCreateInfo, Field::semaphoreType);
         if (sem_type_create_info->semaphoreType == VK_SEMAPHORE_TYPE_TIMELINE && !enabled_features.timelineSemaphore) {
-            skip |= LogError("VUID-VkSemaphoreTypeCreateInfo-timelineSemaphore-03252", device,
-                             create_info_loc.dot(Field::semaphoreType),
+            skip |= LogError("VUID-VkSemaphoreTypeCreateInfo-timelineSemaphore-03252", device, semaphore_type_loc,
                              "is VK_SEMAPHORE_TYPE_TIMELINE, but timelineSemaphore feature was not enabled.");
         }
 
         if (sem_type_create_info->semaphoreType == VK_SEMAPHORE_TYPE_BINARY && sem_type_create_info->initialValue != 0) {
-            skip |=
-                LogError("VUID-VkSemaphoreTypeCreateInfo-semaphoreType-03279", device, create_info_loc.dot(Field::semaphoreType),
-                         "is VK_SEMAPHORE_TYPE_BINARY, but initialValue is %" PRIu64 ".", sem_type_create_info->initialValue);
+            skip |= LogError("VUID-VkSemaphoreTypeCreateInfo-semaphoreType-03279", device, semaphore_type_loc,
+                             "is VK_SEMAPHORE_TYPE_BINARY, but initialValue is %" PRIu64 ".", sem_type_create_info->initialValue);
         }
     }
 
@@ -1906,7 +1905,7 @@ bool CoreChecks::PreCallValidateSignalSemaphore(VkDevice device, const VkSemapho
 
     const char* payload_type = nullptr;
     if (auto payload = semaphore_state->CheckMaxDiffThreshold(pSignalInfo->value, payload_type)) {
-        const Location loc = error_obj.location.dot(Struct::VkSemaphoreSignalInfo, Field::value);
+        const Location loc = signal_loc.dot(Struct::VkSemaphoreSignalInfo, Field::value);
         const auto& vuid = GetQueueSubmitVUID(loc, vvl::SubmitError::kTimelineSemMaxDiff);
         const uint64_t max_diff = phys_dev_props_core12.maxTimelineSemaphoreValueDifference;
         const uint64_t diff = AbsDiff(pSignalInfo->value, *payload);

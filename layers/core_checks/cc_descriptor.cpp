@@ -2501,7 +2501,6 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
                                                        uint32_t firstSet, uint32_t setCount, const uint32_t* pBufferIndices,
                                                        const VkDeviceSize* pOffsets, const Location& loc) const {
     bool skip = false;
-    skip |= ValidateCmd(cb_state, loc);
 
     auto pipeline_layout = Get<vvl::PipelineLayout>(layout);
     if (!pipeline_layout) {
@@ -2513,7 +2512,7 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
     if ((firstSet + setCount) > pipeline_layout->set_layouts.list.size()) {
         const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-firstSet-08066"
                                 : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-firstSet-08066";
-        skip |= LogError(vuid, cb_state.Handle(), loc,
+        skip |= LogError(vuid, cb_state.Handle(), loc.function,
                          "The sum of firstSet (%" PRIu32 ") and setCount (%" PRIu32
                          ") is greater than VkPipelineLayoutCreateInfo::setLayoutCount (%" PRIuLEAST64 ") when layout was created.",
                          firstSet, setCount, (uint64_t)pipeline_layout->set_layouts.list.size());
@@ -2529,13 +2528,13 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
         const LogObjectList objlist(cb_state.Handle(), pipeline_layout->Handle());
         if (cb_state.descriptor_buffer.invalidated_by != vvl::Func::Empty) {
             skip |= LogError(
-                vuid, objlist, loc,
+                vuid, objlist, loc.function,
                 "no descriptor buffers are bound. The ones bound with vkCmdBindDescriptorBuffersEXT were invalidated by "
                 "a later %s\nHint: descriptor sets/push descriptors without "
                 "VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT, or a descriptor heap command, invalidate them.",
                 vvl::String(cb_state.descriptor_buffer.invalidated_by));
         } else {
-            skip |= LogError(vuid, objlist, loc,
+            skip |= LogError(vuid, objlist, loc.function,
                              "There have been no calls to vkCmdBindDescriptorBuffersEXT and no descriptor buffers are bound. Any "
                              "future call to vkCmdBindDescriptorBuffersEXT would invalidate these offsets anyway.");
         }
@@ -2553,7 +2552,7 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
             const LogObjectList objlist(cb_state.Handle(), set_layout->Handle(), pipeline_layout->Handle());
             const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-firstSet-09006"
                                     : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-firstSet-09006";
-            skip |= LogError(vuid, objlist, loc,
+            skip |= LogError(vuid, objlist, loc.function,
                              "%s for set %" PRIu32
                              " was created without VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT flag set.",
                              FormatHandle(set_layout->Handle()).c_str(), firstSet + i);
@@ -2564,7 +2563,7 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
             const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-firstSet-11803"
                                     : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-firstSet-11803";
             skip |= LogError(
-                vuid, objlist, loc,
+                vuid, objlist, loc.function,
                 "%s for set %" PRIu32
                 " was created with VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR flag set.\n"
                 "When using Push Descriptor with Descriptor Buffers, there is a single set created with PUSH_DESCRIPTOR_BIT, to "
@@ -2576,7 +2575,7 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
             const LogObjectList objlist(cb_state.Handle(), set_layout->Handle(), pipeline_layout->Handle());
             const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-firstSet-11804"
                                     : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-firstSet-11804";
-            skip |= LogError(vuid, objlist, loc,
+            skip |= LogError(vuid, objlist, loc.function,
                              "%s for set %" PRIu32
                              " was created with VK_DESCRIPTOR_SET_LAYOUT_CREATE_EMBEDDED_IMMUTABLE_SAMPLERS_BIT_EXT flag set.\n"
                              "When using Embedded Samplers with Descriptor Buffers, to update it, call "
@@ -2621,7 +2620,7 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
                 const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-pOffsets-08127"
                                         : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-pOffsets-08127";
                 const LogObjectList objlist(cb_state.Handle(), set_layout->Handle(), pipeline_layout->Handle());
-                skip |= LogError(vuid, objlist, loc.dot(Field::pOffset, i),
+                skip |= LogError(vuid, objlist, loc.dot(Field::pOffsets, i),
                                  "(%" PRIu64 ") is greater than or equal to maxResourceDescriptorBufferRange (%" PRIu64
                                  ").\nThis can be fixed by updating VkDescriptorBufferBindingInfoEXT::address (0x%" PRIx64
                                  ") such that the offset can be lowered.",
@@ -2633,7 +2632,7 @@ bool CoreChecks::ValidateCmdSetDescriptorBufferOffsets(const vvl::CommandBuffer&
                 const char* vuid = is_2 ? "VUID-VkSetDescriptorBufferOffsetsInfoEXT-pOffsets-08126"
                                         : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-pOffsets-08126";
                 const LogObjectList objlist(cb_state.Handle(), set_layout->Handle(), pipeline_layout->Handle());
-                skip |= LogError(vuid, objlist, loc.dot(Field::pOffset, i),
+                skip |= LogError(vuid, objlist, loc.dot(Field::pOffsets, i),
                                  "(%" PRIu64 ") is greater than or equal to maxSamplerDescriptorBufferRange (%" PRIu64
                                  ").\nThis can be fixed by updating VkDescriptorBufferBindingInfoEXT::address (0x%" PRIx64
                                  ") such that the offset can be lowered.",
@@ -2710,6 +2709,7 @@ bool CoreChecks::PreCallValidateCmdSetDescriptorBufferOffsetsEXT(VkCommandBuffer
     bool skip = false;
     skip |= ValidatePipelineBindPoint(*cb_state, pipelineBindPoint, error_obj.location);
     skip |= ValidateInheritanceDescriptorHeapInfo(*cb_state, error_obj.location);
+    skip |= ValidateCmd(*cb_state, error_obj.location);
     skip |=
         ValidateCmdSetDescriptorBufferOffsets(*cb_state, layout, firstSet, setCount, pBufferIndices, pOffsets, error_obj.location);
 
@@ -2722,10 +2722,11 @@ bool CoreChecks::PreCallValidateCmdSetDescriptorBufferOffsets2EXT(
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     bool skip = false;
 
+    skip |= ValidateCmd(*cb_state, error_obj.location);
     skip |= ValidateCmdSetDescriptorBufferOffsets(
         *cb_state, pSetDescriptorBufferOffsetsInfo->layout, pSetDescriptorBufferOffsetsInfo->firstSet,
         pSetDescriptorBufferOffsetsInfo->setCount, pSetDescriptorBufferOffsetsInfo->pBufferIndices,
-        pSetDescriptorBufferOffsetsInfo->pOffsets, error_obj.location);
+        pSetDescriptorBufferOffsetsInfo->pOffsets, error_obj.location.dot(Field::pSetDescriptorBufferOffsetsInfo));
 
     if (IsStageInPipelineBindPoint(pSetDescriptorBufferOffsetsInfo->stageFlags, VK_PIPELINE_BIND_POINT_GRAPHICS)) {
         skip |= ValidatePipelineBindPoint(*cb_state, VK_PIPELINE_BIND_POINT_GRAPHICS, error_obj.location);
@@ -2744,13 +2745,12 @@ bool CoreChecks::PreCallValidateCmdSetDescriptorBufferOffsets2EXT(
 bool CoreChecks::ValidateCmdBindDescriptorBufferEmbeddedSamplers(const vvl::CommandBuffer& cb_state, VkPipelineLayout layout,
                                                                  uint32_t set, const Location& loc) const {
     bool skip = false;
-    skip |= ValidateCmd(cb_state, loc);
     const bool is_2 = loc.function != Func::vkCmdBindDescriptorBufferEmbeddedSamplersEXT;
 
     if (!enabled_features.descriptorBuffer) {
         const char* vuid = is_2 ? "VUID-vkCmdBindDescriptorBufferEmbeddedSamplers2EXT-descriptorBuffer-09472"
                                 : "VUID-vkCmdBindDescriptorBufferEmbeddedSamplersEXT-None-08068";
-        skip |= LogError(vuid, cb_state.Handle(), loc, "descriptorBuffer feature was not enabled.");
+        skip |= LogError(vuid, cb_state.Handle(), loc.function, "descriptorBuffer feature was not enabled.");
     }
 
     auto pipeline_layout = Get<vvl::PipelineLayout>(layout);
@@ -2776,7 +2776,7 @@ bool CoreChecks::ValidateCmdBindDescriptorBufferEmbeddedSamplers(const vvl::Comm
                                  "(%" PRIu32 ") points to a VK_NULL_HANDLE descriptor set layout in %s.", set,
                                  FormatHandle(layout).c_str());
             } else {
-                skip |= LogError(vuid, cb_state.Handle(), loc,
+                skip |= LogError(vuid, cb_state.Handle(), loc.function,
                                  "layout must have been created with the "
                                  "VK_DESCRIPTOR_SET_LAYOUT_CREATE_EMBEDDED_IMMUTABLE_SAMPLERS_BIT_EXT flag set.");
             }
@@ -2795,6 +2795,7 @@ bool CoreChecks::PreCallValidateCmdBindDescriptorBufferEmbeddedSamplersEXT(VkCom
 
     skip |= ValidatePipelineBindPoint(*cb_state, pipelineBindPoint, error_obj.location);
     skip |= ValidateInheritanceDescriptorHeapInfo(*cb_state, error_obj.location);
+    skip |= ValidateCmd(*cb_state, error_obj.location);
     skip |= ValidateCmdBindDescriptorBufferEmbeddedSamplers(*cb_state, layout, set, error_obj.location);
     return skip;
 }
@@ -2805,8 +2806,10 @@ bool CoreChecks::PreCallValidateCmdBindDescriptorBufferEmbeddedSamplers2EXT(
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     bool skip = false;
 
-    skip |= ValidateCmdBindDescriptorBufferEmbeddedSamplers(*cb_state, pBindDescriptorBufferEmbeddedSamplersInfo->layout,
-                                                            pBindDescriptorBufferEmbeddedSamplersInfo->set, error_obj.location);
+    skip |= ValidateCmd(*cb_state, error_obj.location);
+    skip |= ValidateCmdBindDescriptorBufferEmbeddedSamplers(
+        *cb_state, pBindDescriptorBufferEmbeddedSamplersInfo->layout, pBindDescriptorBufferEmbeddedSamplersInfo->set,
+        error_obj.location.dot(Field::pBindDescriptorBufferEmbeddedSamplersInfo));
 
     if (IsStageInPipelineBindPoint(pBindDescriptorBufferEmbeddedSamplersInfo->stageFlags, VK_PIPELINE_BIND_POINT_GRAPHICS)) {
         skip |= ValidatePipelineBindPoint(*cb_state, VK_PIPELINE_BIND_POINT_GRAPHICS, error_obj.location);

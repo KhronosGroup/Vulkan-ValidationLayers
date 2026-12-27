@@ -1374,7 +1374,7 @@ bool Device::ValidateCmdSetDescriptorBufferOffsets(VkCommandBuffer commandBuffer
     if (!enabled_features.descriptorBuffer) {
         const char* vuid = is_2 ? "VUID-vkCmdSetDescriptorBufferOffsets2EXT-descriptorBuffer-09470"
                                 : "VUID-vkCmdSetDescriptorBufferOffsetsEXT-None-08060";
-        skip |= LogError(vuid, commandBuffer, loc, "descriptorBuffer feature was not enabled.");
+        skip |= LogError(vuid, commandBuffer, loc.function, "descriptorBuffer feature was not enabled.");
     }
 
     for (uint32_t i = 0; i < setCount; i++) {
@@ -1418,19 +1418,19 @@ bool Device::manual_PreCallValidateCmdSetDescriptorBufferOffsets2EXT(
     const Context& context) const {
     bool skip = false;
     const auto& error_obj = context.error_obj;
+    const Location offsets_info_loc = error_obj.location.dot(Field::pSetDescriptorBufferOffsetsInfo);
     skip |= ValidateCmdSetDescriptorBufferOffsets(
         commandBuffer, pSetDescriptorBufferOffsetsInfo->layout, pSetDescriptorBufferOffsetsInfo->setCount,
-        pSetDescriptorBufferOffsetsInfo->pBufferIndices, pSetDescriptorBufferOffsetsInfo->pOffsets, error_obj.location);
+        pSetDescriptorBufferOffsetsInfo->pBufferIndices, pSetDescriptorBufferOffsetsInfo->pOffsets, offsets_info_loc);
 
     if (pSetDescriptorBufferOffsetsInfo->layout == VK_NULL_HANDLE) {
         if (!enabled_features.dynamicPipelineLayout) {
-            skip |=
-                LogError("VUID-VkSetDescriptorBufferOffsetsInfoEXT-None-09495", commandBuffer,
-                         error_obj.location.dot(Field::pSetDescriptorBufferOffsetsInfo).dot(Field::layout), "is VK_NULL_HANDLE.");
+            skip |= LogError("VUID-VkSetDescriptorBufferOffsetsInfoEXT-None-09495", commandBuffer,
+                             offsets_info_loc.dot(Field::layout), "is VK_NULL_HANDLE.");
         } else if (!vku::FindStructInPNextChain<VkPipelineLayoutCreateInfo>(pSetDescriptorBufferOffsetsInfo->pNext)) {
-            skip |= LogError("VUID-VkSetDescriptorBufferOffsetsInfoEXT-layout-09496", commandBuffer,
-                             error_obj.location.dot(Field::pSetDescriptorBufferOffsetsInfo).dot(Field::layout),
-                             "is VK_NULL_HANDLE and pNext is missing VkPipelineLayoutCreateInfo.");
+            skip |=
+                LogError("VUID-VkSetDescriptorBufferOffsetsInfoEXT-layout-09496", commandBuffer,
+                         offsets_info_loc.dot(Field::layout), "is VK_NULL_HANDLE and pNext is missing VkPipelineLayoutCreateInfo.");
         }
     }
 

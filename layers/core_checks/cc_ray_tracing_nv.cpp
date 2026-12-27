@@ -448,7 +448,7 @@ bool CoreChecks::PreCallValidateGetClusterAccelerationStructureBuildSizesNV(VkDe
             reinterpret_cast<const VkClusterAccelerationStructureTriangleClusterInputNV*>(pinfo->opInput.pTriangleClusters);
 
         skip |= ValidateClusterAccelerationStructureTriangleClusterInputNV(
-            *triangle_input, error_obj.location.dot(Field::input).dot(Field::opInput).dot(Field::pTriangleClusters));
+            *triangle_input, error_obj.location.dot(Field::pInfo).dot(Field::opInput).dot(Field::pTriangleClusters));
     }
 
     return skip;

@@ -45,7 +45,7 @@ bool Device::manual_PreCallValidateCmdBuildClusterAccelerationStructureIndirectN
     VkCommandBuffer commandBuffer, const VkClusterAccelerationStructureCommandsInfoNV* pInfo, const Context& context) const {
     bool skip = false;
     const auto& error_obj = context.error_obj;
-    const Location info_loc = error_obj.location.dot(Field::pInfo);
+    const Location info_loc = error_obj.location.dot(Field::pCommandInfos);
     const Location input_loc = info_loc.dot(Field::input);
     const Location op_input_loc = input_loc.dot(Field::opInput);
     const auto& input = pInfo->input;

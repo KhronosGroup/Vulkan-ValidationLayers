@@ -108,8 +108,9 @@ bool CoreChecks::ValidateGraphicsPipeline(const vvl::Pipeline& pipeline, const v
             skip |= ValidateGraphicsPipelineBlendEnable(pipeline, *rp_state, *subpass_desc, create_info_loc);
 
             if (subpass_desc->viewMask != 0) {
-                skip |= ValidateMultiViewShaders(pipeline, create_info_loc.dot(Field::pSubpasses, subpass).dot(Field::viewMask),
-                                                 subpass_desc->viewMask, false);
+                skip |= ValidateMultiViewShaders(
+                    pipeline, create_info_loc.dot(Field::renderPass).dot(Field::pSubpasses, subpass).dot(Field::viewMask),
+                    subpass_desc->viewMask, false);
             }
         }
     }
@@ -2404,7 +2405,8 @@ bool CoreChecks::ValidateGraphicsPipelineMultisampleState(const vvl::Pipeline& p
             (msrtss_info->rasterizationSamples != multisample_state->rasterizationSamples)) {
             skip |=
                 LogError("VUID-VkGraphicsPipelineCreateInfo-renderPass-06854", rp_state.Handle(),
-                         create_info_loc.dot(Field::pSubpasses, pipeline.Subpass())
+                         create_info_loc.dot(Field::renderPass)
+                             .dot(Field::pSubpasses, pipeline.Subpass())
                              .pNext(Struct::VkMultisampledRenderToSingleSampledInfoEXT, Field::rasterizationSamples),
                          "(%" PRIu32 ") is not equal to %s (%" PRIu32 ") and multisampledRenderToSingleSampledEnable is VK_TRUE.",
                          msrtss_info->rasterizationSamples, ms_loc.dot(Field::rasterizationSamples).Fields().c_str(),
@@ -2480,7 +2482,7 @@ bool CoreChecks::ValidateGraphicsPipelineMultisampleState(const vvl::Pipeline& p
             const VkSampleLocationsInfoEXT sample_location_info = sample_location_state->sampleLocationsInfo;
             const Location sample_info_loc =
                 ms_loc.pNext(Struct::VkPipelineSampleLocationsStateCreateInfoEXT, Field::sampleLocationsInfo);
-            skip |= ValidateSampleLocationsInfo(sample_location_info, sample_info_loc.dot(Field::sampleLocationsInfo));
+            skip |= ValidateSampleLocationsInfo(sample_location_info, sample_info_loc);
             const VkExtent2D grid_size = sample_location_info.sampleLocationGridSize;
 
             VkMultisamplePropertiesEXT multisample_prop = vku::InitStructHelper();

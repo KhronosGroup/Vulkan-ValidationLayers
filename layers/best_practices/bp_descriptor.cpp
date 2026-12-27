@@ -185,12 +185,13 @@ bool BestPractices::PreCallValidateCreateDescriptorPool(VkDevice device, const V
             msg << "first " << pCreateInfo->poolSizeCount << "elements";
         }
 
-        skip |= LogWarning(
-            "BestPractices-MutableDescriptor-TypeListCount", device,
-            error_obj.location.pNext(Struct::VkMutableDescriptorTypeCreateInfoEXT, Field::mutableDescriptorTypeListCount),
-            "is %" PRIu32 ", but VkDescriptorPoolCreateInfo::poolSizeCount is only %" PRIu32
-            ". Only %s from VkMutableDescriptorTypeCreateInfoEXT::pMutableDescriptorTypeLists will be used",
-            mutable_descriptor_type_ci->mutableDescriptorTypeListCount, pCreateInfo->poolSizeCount, msg.str().c_str());
+        skip |=
+            LogWarning("BestPractices-MutableDescriptor-TypeListCount", device,
+                       error_obj.location.dot(Field::pCreateInfo)
+                           .pNext(Struct::VkMutableDescriptorTypeCreateInfoEXT, Field::mutableDescriptorTypeListCount),
+                       "is %" PRIu32 ", but VkDescriptorPoolCreateInfo::poolSizeCount is only %" PRIu32
+                       ". Only %s from VkMutableDescriptorTypeCreateInfoEXT::pMutableDescriptorTypeLists will be used",
+                       mutable_descriptor_type_ci->mutableDescriptorTypeListCount, pCreateInfo->poolSizeCount, msg.str().c_str());
     }
 
     return skip;
