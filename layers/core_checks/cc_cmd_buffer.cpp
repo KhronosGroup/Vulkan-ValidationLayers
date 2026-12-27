@@ -342,7 +342,7 @@ bool CoreChecks::ValidateBeginCommandBufferInheritanceInfo(const vvl::CommandBuf
     }
 
     if (const auto tile_memory_bind = vku::FindStructInPNextChain<VkTileMemoryBindInfoQCOM>(info.pNext)) {
-        skip |= ValidateTileMemoryBindInfo(*tile_memory_bind, inheritance_loc);
+        skip |= ValidateTileMemoryBindInfo(*tile_memory_bind, inheritance_loc.pNext(Struct::VkTileMemoryBindInfoQCOM));
     }
 
     if (auto descriptor_heap_info = vku::FindStructInPNextChain<VkCommandBufferInheritanceDescriptorHeapInfoEXT>(info.pNext)) {
@@ -2903,7 +2903,7 @@ bool CoreChecks::PreCallValidateCmdBindTileMemoryQCOM(VkCommandBuffer commandBuf
                                                       const ErrorObject& error_obj) const {
     bool skip = false;
     if (tile_memory_bind_info) {
-        skip |= ValidateTileMemoryBindInfo(*tile_memory_bind_info, error_obj.location);
+        skip |= ValidateTileMemoryBindInfo(*tile_memory_bind_info, error_obj.location.dot(Field::pTileMemoryBindInfo));
     }
     return skip;
 }
@@ -3046,14 +3046,16 @@ bool CoreChecks::PreCallValidateCmdBeginConditionalRendering2EXT(
                          "Conditional rendering is already active.");
     }
 
+    const Location rendering_begin_loc = error_obj.location.dot(Field::pConditionalRenderingBegin);
+    const Location range_loc = rendering_begin_loc.dot(Field::addressRange);
     skip |= ValidateDeviceAddressCommands(commandBuffer, pConditionalRenderingBegin->addressRange.address,
                                           pConditionalRenderingBegin->addressRange.size, pConditionalRenderingBegin->addressFlags,
-                                          error_obj.location.dot(Field::addressRange));
+                                          range_loc);
 
-    skip |= ValidateDeviceAddressRange(
-        pConditionalRenderingBegin->addressRange.address, pConditionalRenderingBegin->addressRange.size, false,
-        error_obj.location.dot(Field::pConditionalRenderingBegin).dot(Field::addressRange), LogObjectList(commandBuffer),
-        VK_BUFFER_USAGE_CONDITIONAL_RENDERING_BIT_EXT, "VUID-VkConditionalRenderingBeginInfo2EXT-addressRange-13064");
+    skip |=
+        ValidateDeviceAddressRange(pConditionalRenderingBegin->addressRange.address, pConditionalRenderingBegin->addressRange.size,
+                                   false, range_loc, LogObjectList(commandBuffer), VK_BUFFER_USAGE_CONDITIONAL_RENDERING_BIT_EXT,
+                                   "VUID-VkConditionalRenderingBeginInfo2EXT-addressRange-13064");
 
     return skip;
 }
@@ -3141,8 +3143,8 @@ bool CoreChecks::PreCallValidateCmdBindShadingRateImageNV(VkCommandBuffer comman
         if (imageLayout != VK_IMAGE_LAYOUT_SHADING_RATE_OPTIMAL_NV && imageLayout != VK_IMAGE_LAYOUT_GENERAL) {
             const LogObjectList objlist(cb_state->Handle(), image_state->Handle());
             skip |=
-                LogError("VUID-vkCmdBindShadingRateImageNV-imageLayout-02063", objlist, error_obj.location.dot(Field::imageView),
-                         "(%s) layout is %s.", FormatHandle(image_state->Handle()).c_str(), string_VkImageLayout(imageLayout));
+                LogError("VUID-vkCmdBindShadingRateImageNV-imageLayout-02063", objlist, error_obj.location.dot(Field::imageLayout),
+                         "is %s (for %s).", string_VkImageLayout(imageLayout), FormatHandle(image_state->Handle()).c_str());
         }
         skip |= ValidateSubresourceImageLayout(*cb_state, *image_state, subresource, 0, 0, imageLayout,
                                                error_obj.location.dot(Field::imageView),

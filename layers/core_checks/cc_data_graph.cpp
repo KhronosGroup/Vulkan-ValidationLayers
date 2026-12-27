@@ -229,8 +229,7 @@ bool CoreChecks::ValidateTensorSemiStructuredSparsityInfo(VkDevice device, const
                 tensor_desc->dimensionCount);
         } else if (!IsIntegerMultipleOf(tensor_desc->pDimensions[sparsity->dimension], sparsity->groupSize)) {
             skip |= LogError("VUID-VkDataGraphPipelineConstantARM-pNext-09777", device,
-                             constant_loc.pNext(Struct::VkDataGraphPipelineConstantTensorSemiStructuredSparsityInfoARM,
-                                                Field::pDimensions, sparsity->dimension),
+                             constant_loc.pNext(Struct::VkTensorDescriptionARM, Field::pDimensions, sparsity->dimension),
                              "(%" PRIi64 ") must be a multiple of groupSize (%" PRIu32 ")",
                              tensor_desc->pDimensions[sparsity->dimension], sparsity->groupSize);
         }
@@ -736,10 +735,11 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelineSessionARM(VkDevice devic
     bool skip = false;
     const auto pipeline_ptr = Get<vvl::Pipeline>(pCreateInfo->dataGraphPipeline);
     ASSERT_AND_RETURN_SKIP(pipeline_ptr);
+    const Location create_info_loc = error_obj.location.dot(Field::pCreateInfo);
 
     if (VK_STRUCTURE_TYPE_DATA_GRAPH_PIPELINE_CREATE_INFO_ARM != pipeline_ptr->GetCreateInfoSType()) {
         skip |= LogError("VUID-VkDataGraphPipelineSessionCreateInfoARM-dataGraphPipeline-09781", pCreateInfo->dataGraphPipeline,
-                         error_obj.location.dot(Field::pCreateInfo).dot(Field::dataGraphPipeline),
+                         create_info_loc.dot(Field::dataGraphPipeline),
                          "was not created with vkCreateDataGraphPipelinesARM. The create info structure type was %s",
                          string_VkStructureType(pipeline_ptr->GetCreateInfoSType()));
         return skip;  // no point continuing if the pipeline isn't valid
@@ -752,14 +752,14 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelineSessionARM(VkDevice devic
         if (!ne_stats_create_info) {
             skip |= LogError(
                 "VUID-VkDataGraphPipelineSessionCreateInfoARM-pNext-09852", pCreateInfo->dataGraphPipeline,
-                error_obj.location.dot(Field::pCreateInfo).dot(Field::dataGraphPipeline),
+                create_info_loc.dot(Field::dataGraphPipeline),
                 "was not created with VkDataGraphPipelineNeuralStatisticsCreateInfoARM in the pNext chain of the pipeline create "
                 "info.\n%s",
                 PrintPNextChain(Struct::VkDataGraphPipelineCreateInfoARM, pipeline_ptr->DataGraphCreateInfo().pNext).c_str());
         } else if (ne_stats_create_info->allowNeuralStatistics == VK_FALSE) {
             skip |= LogError(
                 "VUID-VkDataGraphPipelineSessionCreateInfoARM-pNext-09852", pCreateInfo->dataGraphPipeline,
-                error_obj.location.dot(Field::pCreateInfo).dot(Field::dataGraphPipeline),
+                create_info_loc.dot(Field::dataGraphPipeline),
                 "was created with VkDataGraphPipelineNeuralStatisticsCreateInfoARM::allowNeuralStatistics set to VK_FALSE.");
         }
     }
@@ -767,7 +767,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelineSessionARM(VkDevice devic
     if (pCreateInfo->flags & VK_DATA_GRAPH_PIPELINE_SESSION_CREATE_PROTECTED_BIT_ARM) {
         if (!enabled_features.protectedMemory) {
             skip |= LogError("VUID-VkDataGraphPipelineSessionCreateInfoARM-protectedMemory-09782", device,
-                             error_obj.location.dot(Field::pCreateInfo).dot(Field::flags),
+                             create_info_loc.dot(Field::flags),
                              "(%s) contains VK_DATA_GRAPH_PIPELINE_SESSION_CREATE_PROTECTED_BIT_ARM but the protectedMemory "
                              "feature is not enabled",
                              string_VkDataGraphPipelineSessionCreateFlagsARM(pCreateInfo->flags).c_str());
@@ -775,7 +775,7 @@ bool CoreChecks::PreCallValidateCreateDataGraphPipelineSessionARM(VkDevice devic
 
         if (ne_stats_create_info) {
             skip |= LogError(
-                "VUID-VkDataGraphPipelineSessionCreateInfoARM-flags-09853", device, error_obj.location.dot(Field::flags),
+                "VUID-VkDataGraphPipelineSessionCreateInfoARM-flags-09853", device, create_info_loc.dot(Field::flags),
                 "(%s) contains VK_DATA_GRAPH_PIPELINE_SESSION_CREATE_PROTECTED_BIT_ARM, and a "
                 "VkDataGraphPipelineNeuralStatisticsCreateInfoARM structure is "
                 "present in the pNext chain of the pipeline create info.\n%s",

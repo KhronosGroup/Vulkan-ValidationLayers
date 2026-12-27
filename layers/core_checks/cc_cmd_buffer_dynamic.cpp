@@ -1785,15 +1785,16 @@ bool CoreChecks::PreCallValidateCmdSetDepthBias2EXT(VkCommandBuffer commandBuffe
     auto cb_state = GetRead<vvl::CommandBuffer>(commandBuffer);
     skip |= ValidateCmd(*cb_state, error_obj.location);
 
+    const Location depth_bias_info_loc = error_obj.location.dot(Field::pDepthBiasInfo);
     if ((pDepthBiasInfo->depthBiasClamp != 0.0) && !enabled_features.depthBiasClamp) {
-        skip |= LogError("VUID-VkDepthBiasInfoEXT-depthBiasClamp-08950", commandBuffer,
-                         error_obj.location.dot(Field::pDepthBiasInfo).dot(Field::depthBiasClamp),
-                         "is %f (not 0.0f), but the depthBiasClamp feature was not enabled.", pDepthBiasInfo->depthBiasClamp);
+        skip |=
+            LogError("VUID-VkDepthBiasInfoEXT-depthBiasClamp-08950", commandBuffer, depth_bias_info_loc.dot(Field::depthBiasClamp),
+                     "is %f (not 0.0f), but the depthBiasClamp feature was not enabled.", pDepthBiasInfo->depthBiasClamp);
     }
 
     if (const auto* depth_bias_representation =
             vku::FindStructInPNextChain<VkDepthBiasRepresentationInfoEXT>(pDepthBiasInfo->pNext)) {
-        skip |= ValidateDepthBiasRepresentationInfo(error_obj.location, error_obj.objlist, *depth_bias_representation);
+        skip |= ValidateDepthBiasRepresentationInfo(depth_bias_info_loc, error_obj.objlist, *depth_bias_representation);
     }
 
     return skip;

@@ -637,23 +637,22 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                         "VUID-vkCmdBuildAccelerationStructuresKHR-indexBuffer-11577");
                 }
 
+                const Location micromap_loc =
+                    p_geom_geom_triangles_loc.pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapKHR, Field::micromap);
                 if (auto micromap = Get<vvl::AccelerationStructureKHR>(micromap_khr->micromap)) {
                     if (!is_indirect) {
                         if (const auto dst_as_state = Get<vvl::AccelerationStructureKHR>(info.dstAccelerationStructure)) {
                             const LogObjectList objlist(device, cmd_buffer, info.dstAccelerationStructure);
                             skip |= ValidateAccelStructsMemoryDoNotOverlap(
-                                info_loc, objlist, *dst_as_state, info_loc.dot(Field::dstAccelerationStructure), *micromap,
-                                p_geom_loc.dot(Field::triangles).dot(Field::pNext),
-                                "VUID-vkCmdBuildAccelerationStructuresKHR-dstAccelerationStructure-11549");
+                                info_loc.function, objlist, *dst_as_state, info_loc.dot(Field::dstAccelerationStructure), *micromap,
+                                micromap_loc, "VUID-vkCmdBuildAccelerationStructuresKHR-dstAccelerationStructure-11549");
 
                             const vvl::range<VkDeviceAddress> dst_as_range = dst_as_state->GetVvlEffectiveDeviceAddressRange();
                             const vvl::range<VkDeviceAddress> micromap_as_range = micromap->GetVvlEffectiveDeviceAddressRange();
                             if (dst_as_range.intersects(micromap_as_range)) {
                                 skip |= LogError("VUID-vkCmdBuildAccelerationStructuresKHR-dstAccelerationStructure-11548",
                                                  LogObjectList(cmd_buffer, micromap->Handle(), info.dstAccelerationStructure),
-                                                 p_geom_geom_triangles_loc.pNext(
-                                                     Struct::VkAccelerationStructureTrianglesOpacityMicromapKHR, Field::micromap),
-                                                 "(%s) range %s overlaps with dstAccelerationStructure (%s) range %s",
+                                                 micromap_loc, "(%s) range %s overlaps with dstAccelerationStructure (%s) range %s",
                                                  FormatHandle(micromap->Handle()).c_str(),
                                                  vvl::string_range_hex(micromap_as_range).c_str(),
                                                  FormatHandle(info.dstAccelerationStructure).c_str(),
@@ -663,9 +662,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                     }
                 } else if (micromap_khr->micromap != VK_NULL_HANDLE) {
                     skip |= LogError("VUID-VkAccelerationStructureTrianglesOpacityMicromapKHR-micromap-parameter", cb_objlist,
-                                     p_geom_geom_triangles_loc.pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapKHR,
-                                                                     Field::micromap),
-                                     "(%s) is not a valid VkAccelerationStructureKHR handle.",
+                                     micromap_loc, "(%s) is not a valid VkAccelerationStructureKHR handle.",
                                      FormatHandle(micromap_khr->micromap).c_str());
                 }
             }
@@ -697,7 +694,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                 skip |= buffer_check(aabbs.data, aabbs_data_loc);
             }
         } else if (geom.geometryType == VK_GEOMETRY_TYPE_SPHERES_NV) {
-            const Location p_geom_geom_spheres_loc = p_geom_geom_loc.pNext(Struct::VkAccelerationStructureGeometrySpheresDataNV);
+            const Location p_geom_geom_spheres_loc = p_geom_loc.pNext(Struct::VkAccelerationStructureGeometrySpheresDataNV);
             const auto* sphere_struct = reinterpret_cast<VkAccelerationStructureGeometrySpheresDataNV const*>(geom.pNext);
             ASSERT_AND_RETURN_SKIP(sphere_struct);
 
@@ -761,7 +758,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
             }
         } else if (geom.geometryType == VK_GEOMETRY_TYPE_LINEAR_SWEPT_SPHERES_NV) {
             const Location p_geom_geom_linear_spheres_loc =
-                p_geom_geom_loc.pNext(Struct::VkAccelerationStructureGeometryLinearSweptSpheresDataNV);
+                p_geom_loc.pNext(Struct::VkAccelerationStructureGeometryLinearSweptSpheresDataNV);
             const auto* sphere_linear_struct =
                 reinterpret_cast<VkAccelerationStructureGeometryLinearSweptSpheresDataNV const*>(geom.pNext);
             ASSERT_AND_RETURN_SKIP(sphere_linear_struct);
@@ -836,6 +833,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
         if (!is_indirect) {
             if (const auto* micromap_geometry_data =
                     vku::FindStructInPNextChain<VkAccelerationStructureGeometryMicromapDataKHR>(geom.pNext)) {
+                const Location micromap_data_loc = p_geom_loc.pNext(Struct::VkAccelerationStructureGeometryMicromapDataKHR);
                 BufferAddressValidation data_address = {
                     {"VUID-vkCmdBuildAccelerationStructuresKHR-micromap-11551",
                      [](const vvl::Buffer& buffer_state) {
@@ -848,7 +846,7 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                      ErrorMsgBuffer::Usage},
                 };
 
-                skip |= data_address.ValidateDeviceAddress(*this, p_geom_loc.dot(Field::pNext).dot(Field::data), cb_objlist,
+                skip |= data_address.ValidateDeviceAddress(*this, micromap_data_loc.dot(Field::data), cb_objlist,
                                                            micromap_geometry_data->data);
                 BufferAddressValidation triangle_array_address = {
                     {"VUID-vkCmdBuildAccelerationStructuresKHR-micromap-11551",
@@ -862,8 +860,8 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                      ErrorMsgBuffer::Usage},
                 };
 
-                skip |= triangle_array_address.ValidateDeviceAddress(*this, p_geom_loc.dot(Field::pNext).dot(Field::triangleArray),
-                                                                     cb_objlist, micromap_geometry_data->triangleArray);
+                skip |= triangle_array_address.ValidateDeviceAddress(*this, micromap_data_loc.dot(Field::triangleArray), cb_objlist,
+                                                                     micromap_geometry_data->triangleArray);
 
                 const uint64_t total_triangle_count = rt::MicromapUsageTotalTriangleCount(info);
                 if (total_triangle_count > 0) {
@@ -886,9 +884,9 @@ bool CoreChecks::ValidateAccelerationStructureBuildGeometryInfoDevice(
                          ErrorMsgBuffer::Empty},
                     };
 
-                    skip |= triangle_array_range_validator.ValidateDeviceAddress(
-                        *this, p_geom_loc.dot(Field::pNext).dot(Field::triangleArray), cb_objlist,
-                        micromap_geometry_data->triangleArray, triangle_array_size);
+                    skip |= triangle_array_range_validator.ValidateDeviceAddress(*this, micromap_data_loc.dot(Field::triangleArray),
+                                                                                 cb_objlist, micromap_geometry_data->triangleArray,
+                                                                                 triangle_array_size);
                 }
             }
         }

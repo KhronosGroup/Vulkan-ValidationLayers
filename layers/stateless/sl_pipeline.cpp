@@ -437,10 +437,10 @@ bool Device::ValidateDescriptorSetAndBindingMappingEXT(const VkDescriptorSetAndB
                                    VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_INDIRECT_INDEX_ARRAY_EXT})) {
         const VkSamplerCreateInfo* embedded_sampler = GetEmbeddedSampler(mapping);
         if (embedded_sampler) {
-            const vvl::Field source_field = vvl::Field_VkDescriptorMappingSourceDataEXT(mapping.source);
+            const Location source_loc = data_loc.dot(vvl::Field_VkDescriptorMappingSourceDataEXT(mapping.source));
+            const Location embedded_sampler_loc = source_loc.dot(Field::pEmbeddedSampler);
             if (mapping.bindingCount != 1) {
-                skip |= LogError("VUID-VkDescriptorSetAndBindingMappingEXT-source-11389", device,
-                                 map_loc.dot(source_field).dot(Field::pEmbeddedSampler),
+                skip |= LogError("VUID-VkDescriptorSetAndBindingMappingEXT-source-11389", device, embedded_sampler_loc,
                                  "is not NULL (%p), but bindingCount is %" PRIu32
                                  " (not 1).\nVkDescriptorSetAndBindingMappingEXT::source = %s.",
                                  embedded_sampler, mapping.bindingCount, string_VkDescriptorMappingSourceEXT(mapping.source));
@@ -458,7 +458,7 @@ bool Device::ValidateDescriptorSetAndBindingMappingEXT(const VkDescriptorSetAndB
                                   : (mapping.source == VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT)
                                       ? "VUID-VkDescriptorMappingSourceConstantOffsetEXT-pEmbeddedSampler-11415"
                                       : kVUIDUndefined;
-                skip |= LogError(vuid, device, map_loc.dot(source_field).dot(Field::pEmbeddedSampler),
+                skip |= LogError(vuid, device, embedded_sampler_loc,
                                  "contains VkDebugUtilsObjectNameInfoEXT structure with objectType "
                                  "%s.\nVkDescriptorSetAndBindingMappingEXT::source = %s.",
                                  string_VkObjectType(object_name->objectType), string_VkDescriptorMappingSourceEXT(mapping.source));
@@ -476,7 +476,7 @@ bool Device::ValidateDescriptorSetAndBindingMappingEXT(const VkDescriptorSetAndB
                                   : (mapping.source == VK_DESCRIPTOR_MAPPING_SOURCE_HEAP_WITH_CONSTANT_OFFSET_EXT)
                                       ? "VUID-VkDescriptorMappingSourceConstantOffsetEXT-pEmbeddedSampler-11445"
                                       : kVUIDUndefined;
-                skip |= LogError(vuid, device, map_loc.dot(source_field).dot(Field::pEmbeddedSampler).dot(Field::borderColor),
+                skip |= LogError(vuid, device, embedded_sampler_loc.dot(Field::borderColor),
                                  "is %s.\nVkDescriptorSetAndBindingMappingEXT::source = %s.",
                                  string_VkBorderColor(embedded_sampler->borderColor),
                                  string_VkDescriptorMappingSourceEXT(mapping.source));
@@ -494,7 +494,7 @@ bool Device::ValidateDescriptorSetAndBindingMappingEXT(const VkDescriptorSetAndB
                                       ? "VUID-VkDescriptorMappingSourceConstantOffsetEXT-pEmbeddedSampler-12432"
                                       : kVUIDUndefined;
                 skip |=
-                    LogError(vuid, device, map_loc.dot(source_field).dot(Field::pEmbeddedSampler).dot(Field::pNext),
+                    LogError(vuid, device, embedded_sampler_loc.dot(Field::pNext),
                              "contains VkOpaqueCaptureDescriptorDataCreateInfoEXT\nVkDescriptorSetAndBindingMappingEXT::source = "
                              "%s\n%s",
                              string_VkDescriptorMappingSourceEXT(mapping.source),
@@ -1119,7 +1119,7 @@ bool Device::ValidateGraphicsPipelineDynamicRendering(const Context& context, co
             if (attachment_sample_count_info && attachment_sample_count_info->pColorAttachmentSamples) {
                 for (uint32_t j = 0; j < attachment_sample_count_info->colorAttachmentCount; ++j) {
                     skip |= context.ValidateFlags(
-                        create_info_loc.pNext(Struct::VkAttachmentSampleCountInfoAMD, Field::pColorAttachmentSamples),
+                        create_info_loc.pNext(Struct::VkAttachmentSampleCountInfoAMD, Field::pColorAttachmentSamples, j),
                         vvl::FlagBitmask::VkSampleCountFlagBits, AllVkSampleCountFlagBits,
                         attachment_sample_count_info->pColorAttachmentSamples[j], kRequiredFlags,
                         "VUID-VkGraphicsPipelineCreateInfo-pColorAttachmentSamples-06592");

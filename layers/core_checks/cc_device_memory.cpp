@@ -978,8 +978,7 @@ bool CoreChecks::ValidateTileMemoryBindInfo(const VkTileMemoryBindInfoQCOM& tile
     bool skip = false;
     auto dev_mem = Get<vvl::DeviceMemory>(tile_memory_bind_info.memory);
     if (dev_mem && !HasTileMemoryType(dev_mem->allocate_info.memoryTypeIndex)) {
-        skip |= LogError("VUID-VkTileMemoryBindInfoQCOM-memory-10726", tile_memory_bind_info.memory,
-                         loc.dot(Field::pCreateInfo).dot(Field::memory),
+        skip |= LogError("VUID-VkTileMemoryBindInfoQCOM-memory-10726", tile_memory_bind_info.memory, loc.dot(Field::memory),
                          "was allocated from a VkMemoryHeap without the VK_MEMORY_HEAP_TILE_MEMORY_BIT_QCOM property.");
     }
 
@@ -3200,10 +3199,11 @@ bool CoreChecks::ValidateBindDataGraphPipelineSessionMemoryARM(const VkBindDataG
                              bind_info.memoryOffset, mem_reqs.alignment, FormatHandle(bind_info.session).c_str());
         }
         if (mem_reqs.size > (mem_info->allocate_info.allocationSize - bind_info.memoryOffset)) {
-            skip |= LogError(
-                "VUID-VkBindDataGraphPipelineSessionMemoryInfoARM-size-09790", objlist, bind_info_loc.dot(Field::allocationSize),
-                "(%" PRIu64 ") minus memoryOffset (%" PRIu64 ") is less than VkMemoryRequirements::size (%" PRIu64 ").",
-                mem_info->allocate_info.allocationSize, bind_info.memoryOffset, mem_reqs.size);
+            skip |=
+                LogError("VUID-VkBindDataGraphPipelineSessionMemoryInfoARM-size-09790", objlist, bind_info_loc.dot(Field::memory),
+                         "was allocated with allocationSize (%" PRIu64 "), but that minus memoryOffset (%" PRIu64
+                         ") is less than VkMemoryRequirements::size (%" PRIu64 ").",
+                         mem_info->allocate_info.allocationSize, bind_info.memoryOffset, mem_reqs.size);
         }
     }
 
