@@ -677,11 +677,10 @@ bool Device::manual_PreCallValidateCmdBindTransformFeedbackBuffers2EXT(VkCommand
 
         skip |= context.ValidateDeviceAddressFlags(info_loc.dot(Field::addressFlags), binding_info.addressFlags);
 
-        const VkDeviceSize range_size = binding_info.addressRange.size;
-        if (!IsIntegerMultipleOf(range_size, 4)) {
+        if (!IsPointerAligned(binding_info.addressRange.address, 4)) {
             skip |= LogError("VUID-vkCmdBindTransformFeedbackBuffers2EXT-addressRange-13090", commandBuffer,
-                             info_loc.dot(Field::addressRange).dot(Field::size), "is %" PRIu64 ", which is not a multiple of 4.",
-                             range_size);
+                             info_loc.dot(Field::addressRange).dot(Field::address), "(0x%" PRIx64 ") must be aligned to 4 bytes.",
+                             binding_info.addressRange.address);
         }
 
         if (binding_info.addressRange.size > phys_dev_ext_props.transform_feedback_props.maxTransformFeedbackBufferSize) {

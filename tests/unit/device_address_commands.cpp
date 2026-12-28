@@ -1896,11 +1896,15 @@ TEST_F(NegativeDeviceAddressCommands, TransformFeedbackCounterInfoAddressSize) {
     m_command_buffer.BeginRenderPass(m_renderPassBeginInfo);
     vk::CmdBindTransformFeedbackBuffers2EXT(m_command_buffer, 0u, 1u, &info);
 
-    info.addressRange.size = 3u;
-
+    info.addressRange.address += 1u;
+    info.addressRange.size = 128u;
     m_errorMonitor->SetDesiredError("VUID-vkCmdBindTransformFeedbackBuffers2EXT-addressRange-13090");
     vk::CmdBindTransformFeedbackBuffers2EXT(m_command_buffer, 0u, 1u, &info);
     m_errorMonitor->VerifyFound();
+
+    info.addressRange.address = xfb.Address();
+    info.addressRange.size = 3u;
+    vk::CmdBindTransformFeedbackBuffers2EXT(m_command_buffer, 0u, 1u, &info);
 
     m_errorMonitor->SetDesiredError("VUID-vkCmdBeginTransformFeedback2EXT-pCounterInfos-13093");
     vk::CmdBeginTransformFeedback2EXT(m_command_buffer, 0u, 1u, &info);
