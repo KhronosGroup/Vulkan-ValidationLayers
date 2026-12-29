@@ -558,3 +558,16 @@ TEST_F(NegativeDeviceFeatureProperty, Create14DeviceDuplicatedFeatures) {
     vk::CreateDevice(Gpu(), &m_second_device_ci, nullptr, &m_second_device);
     m_errorMonitor->VerifyFound();
 }
+
+TEST_F(NegativeDeviceFeatureProperty, Robustness2WithoutFeatures) {
+    AddRequiredExtensions(VK_EXT_ROBUSTNESS_2_EXTENSION_NAME);
+    RETURN_IF_SKIP(InitDeviceFeatureProperty());
+
+    VkPhysicalDeviceRobustness2FeaturesKHR robustness_2_features = vku::InitStructHelper();
+    robustness_2_features.robustBufferAccess2 = VK_TRUE;
+    m_second_device_ci.pNext = &robustness_2_features;
+
+    m_errorMonitor->SetDesiredError("VUID-VkPhysicalDeviceRobustness2FeaturesKHR-robustBufferAccess2-04000");
+    vk::CreateDevice(Gpu(), &m_second_device_ci, nullptr, &m_second_device);
+    m_errorMonitor->VerifyFound();
+}
