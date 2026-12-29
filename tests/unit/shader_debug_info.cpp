@@ -947,3 +947,137 @@ void main() {
     VkShaderObj cs(*m_device, source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
     m_errorMonitor->VerifyFound();
 }
+
+TEST_F(NegativeShaderDebugInfo, DuplicateInstruction) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::vulkanMemoryModel);
+    RETURN_IF_SKIP(Init());
+
+    const char* source = R"(
+               OpCapability Shader
+               OpExtension "SPV_KHR_non_semantic_info"
+          %1 = OpExtInstImport "NonSemantic.Shader.DebugInfo.100"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %main "main" %y
+               OpExecutionMode %main LocalSize 1 1 1
+       %file = OpString "in.comp"
+       %text = OpString "shared uint y;
+void main() {
+    atomicStore(y, 0, gl_ScopeDevice, 0, 0);
+    atomicStore(y, 0, gl_ScopeDevice, 0, 0);
+}"
+       %void = OpTypeVoid
+       %func = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+    %uint_0 = OpConstant %uint 0
+    %uint_1 = OpConstant %uint 1
+    %uint_3 = OpConstant %uint 3
+    %uint_4 = OpConstant %uint 4
+        %ptr = OpTypePointer Workgroup %uint
+     %source = OpExtInst %void %1 DebugSource %file %text
+          %y = OpVariable %ptr Workgroup
+       %main = OpFunction %void None %func
+      %label = OpLabel
+     %line1 = OpExtInst %void %1 DebugLine %source %uint_3 %uint_3 %uint_0 %uint_0
+               OpAtomicStore %y %uint_1 %uint_0 %uint_0
+     %line2 = OpExtInst %void %1 DebugLine %source %uint_4 %uint_4 %uint_0 %uint_0
+               OpAtomicStore %y %uint_1 %uint_0 %uint_0
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    // VUID-RuntimeSpirv-vulkanMemoryModel-06265
+    m_errorMonitor->SetDesiredError("Error occurred at in.comp:3");
+    m_errorMonitor->SetDesiredError("Error occurred at in.comp:4");
+    VkShaderObj cs(*m_device, source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeShaderDebugInfo, LineZero) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::vulkanMemoryModel);
+    RETURN_IF_SKIP(Init());
+
+    const char* source = R"(
+               OpCapability Shader
+               OpExtension "SPV_KHR_non_semantic_info"
+          %1 = OpExtInstImport "NonSemantic.Shader.DebugInfo.100"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %main "main" %y
+               OpExecutionMode %main LocalSize 1 1 1
+       %file = OpString "in.comp"
+       %text = OpString "shared uint y;
+void main() {
+    atomicStore(y, 0, gl_ScopeDevice, 0, 0);
+    atomicStore(y, 0, gl_ScopeDevice, 0, 0);
+}"
+       %void = OpTypeVoid
+       %func = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+    %uint_0 = OpConstant %uint 0
+    %uint_1 = OpConstant %uint 1
+        %ptr = OpTypePointer Workgroup %uint
+     %source = OpExtInst %void %1 DebugSource %file %text
+          %y = OpVariable %ptr Workgroup
+       %main = OpFunction %void None %func
+      %label = OpLabel
+      %line = OpExtInst %void %1 DebugLine %source %uint_0 %uint_0 %uint_0 %uint_0
+               OpAtomicStore %y %uint_1 %uint_0 %uint_0
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    // VUID-RuntimeSpirv-vulkanMemoryModel-06265
+    m_errorMonitor->SetDesiredError("Error occurred at in.comp:0\nCompiler gave no line number");
+    VkShaderObj cs(*m_device, source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeShaderDebugInfo, DebugLineScope) {
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::vulkanMemoryModel);
+    RETURN_IF_SKIP(Init());
+
+    const char* source = R"(
+               OpCapability Shader
+               OpExtension "SPV_KHR_non_semantic_info"
+          %1 = OpExtInstImport "NonSemantic.Shader.DebugInfo.100"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %main "main" %y
+               OpExecutionMode %main LocalSize 1 1 1
+       %file = OpString "in.comp"
+       %text = OpString "shared uint y;
+void main() {
+    atomicStore(y, 0, gl_ScopeDevice, 0, 0);
+    atomicStore(y, 0, gl_ScopeDevice, 0, 0);
+}"
+       %void = OpTypeVoid
+       %func = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+    %uint_0 = OpConstant %uint 0
+    %uint_1 = OpConstant %uint 1
+    %uint_3 = OpConstant %uint 3
+        %ptr = OpTypePointer Workgroup %uint
+     %source = OpExtInst %void %1 DebugSource %file %text
+          %y = OpVariable %ptr Workgroup
+       %main = OpFunction %void None %func
+      %label = OpLabel
+     %line1 = OpExtInst %void %1 DebugLine %source %uint_3 %uint_3 %uint_0 %uint_0
+   %no_line = OpExtInst %void %1 DebugNoLine
+               OpAtomicStore %y %uint_1 %uint_0 %uint_0
+     %line2 = OpExtInst %void %1 DebugLine %source %uint_3 %uint_3 %uint_0 %uint_0
+               OpBranch %next
+      %next = OpLabel
+               OpAtomicStore %y %uint_1 %uint_0 %uint_0
+               OpReturn
+               OpFunctionEnd
+    )";
+
+    m_errorMonitor->SetDesiredErrorRegex("VUID-RuntimeSpirv-vulkanMemoryModel-06265", "OpAtomicStore[^\\n]*\\n(?!Error occurred)",
+                                         2);
+    VkShaderObj cs(*m_device, source, VK_SHADER_STAGE_COMPUTE_BIT, SPV_ENV_VULKAN_1_2, SPV_SOURCE_ASM);
+    m_errorMonitor->VerifyFound();
+}
