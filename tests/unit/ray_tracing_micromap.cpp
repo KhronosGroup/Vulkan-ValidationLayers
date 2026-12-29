@@ -2707,3 +2707,33 @@ TEST_F(NegativeRayTracingMicromap, WriteMicromapsPropertiesQueryNotReset) {
 
     vk::DestroyMicromapEXT(device(), micromap, nullptr);
 }
+
+TEST_F(NegativeRayTracingMicromap, TrianglesOpacityMicromapEXTHostIndexBuffer) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+    AddRequiredExtensions(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::micromapEXT);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::accelerationStructureHostCommands);
+    RETURN_IF_SKIP(Init());
+
+    const uint32_t index = 0u;
+    VkAccelerationStructureTrianglesOpacityMicromapEXT triangle_mm = vku::InitStructHelper();
+    triangle_mm.indexType = VK_INDEX_TYPE_NONE_KHR;
+    triangle_mm.indexBuffer.hostAddress = &index;
+
+    auto blas = vkt::as::blueprint::BuildGeometryInfoSimpleOnHostBottomLevel(*m_device);
+    blas.GetGeometries()[0].SetTrianglesPnext(&triangle_mm);
+
+    m_errorMonitor->SetDesiredError("VUID-vkBuildAccelerationStructuresKHR-pInfos-10892");
+    blas.BuildHost();
+    m_errorMonitor->VerifyFound();
+
+    triangle_mm.indexType = VK_INDEX_TYPE_UINT32;
+    triangle_mm.indexBuffer.hostAddress = nullptr;
+    triangle_mm.indexStride = sizeof(uint32_t);
+
+    m_errorMonitor->SetDesiredError("VUID-vkBuildAccelerationStructuresKHR-pInfos-11821");
+    blas.BuildHost();
+    m_errorMonitor->VerifyFound();
+}
