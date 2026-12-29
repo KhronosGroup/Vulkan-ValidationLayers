@@ -407,7 +407,7 @@ bool Device::ValidateCreateRenderPass(const VkRenderPassCreateInfo2& create_info
             }
         }
         if (vkuFormatHasStencil(attachment.format) && create_info.pAttachments[i].stencilLoadOp == VK_ATTACHMENT_LOAD_OP_LOAD) {
-            if (attachment.initialLayout == VK_IMAGE_LAYOUT_UNDEFINED) {
+            if (!attachment_description_stencil_layout && attachment.initialLayout == VK_IMAGE_LAYOUT_UNDEFINED) {
                 vuid = use_rp2 ? "VUID-VkAttachmentDescription2-pNext-06704" : "VUID-VkAttachmentDescription-format-06700";
                 skip |= LogError(vuid, device, attachment_loc,
                                  "format (%s) includes stencil aspect and stencilLoadOp is VK_ATTACHMENT_LOAD_OP_LOAD, but "
