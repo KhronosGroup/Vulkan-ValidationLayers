@@ -1395,6 +1395,9 @@ static void ComputeTotalPrimitiveCount(uint32_t info_count, const VkAcceleration
             *out_total_aabbs_count = 0;
             return;
         }
+        if (build_ranges && !build_ranges[info_i]) {
+            continue;
+        }
 
         for (uint32_t geom_i = 0; geom_i < info.geometryCount; ++geom_i) {
             const VkAccelerationStructureGeometryKHR& geom = rt::GetGeometry(info, geom_i);
