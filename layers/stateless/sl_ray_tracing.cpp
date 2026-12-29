@@ -1137,8 +1137,17 @@ bool Device::ValidateAccelerationStructureGeometryHost(const Context& context, c
 
         if (const auto* micromap =
                 vku::FindStructInPNextChain<VkAccelerationStructureTrianglesOpacityMicromapEXT>(triangles.pNext)) {
-            if (micromap->indexType != VK_INDEX_TYPE_NONE_KHR && !micromap->indexBuffer.hostAddress) {
-                skip |= LogError("VUID-vkBuildAccelerationStructuresKHR-pInfos-10892", device,
+            if (micromap->indexType == VK_INDEX_TYPE_NONE_KHR) {
+                if (micromap->indexBuffer.hostAddress) {
+                    skip |=
+                        LogError("VUID-vkBuildAccelerationStructuresKHR-pInfos-10892", device,
+                                 geometry_loc.dot(Field::triangles)
+                                     .pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapEXT, Field::indexBuffer)
+                                     .dot(Field::hostAddress),
+                                 "(%p) is not NULL, but indexType is VK_INDEX_TYPE_NONE_KHR.", micromap->indexBuffer.hostAddress);
+                }
+            } else if (!micromap->indexBuffer.hostAddress) {
+                skip |= LogError("VUID-vkBuildAccelerationStructuresKHR-pInfos-11821", device,
                                  geometry_loc.dot(Field::triangles)
                                      .pNext(Struct::VkAccelerationStructureTrianglesOpacityMicromapEXT, Field::indexBuffer)
                                      .dot(Field::hostAddress),
