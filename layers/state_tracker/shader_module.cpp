@@ -1736,18 +1736,27 @@ std::string Module::DescribeInstruction(const Instruction& error_insn) const {
 
     const Instruction* last_line_inst = nullptr;
     for (const auto& insn : static_data_.instructions) {
+        // Compare the address as things like OpAtomicStore can have the same exact words multiple times
+        if (&insn == &error_insn) {
+            break;
+        }
+
         const uint32_t opcode = insn.Opcode();
-        if (opcode == spv::OpExtInst && insn.Word(3) == static_data_.extended.shader_debug_info &&
-            insn.Word(4) == NonSemanticShaderDebugInfoDebugLine) {
-            last_line_inst = &insn;
+        if (opcode == spv::OpExtInst && insn.Word(3) == static_data_.extended.shader_debug_info) {
+            if (insn.Word(4) == NonSemanticShaderDebugInfoDebugLine) {
+                last_line_inst = &insn;
+            } else if (insn.Word(4) == NonSemanticShaderDebugInfoDebugNoLine) {
+                last_line_inst = nullptr;
+            }
+        } else if (opcode == spv::OpLabel) {
+            // DebugLine ends with the block (but OpLine can be before the OpLabel)
+            if (last_line_inst && last_line_inst->Opcode() == spv::OpExtInst) {
+                last_line_inst = nullptr;
+            }
         } else if (opcode == spv::OpLine) {
             last_line_inst = &insn;
         } else if (opcode == spv::OpFunctionEnd) {
             last_line_inst = nullptr;  // debug lines can't cross functions boundaries
-        }
-
-        if (insn == error_insn) {
-            break;
         }
     }
     if (!last_line_inst) {

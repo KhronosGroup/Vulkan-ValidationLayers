@@ -66,8 +66,8 @@ static void AppendSourceText(const char* text, std::vector<std::string>& out_sou
         if (*c == '\n') {
             out_source_lines.emplace_back("");
         } else if (*c == '\r') {
-            // Look for "\r\n" to avoid double-line breaking
-            if (*(c + 1) == '\n') {
+            // Look for "\r\n" to avoid double-line breaking (the '\n' can be in the next DebugSourceContinued)
+            if (*(c + 1) == '\n' || *(c + 1) == '\0') {
                 continue;
             }
             out_source_lines.emplace_back("");
@@ -240,6 +240,11 @@ static bool GetLineAndFilename(std::ostringstream& ss, const std::vector<uint32_
 
 static void GetSourceLines(std::ostringstream& ss, const std::vector<std::string>& source_lines,
                            const SpirvLoggingInfo& logging_info) {
+    if (logging_info.line_number_start == 0) {
+        ss << "Compiler gave no line number\n";  // valid if the instruction can't be tied to a source line
+        return;
+    }
+
     if (source_lines.empty()) {
         if (logging_info.using_shader_debug_info) {
             ss << "No Text operand found in DebugSource\n";
