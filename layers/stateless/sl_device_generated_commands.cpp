@@ -243,11 +243,11 @@ bool Device::ValidateIndirectCommandsExecutionSetToken(const Context& context,
                                   "VUID-VkIndirectCommandsExecutionSetTokenEXT-shaderStages-parameter");
 
     const auto& props = phys_dev_ext_props.device_generated_commands_props;
-    if ((exe_set_token.shaderStages & (props.supportedIndirectCommandsShaderStagesPipelineBinding |
-                                       props.supportedIndirectCommandsShaderStagesShaderBinding)) == 0) {
+    if (exe_set_token.shaderStages &
+        ~(props.supportedIndirectCommandsShaderStagesPipelineBinding | props.supportedIndirectCommandsShaderStagesShaderBinding)) {
         skip |= LogError("VUID-VkIndirectCommandsExecutionSetTokenEXT-shaderStages-11137", device,
                          exe_set_token_loc.dot(Field::shaderStages),
-                         "is %s, but that is not supported by supportedIndirectCommandsShaderStagesPipelineBinding (%s) or "
+                         "(%s) contains stages not found in supportedIndirectCommandsShaderStagesPipelineBinding (%s) or "
                          "supportedIndirectCommandsShaderStagesShaderBinding (%s).",
                          string_VkShaderStageFlags(exe_set_token.shaderStages).c_str(),
                          string_VkShaderStageFlags(props.supportedIndirectCommandsShaderStagesPipelineBinding).c_str(),

@@ -3567,3 +3567,22 @@ TEST_F(NegativeDeviceGeneratedCommands, MixedMeshStages) {
         m_errorMonitor->VerifyFound();
     }
 }
+
+TEST_F(NegativeDeviceGeneratedCommands, ExecutionSetTokenShaderStages) {
+    RETURN_IF_SKIP(InitBasicDeviceGeneratedCommands());
+
+    VkPhysicalDeviceDeviceGeneratedCommandsPropertiesEXT dgc_props = vku::InitStructHelper();
+    GetPhysicalDeviceProperties2(dgc_props);
+    if ((dgc_props.supportedIndirectCommandsShaderStagesPipelineBinding |
+         dgc_props.supportedIndirectCommandsShaderStagesShaderBinding) == VK_SHADER_STAGE_ALL) {
+        GTEST_SKIP() << "VK_SHADER_STAGE_ALL is supported.";
+    }
+
+    vkt::IndirectCommandsToken tokens;
+    tokens.ExecutionSetPipeline(VK_SHADER_STAGE_ALL);
+    tokens.Action(VK_INDIRECT_COMMANDS_TOKEN_TYPE_DISPATCH_EXT);
+
+    m_errorMonitor->SetDesiredError("VUID-VkIndirectCommandsExecutionSetTokenEXT-shaderStages-11137");
+    vkt::IndirectCommandsLayout command_layout(*m_device, tokens, VK_SHADER_STAGE_COMPUTE_BIT, VK_NULL_HANDLE);
+    m_errorMonitor->VerifyFound();
+}
