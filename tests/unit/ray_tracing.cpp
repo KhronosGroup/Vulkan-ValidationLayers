@@ -6276,3 +6276,39 @@ TEST_F(NegativeRayTracing, WriteResourcePartitionedAccelerationStructure) {
     vk::WriteResourceDescriptorsEXT(*m_device, 1u, &resource_info, &descriptor);
     m_errorMonitor->VerifyFound();
 }
+
+TEST_F(NegativeRayTracing, BuildNullRangeInfos) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    RETURN_IF_SKIP(InitFrameworkForRayTracingTest());
+    RETURN_IF_SKIP(InitState());
+
+    auto blas = vkt::as::blueprint::BuildGeometryInfoSimpleOnDeviceBottomLevel(*m_device);
+    blas.SetupBuild(true);
+
+    m_command_buffer.Begin();
+    m_errorMonitor->SetDesiredError("VUID-vkCmdBuildAccelerationStructuresKHR-ppBuildRangeInfos-11543");
+    blas.VkCmdBuildAccelerationStructuresKHR(m_command_buffer, true, true);
+    m_errorMonitor->VerifyFound();
+    m_command_buffer.End();
+}
+
+TEST_F(NegativeRayTracing, HostBuildNullRangeInfos) {
+    SetTargetApiVersion(VK_API_VERSION_1_1);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::accelerationStructureHostCommands);
+    RETURN_IF_SKIP(InitFrameworkForRayTracingTest());
+    RETURN_IF_SKIP(InitState());
+
+    auto blas = vkt::as::blueprint::BuildGeometryInfoSimpleOnHostBottomLevel(*m_device);
+    blas.SetupBuild(false);
+
+    VkAccelerationStructureBuildGeometryInfoKHR build_info = blas.GetInfo();
+    build_info.geometryCount = 1u;
+    build_info.pGeometries = &blas.GetGeometries()[0].GetVkObj();
+    const VkAccelerationStructureBuildRangeInfoKHR* range_info = nullptr;
+    m_errorMonitor->SetDesiredError("VUID-vkBuildAccelerationStructuresKHR-pInfos-11702");
+    vk::BuildAccelerationStructuresKHR(device(), VK_NULL_HANDLE, 1u, &build_info, &range_info);
+    m_errorMonitor->VerifyFound();
+}
