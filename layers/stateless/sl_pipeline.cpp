@@ -624,7 +624,7 @@ bool Device::ValidatePipelineBinaryInfo(const void* next, VkPipelineCreateFlags2
                     loc.pNext(Struct::VkPipelineCreationFeedbackCreateInfo, Field::pPipelineCreationFeedback).dot(Field::flags),
                     "(%s) includes VK_PIPELINE_CREATION_FEEDBACK_APPLICATION_PIPELINE_CACHE_HIT_BIT while "
                     "binaryCount is greater than zero.",
-                    string_VkPipelineCreateFlags2(creation_feedback->pPipelineCreationFeedback->flags).c_str());
+                    string_VkPipelineCreationFeedbackFlags(creation_feedback->pPipelineCreationFeedback->flags).c_str());
             }
 
             if (creation_feedback->pPipelineCreationFeedback->flags &
@@ -634,7 +634,7 @@ bool Device::ValidatePipelineBinaryInfo(const void* next, VkPipelineCreateFlags2
                     loc.pNext(Struct::VkPipelineCreationFeedbackCreateInfo, Field::pPipelineCreationFeedback).dot(Field::flags),
                     "(%s) includes VK_PIPELINE_CREATION_FEEDBACK_BASE_PIPELINE_ACCELERATION_BIT while "
                     "binaryCount is greater than zero.",
-                    string_VkPipelineCreateFlags2(creation_feedback->pPipelineCreationFeedback->flags).c_str());
+                    string_VkPipelineCreationFeedbackFlags(creation_feedback->pPipelineCreationFeedback->flags).c_str());
             }
         }
 
