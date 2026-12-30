@@ -33,6 +33,7 @@ TEST_F(NegativeShaderSpirv, CodeSize) {
     InitRenderTarget();
 
     {
+        // Null pcode, size 0
         VkShaderModule module;
         VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
 
@@ -45,6 +46,20 @@ TEST_F(NegativeShaderSpirv, CodeSize) {
     }
 
     {
+        // Null pCode, large size
+        VkShaderModule module;
+        VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+
+        module_create_info.pCode = nullptr;
+        module_create_info.codeSize = 1024;
+
+        m_errorMonitor->SetDesiredError("VUID-VkShaderModuleCreateInfo-pCode-parameter");
+        vk::CreateShaderModule(device(), &module_create_info, nullptr, &module);
+        m_errorMonitor->VerifyFound();
+    }
+
+    {
+        // Invalid header
         VkShaderModule module;
         VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
 
@@ -58,6 +73,21 @@ TEST_F(NegativeShaderSpirv, CodeSize) {
     }
 
     {
+        // codeSize is so small it is not valid to inspect the first word.
+        VkShaderModule module;
+        VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
+
+        std::unique_ptr<char> tiny_buffer = std::make_unique<char>('x');
+        module_create_info.pCode = reinterpret_cast<const uint32_t*>(tiny_buffer.get());
+        module_create_info.codeSize = 1;
+
+        m_errorMonitor->SetDesiredError("VUID-VkShaderModuleCreateInfo-codeSize-01085");
+        vk::CreateShaderModule(device(), &module_create_info, nullptr, &module);
+        m_errorMonitor->VerifyFound();
+    }
+
+    {
+        // codeSize is more than 4 but not a multiple of 4
         VkShaderModuleCreateInfo module_create_info = vku::InitStructHelper();
         VkShaderModule module;
         std::vector<uint32_t> shader = GLSLToSPV(VK_SHADER_STAGE_VERTEX_BIT, kVertexMinimalGlsl);
