@@ -27428,20 +27428,28 @@ const VuidEntry kVuidEntries[] = {
     {"VUID-vkWriteSamplerDescriptorsEXT-size-11203", "The size member of each element of pDescriptors must be greater than or equal to the value returned by vkGetPhysicalDeviceDescriptorSizeEXT with a descriptorType equal to VK_DESCRIPTOR_TYPE_SAMPLER", 44, 197, 16},
 };
 
+vvl::unordered_map<std::string_view, vuid_info>* vuid_map_ptr = nullptr;
+
 }  // namespace
 
 const vvl::unordered_map<std::string_view, vuid_info>& GetVuidMap() {
-    // Intentionally leaked. An app can call Vulkan from an atexit() handler or a global destructor that runs after our static
-    // destructors, and a message reported then still looks up the spec text. A destroyed map is undefined behavior to read.
-    static const vvl::unordered_map<std::string_view, vuid_info>& vuid_map = *[] {
-        auto* map_ptr = new vvl::unordered_map<std::string_view, vuid_info>();
-        auto& map = *map_ptr;
+    // Heap allocated for the same reason as the dispatch maps (see DispatchMapsCleanup), and freed by FreeVuidMap() when no
+    // VkInstance is left (always the case when the loader unloads us at vkDestroyInstance).
+    static const bool initialized = [] {
+        vuid_map_ptr = new vvl::unordered_map<std::string_view, vuid_info>();
+        auto& map = *vuid_map_ptr;
         map.reserve(std::size(kVuidEntries));
         for (const VuidEntry& entry : kVuidEntries) {
             map.emplace(std::string_view(entry.vuid, entry.vuid_length),
                         vuid_info{std::string_view(entry.spec_text, entry.spec_text_length), kVuidPages[entry.page]});
         }
-        return map_ptr;
+        return true;
     }();
-    return vuid_map;
+    (void)initialized;
+    return *vuid_map_ptr;
+}
+
+void FreeVuidMap() {
+    delete vuid_map_ptr;
+    vuid_map_ptr = nullptr;
 }

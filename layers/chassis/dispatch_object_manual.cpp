@@ -24,6 +24,7 @@
 #include <vulkan/utility/vk_safe_struct.hpp>
 #include "containers/custom_containers.h"
 #include "generated/vk_extension_helper.h"
+#include "generated/vk_validation_error_messages.h"
 #include "state_tracker/pipeline_state.h"
 #include "containers/small_vector.h"
 #include "generated/dispatch_functions.h"
@@ -634,6 +635,7 @@ static struct DispatchMapsCleanup {
             delete &instance_mutex;
             delete &device_mutex;
             delete &dispatch_lock;
+            FreeVuidMap();
         }
     }
 } dispatch_maps_cleanup;

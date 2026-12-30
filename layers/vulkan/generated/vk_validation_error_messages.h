@@ -31,3 +31,4 @@ struct vuid_info {
 };
 
 const vvl::unordered_map<std::string_view, vuid_info>& GetVuidMap();
+void FreeVuidMap();
