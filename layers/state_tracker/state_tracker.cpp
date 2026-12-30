@@ -5887,7 +5887,7 @@ void DeviceState::PostCallRecordCmdPreprocessGeneratedCommandsEXT(VkCommandBuffe
 // |pNext| is the pNext chain of the VkShaderModuleCreateInfo for inlining
 std::shared_ptr<spirv::Module> DeviceState::CreateSpirvModuleState(size_t codeSize, const uint32_t* pCode, const void* pNext,
                                                                    spirv::StatelessData* stateless_data) const {
-    bool is_valid_spirv = (pCode && pCode[0] == spv::MagicNumber && IsIntegerMultipleOf(codeSize, 4));
+    bool is_valid_spirv = (pCode && codeSize >= 4 && pCode[0] == spv::MagicNumber && IsIntegerMultipleOf(codeSize, 4));
 
     // spirv-val runs before anything parses the SPIR-V, so its verdict decides if we parse it (CoreChecks reports the message)
     std::string spirv_val_message;
