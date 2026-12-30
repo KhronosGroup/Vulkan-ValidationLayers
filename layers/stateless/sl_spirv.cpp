@@ -1620,7 +1620,7 @@ bool SpirvValidator::ValidateConservativeRasterization(const spirv::Module& modu
     if (stateless_data.has_built_in_fully_covered &&
         entrypoint.execution_mode.Has(spirv::ExecutionModeSet::post_depth_coverage_bit)) {
         skip |= LogError("VUID-FullyCoveredEXT-conservativeRasterizationPostDepthCoverage-04235", module_state.handle(), loc,
-                         "shader %s has a\nOpExecutionMode EarlyFragmentTests\nOpDecorate BuiltIn "
+                         "shader %s has a\nOpExecutionMode PostDepthCoverage\nOpDecorate BuiltIn "
                          "FullyCoveredEXT\nbut conservativeRasterizationPostDepthCoverage was not enabled.",
                          entrypoint.Describe().c_str());
     }
