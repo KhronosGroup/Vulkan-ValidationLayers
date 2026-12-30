@@ -594,6 +594,15 @@ bool CoreChecks::PreCallValidateEndCommandBuffer(VkCommandBuffer commandBuffer, 
                          "Ending command buffer with active conditional rendering.");
     }
 
+    if (!cb_state.IsPrimary() && cb_state.GetLabelStackDepth() > 0) {
+        skip |= LogError("VUID-vkEndCommandBuffer-commandBuffer-01815", commandBuffer, error_obj.location,
+                         "Ending secondary command buffer with %" PRIi32
+                         " unclosed debug label(s).\n"
+                         "vkCmdBeginDebugUtilsLabelEXT() was recorded without a matching "
+                         "vkCmdEndDebugUtilsLabelEXT().",
+                         cb_state.GetLabelStackDepth());
+    }
+
     skip |= InsideVideoCodingScope(cb_state, error_obj.location, "VUID-vkEndCommandBuffer-None-06991");
 
     return skip;
