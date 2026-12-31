@@ -372,6 +372,7 @@ class DispatchDevice : public HandleWrapper {
 
     VkPhysicalDevice physical_device = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
+    void* dispatch_key = nullptr;
     std::atomic<bool> is_device_lost = false;
     VkLayerDispatchTable device_dispatch_table;
 
