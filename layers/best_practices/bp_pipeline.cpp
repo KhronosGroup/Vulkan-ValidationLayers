@@ -364,11 +364,12 @@ bool BestPractices::ValidateComputeShaderArm(const spirv::Module& module_state, 
         // or we may have a linearly tiled image, but these cases are quite unlikely in practice.
         for (const auto& variable : entrypoint.resource_interface_variables) {
             if (variable.IsImage() && variable.info.image_dim != spv::Dim1D && variable.info.image_dim != spv::DimBuffer) {
-                LogPerformanceWarning("BestPractices-Arm-vkCreateComputePipelines-compute-spatial-locality", device, loc,
-                                      "%s compute shader has work group dimensions (%s), which "
-                                      "suggests a 1D dispatch, but the shader is accessing 2D or 3D images. The shader may be "
-                                      "exhibiting poor spatial locality with respect to one or more shader resources.",
-                                      VendorSpecificTag(kBPVendorArm), local_size.ToString().c_str());
+                skip |=
+                    LogPerformanceWarning("BestPractices-Arm-vkCreateComputePipelines-compute-spatial-locality", device, loc,
+                                          "%s compute shader has work group dimensions (%s), which "
+                                          "suggests a 1D dispatch, but the shader is accessing 2D or 3D images. The shader may be "
+                                          "exhibiting poor spatial locality with respect to one or more shader resources.",
+                                          VendorSpecificTag(kBPVendorArm), local_size.ToString().c_str());
                 break;  // only need to report once
             }
         }
