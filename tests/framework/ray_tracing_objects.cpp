@@ -2178,6 +2178,14 @@ void Pipeline::AddSlangClosestHitShader(const char* slang, const char* entry_poi
                   nullptr});
 }
 
+// Add implementation near AddGlslMissShader/AddGlslClosestHitShader:
+void Pipeline::AddGlslCallableShader(const char* glsl, const void* shader_module_create_info_pnext,
+    const void* pipeline_shader_stage_create_info_pNext) {
+    callable_shaders_.emplace_back(std::make_unique<VkShaderObj>(
+        *device_, glsl, VK_SHADER_STAGE_CALLABLE_BIT_KHR, SPV_ENV_VULKAN_1_2, SPV_SOURCE_GLSL, nullptr, "main",
+        shader_module_create_info_pnext, pipeline_shader_stage_create_info_pNext));
+}
+
 void Pipeline::AddSlangCallableShader(const char* slang, const char* entry_point, const void* shader_module_create_info_pnext,
                                       const void* pipeline_shader_stage_create_info_pNext) {
     callable_shaders_.emplace_back(std::make_unique<VkShaderObj>(

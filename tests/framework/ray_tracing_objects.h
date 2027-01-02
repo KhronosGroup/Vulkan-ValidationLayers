@@ -468,6 +468,8 @@ class Pipeline {
     void AddSpirvClosestHitShader(const char* spirv, const char* entry_point);
     void AddSlangClosestHitShader(const char* slang, const char* entry_point, const void* shader_module_create_info_pnext = nullptr,
                                   const void* pipeline_shader_stage_create_info_pNext = nullptr);
+    void AddGlslCallableShader(const char* glsl, const void* shader_module_create_info_pnext = nullptr,
+                               const void* pipeline_shader_stage_create_info_pNext = nullptr);
     void AddSlangCallableShader(const char* slang, const char* entry_point, const void* shader_module_create_info_pnext = nullptr,
                                 const void* pipeline_shader_stage_create_info_pNext = nullptr);
     void AddLibrary(const Pipeline& library);

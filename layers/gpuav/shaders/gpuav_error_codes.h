@@ -150,6 +150,12 @@ const int kErrorSubCode_RayQuery_DirectionFinite = 39;
 const int kErrorSubCode_RayQuery_TlasNotBuilt = 40;
 const int kErrorSubCode_ReportIntersection_HitKindOutOfRange = 41;
 
+// Payload type validation (RayPayloadKHR / CallableDataKHR)
+const int kErrorSubCode_RayPayload_TypeTagMismatch = 42;
+const int kErrorSubCode_RayPayload_TypeTagMissingOrCorrupt = 43;
+const int kErrorSubCode_CallableData_TypeTagMismatch = 44;
+const int kErrorSubCode_CallableData_TypeTagMissingOrCorrupt = 45;
+
 // Shared Memory Data Race
 const int kErrorSubCode_SharedMemoryDataRace_RaceOnStore = 1;
 const int kErrorSubCode_SharedMemoryDataRace_RaceOnLoad = 2;

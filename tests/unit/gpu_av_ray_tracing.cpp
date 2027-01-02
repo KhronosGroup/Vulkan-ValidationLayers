@@ -4507,3 +4507,153 @@ TEST_F(NegativeGpuAVRayTracing, TlasBuildReferencingUnbuiltBlas) {
     m_device->Wait();
     m_errorMonitor->VerifyFound();
 }
+
+TEST_F(NegativeGpuAVRayTracing, PayloadTypeMismatchMissShader) {
+    TEST_DESCRIPTION("GPU-AV: mismatched ray payload type between ray generation and miss shaders.");
+
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::rayTracingPipeline);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+
+    VkValidationFeaturesEXT validation_features = GetGpuAvValidationFeatures();
+    RETURN_IF_SKIP(InitGpuAvFrameworkForRayTracing());
+    RETURN_IF_SKIP(InitState());
+
+    vkt::rt::Pipeline pipeline(*this, m_device);
+
+    const char* ray_gen = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+
+        layout(binding = 0, set = 0) uniform accelerationStructureEXT tlas;
+
+        struct PayloadA {
+            float hit;
+        };
+        layout(location = 0) rayPayloadEXT PayloadA payload;
+
+        void main() {
+            // cullMask = 0x00 forces miss path so payload is consumed by miss shader.
+            traceRayEXT(tlas, gl_RayFlagsOpaqueEXT, 0x00, 0, 0, 0,
+                        vec3(0.0, 0.0, 0.0), 0.01, vec3(0.0, 0.0, 1.0), 1000.0, 0);
+        }
+    )glsl";
+
+    const char* miss = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+
+        struct PayloadB {
+            uint value;
+        };
+        layout(location = 0) rayPayloadInEXT PayloadB payload;
+
+        void main() {
+            payload.value = 1u;
+        }
+    )glsl";
+
+    const char* closest_hit = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+
+        struct PayloadB {
+            uint value;
+        };
+        layout(location = 0) rayPayloadInEXT PayloadB payload;
+        hitAttributeEXT vec2 baryCoord;
+
+        void main() {
+            payload.value = 2u;
+        }
+    )glsl";
+
+    pipeline.SetGlslRayGenShader(ray_gen);
+    pipeline.AddGlslMissShader(miss);
+    pipeline.AddGlslClosestHitShader(closest_hit);
+
+    pipeline.AddBinding(VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 0);
+    pipeline.CreateDescriptorSet();
+
+    vkt::as::BuildGeometryInfoKHR tlas(vkt::as::blueprint::BuildOnDeviceTopLevel(*m_device, *m_default_queue, m_command_buffer));
+    pipeline.GetDescriptorSet().WriteDescriptorAccelStruct(0, 1, &tlas.GetDstAS()->handle());
+    pipeline.GetDescriptorSet().UpdateDescriptorSets();
+
+    pipeline.Build();
+
+    m_command_buffer.Begin();
+    vk::CmdBindDescriptorSets(m_command_buffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline.GetPipelineLayout(), 0, 1,
+        &pipeline.GetDescriptorSet().set_, 0, nullptr);
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline);
+
+    vkt::rt::TraceRaysSbt sbt = pipeline.GetTraceRaysSbt();
+    vk::CmdTraceRaysKHR(m_command_buffer, &sbt.ray_gen_sbt, &sbt.miss_sbt, &sbt.hit_sbt, &sbt.callable_sbt, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_errorMonitor->SetDesiredError("VUID-RuntimeSpirv-OpTraceRayKHR-11855");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}
+
+TEST_F(NegativeGpuAVRayTracing, PayloadTypeMismatchCallableShader) {
+    TEST_DESCRIPTION("GPU-AV: mismatched callable data type between ray generation and callable shaders.");
+
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
+    AddRequiredExtensions(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::rayTracingPipeline);
+    AddRequiredFeature(vkt::Feature::accelerationStructure);
+    AddRequiredFeature(vkt::Feature::bufferDeviceAddress);
+
+    VkValidationFeaturesEXT validation_features = GetGpuAvValidationFeatures();
+    RETURN_IF_SKIP(InitGpuAvFrameworkForRayTracing());
+    RETURN_IF_SKIP(InitState());
+
+    vkt::rt::Pipeline pipeline(*this, m_device);
+
+    const char* ray_gen = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+
+        struct CallableA {
+            float value;
+        };
+        layout(location = 0) callableDataEXT CallableA cdata;
+
+        void main() {
+            executeCallableEXT(0, 0);
+        }
+    )glsl";
+
+    const char* callable = R"glsl(
+        #version 460
+        #extension GL_EXT_ray_tracing : require
+
+        struct CallableB {
+            uint value;
+        };
+        layout(location = 0) callableDataInEXT CallableB cdata;
+
+        void main() {
+            cdata.value = 1u;
+        }
+    )glsl";
+
+    pipeline.SetGlslRayGenShader(ray_gen);
+    pipeline.AddGlslCallableShader(callable);
+    pipeline.Build();
+
+    m_command_buffer.Begin();
+    vk::CmdBindPipeline(m_command_buffer, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, pipeline);
+
+    vkt::rt::TraceRaysSbt sbt = pipeline.GetTraceRaysSbt();
+    vk::CmdTraceRaysKHR(m_command_buffer, &sbt.ray_gen_sbt, &sbt.miss_sbt, &sbt.hit_sbt, &sbt.callable_sbt, 1, 1, 1);
+    m_command_buffer.End();
+
+    m_errorMonitor->SetDesiredError("UNASSIGNED-RuntimeSpirv-CallableData-TypeTagMismatch");
+    m_default_queue->SubmitAndWait(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+}

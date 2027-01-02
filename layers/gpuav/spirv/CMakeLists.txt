@@ -48,6 +48,8 @@ set(GPU_AV_SPIRV_SOURCES
     mesh_shading_pass.cpp
     log_error_pass.h
     log_error_pass.cpp
+    payload_type_pass.h
+    payload_type_pass.cpp
 
     # Framework
     access_path.h
