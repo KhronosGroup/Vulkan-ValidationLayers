@@ -1,7 +1,7 @@
-/* Copyright (c) 2015-2026 The Khronos Group Inc.
- * Copyright (c) 2015-2026 Valve Corporation
- * Copyright (c) 2015-2026 LunarG, Inc.
- * Copyright (C) 2015-2026 Google Inc.
+/* Copyright (c) 2015-2027 The Khronos Group Inc.
+ * Copyright (c) 2015-2027 Valve Corporation
+ * Copyright (c) 2015-2027 LunarG, Inc.
+ * Copyright (C) 2015-2027 Google Inc.
  * Copyright (c) 2025 Arm Limited.
  * Modifications Copyright (C) 2020-2024 Advanced Micro Devices, Inc. All rights reserved.
  *
@@ -1768,7 +1768,7 @@ bool CoreChecks::PreCallValidateCmdPipelineBarrier(
         if (skip) return true;  // Early return to avoid redundant errors from below calls
     } else {
         if (dependencyFlags & VK_DEPENDENCY_VIEW_LOCAL_BIT) {
-            skip =
+            skip |=
                 LogError("VUID-vkCmdPipelineBarrier-dependencyFlags-01186", objlist, error_obj.location.dot(Field::dependencyFlags),
                          "VK_DEPENDENCY_VIEW_LOCAL_BIT must not be set outside of a render pass instance.");
         }
@@ -2453,8 +2453,8 @@ bool CoreChecks::ValidateHostStage(const LogObjectList& objlist, const Location&
     bool skip = false;
     // src/dst queue families should be equal if HOST_BIT is used
     if (barrier.srcQueueFamilyIndex != barrier.dstQueueFamilyIndex) {
-        const bool is_sync2 = barrier_loc.structure == vvl::Struct::VkBufferMemoryBarrier2 ||
-                              barrier_loc.structure == vvl::Struct::VkImageMemoryBarrier2;
+        const bool is_sync2 = IsValueIn(barrier_loc.structure, {Struct::VkBufferMemoryBarrier2, Struct::VkImageMemoryBarrier2,
+                                                                Struct::VkMemoryRangeBarrierKHR});
         auto stage_field = vvl::Field::Empty;
         if (barrier.srcStageMask == VK_PIPELINE_STAGE_2_HOST_BIT) {
             stage_field = vvl::Field::srcStageMask;

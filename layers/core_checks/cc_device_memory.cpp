@@ -512,12 +512,13 @@ bool CoreChecks::PreCallValidateAllocateMemory(VkDevice device, const VkMemoryAl
         // https://gitlab.khronos.org/vulkan/vulkan/-/merge_requests/7073 This is a limit the Working Group feels should be alerted
         // to the user as if it was a VU. While some drivers should report VK_ERROR_OUT_OF_DEVICE_MEMORY, each platform has small
         // quirks to it and there is no way for us to test the drivers will return the correct VkError here.
-        LogError("UNASSIGNED-vkAllocateMemory-maxMemoryAllocationSize", device, allocate_info_loc.dot(Field::allocationSize),
-                 "(%" PRIu64 ") is larger than maxMemoryAllocationSize (%" PRIu64
-                 "). While this might work locally on your machine, there are many external factors each platform has that is used "
-                 "to determine this limit. You should receive VK_ERROR_OUT_OF_DEVICE_MEMORY from this call, but even if you do "
-                 "not, it is highly advised from all hardware vendors to not ignore this limit.",
-                 pAllocateInfo->allocationSize, phys_dev_props_core11.maxMemoryAllocationSize);
+        skip |= LogError(
+            "UNASSIGNED-vkAllocateMemory-maxMemoryAllocationSize", device, allocate_info_loc.dot(Field::allocationSize),
+            "(%" PRIu64 ") is larger than maxMemoryAllocationSize (%" PRIu64
+            "). While this might work locally on your machine, there are many external factors each platform has that is used "
+            "to determine this limit. You should receive VK_ERROR_OUT_OF_DEVICE_MEMORY from this call, but even if you do "
+            "not, it is highly advised from all hardware vendors to not ignore this limit.",
+            pAllocateInfo->allocationSize, phys_dev_props_core11.maxMemoryAllocationSize);
     }
 
     /* HasTileMemoryType requires that the index be valid */

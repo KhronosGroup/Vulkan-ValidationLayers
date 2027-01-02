@@ -2016,7 +2016,7 @@ bool CoreChecks::ValidateCmdCopyImage(VkCommandBuffer commandBuffer, VkImage src
         if (src_image_state->stencil_usage.has_value() && has_stencil_aspect &&
             ((src_image_state->stencil_usage.value() & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) == 0)) {
             vuid = is_2 ? "VUID-VkCopyImageInfo2-aspect-06664" : "VUID-vkCmdCopyImage-aspect-06664";
-            skip =
+            skip |=
                 LogError(vuid, src_objlist, src_image_loc, "(%s) was created with %s but requires VK_IMAGE_USAGE_TRANSFER_SRC_BIT.",
                          FormatHandle(src_image_state->Handle()).c_str(),
                          string_VkImageUsageFlags2KHR(src_image_state->stencil_usage.value()).c_str());

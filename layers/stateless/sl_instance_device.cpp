@@ -452,7 +452,7 @@ bool Instance::manual_PreCallValidateCreateDevice(VkPhysicalDevice physicalDevic
 
     if (const auto* robustness2_features =
             vku::FindStructInPNextChain<VkPhysicalDeviceRobustness2FeaturesKHR>(pCreateInfo->pNext)) {
-        if (features && robustness2_features->robustBufferAccess2 && !features->robustBufferAccess) {
+        if (robustness2_features->robustBufferAccess2 && (!features || !features->robustBufferAccess)) {
             skip |= LogError("VUID-VkPhysicalDeviceRobustness2FeaturesKHR-robustBufferAccess2-04000", physicalDevice,
                              error_obj.location, "If robustBufferAccess2 is enabled then robustBufferAccess must be enabled.");
         }
