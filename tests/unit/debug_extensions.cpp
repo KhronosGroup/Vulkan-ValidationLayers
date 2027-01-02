@@ -520,6 +520,29 @@ TEST_F(NegativeDebugExtensions, DebugLabelSecondaryCommandBuffer) {
     vk::CmdEndDebugUtilsLabelEXT(cb);
     m_errorMonitor->VerifyFound();
     cb.End();
+
+    {
+        // unclosed label is reported when ending the command buffer.
+        VkDebugUtilsLabelEXT label = vku::InitStructHelper();
+        label.pLabelName = "test";
+
+        cb.Begin();
+        vk::CmdBeginDebugUtilsLabelEXT(cb, &label);
+        m_errorMonitor->SetDesiredError("VUID-vkEndCommandBuffer-commandBuffer-01815");
+        vk::EndCommandBuffer(cb);
+        m_errorMonitor->VerifyFound();
+    }
+
+    {
+        VkDebugUtilsLabelEXT label = vku::InitStructHelper();
+        label.pLabelName = "test";
+
+        m_errorMonitor->ExpectSuccess();
+        cb.Begin();
+        vk::CmdBeginDebugUtilsLabelEXT(cb, &label);
+        vk::CmdEndDebugUtilsLabelEXT(cb);
+        cb.End();
+    }
 }
 
 TEST_F(NegativeDebugExtensions, SwapchainImagesDebugMarker) {
