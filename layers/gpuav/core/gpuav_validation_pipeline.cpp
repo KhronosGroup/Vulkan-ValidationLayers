@@ -389,7 +389,7 @@ bool BindComputePipeline(Validator* gpuav, const vvl::CommandBuffer& cb_state, V
 
 }  // namespace internal
 
-void RestorablePipelineState::Create(CommandBufferSubState& cb_state, VkPipelineBindPoint bind_point) {
+void RestorablePipelineState::Create(CommandBufferSubState& cb_state, VkPipelineBindPoint bind_point, bool end_rendering) {
     pipeline_bind_point_ = bind_point;
     const vvl::BindPoint vvl_bind_point = ConvertToVvlBindPoint(bind_point);
 
@@ -436,23 +436,25 @@ void RestorablePipelineState::Create(CommandBufferSubState& cb_state, VkPipeline
     }
 
     // Do not handle cb_state.active_render_pass->use_dynamic_rendering_inherited for now
-    if (bind_point == VK_PIPELINE_BIND_POINT_GRAPHICS && cb_state.base.active_render_pass &&
-        cb_state.base.active_render_pass->use_dynamic_rendering) {
-        rendering_info_ = &cb_state.base.active_render_pass->dynamic_rendering_begin_rendering_info;
-        DispatchCmdEndRendering(cb_state.VkHandle());
+    if (end_rendering && cb_state.base.active_render_pass && cb_state.base.active_render_pass->use_dynamic_rendering) {
+        rendering_info_.emplace(cb_state.base.active_render_pass->dynamic_rendering_begin_rendering_info);
+        // Restarting the render pass must not clear the attachments again
+        for (uint32_t i = 0; i < rendering_info_->colorAttachmentCount; i++) {
+            rendering_info_->pColorAttachments[i].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        }
+        if (rendering_info_->pDepthAttachment) {
+            rendering_info_->pDepthAttachment->loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        }
+        if (rendering_info_->pStencilAttachment) {
+            rendering_info_->pStencilAttachment->loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        }
 
-        VkRenderingInfo rendering_info = vku::InitStructHelper();
-        rendering_info.renderArea = {{0, 0}, {1, 1}};
-        rendering_info.layerCount = 1;
-        rendering_info.viewMask = 0;
-        rendering_info.colorAttachmentCount = 0;
-        DispatchCmdBeginRendering(cb_state.VkHandle(), &rendering_info);
+        DispatchCmdEndRendering(cb_state.VkHandle());
     }
 }
 
 void RestorablePipelineState::Restore() const {
     if (rendering_info_) {
-        DispatchCmdEndRendering(cb_state_.VkHandle());
         DispatchCmdBeginRendering(cb_state_.VkHandle(), rendering_info_->ptr());
     }
 
