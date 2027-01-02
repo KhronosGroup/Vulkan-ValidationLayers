@@ -661,13 +661,13 @@ void FreeDispatchInstance(void* key) {
 }
 
 static DispatchDevice* GetDeviceFromKey(void* key) {
-    DispatchDevice* last_device = last_used_device.load();
-    if (last_device && GetDispatchKey(last_device->device) == key) {
+    ReadLockGuard lock(device_mutex);
+    DispatchDevice* last_device = last_used_device.load(std::memory_order_relaxed);
+    if (last_device && last_device->dispatch_key == key) {
         return last_device;
     }
-    ReadLockGuard lock(device_mutex);
     last_device = device_data[key].get();
-    last_used_device.store(last_device);
+    last_used_device.store(last_device, std::memory_order_relaxed);
     if (!last_device) {
         // It would be better to provide a location where this happened, but this is the single location where we can detect this,
         // so having it here makes sure we don't miss a spot.
@@ -696,13 +696,14 @@ DispatchDevice* GetDispatchDevice(VkExternalComputeQueueNV queue) { return GetDe
 
 void SetDispatchDevice(VkDevice device, std::unique_ptr<DispatchDevice>&& data) {
     void* key = GetDispatchKey(device);
+    data->dispatch_key = key;
     WriteLockGuard lock(device_mutex);
     device_data[key] = std::move(data);
 }
 
 void FreeDispatchDevice(void* key) {
-    last_used_device.store(nullptr);
     WriteLockGuard lock(device_mutex);
+    last_used_device.store(nullptr, std::memory_order_relaxed);
     device_data.erase(key);
 }
 
