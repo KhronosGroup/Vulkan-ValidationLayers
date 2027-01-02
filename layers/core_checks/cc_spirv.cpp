@@ -1501,6 +1501,11 @@ void CoreChecks::PreCallRecordCreateShaderModule(VkDevice device, const VkShader
                                                  const RecordObject& record_obj, chassis::CreateShaderModule& chassis_state) {
     // Normally would validate in PreCallValidate, but need a non-const function to update chassis_state
     // This is on the stack, we don't have to worry about threading hazards and this could be moved and used const_cast
+    if (!chassis_state.module_state.get()) {
+        // module_state can be null if the module is very badly formed, e.g. if pCode was null.
+        chassis_state.skip = true;
+        return;
+    }
     chassis_state.skip |=
         ValidateSpirvValMessage(*chassis_state.module_state, record_obj.location.dot(Field::pCreateInfo).dot(Field::pCode));
     chassis_state.skip |=
