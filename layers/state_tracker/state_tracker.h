@@ -734,6 +734,11 @@ class DeviceState : public vvl::BaseDevice {
         const RecordObject& record_obj) override;
 #endif  // VK_USE_PLATFORM_FUCHSIA
 
+#ifdef VK_USE_PLATFORM_METAL_EXT
+    void PostCallRecordExportMetalObjectsEXT(VkDevice device, VkExportMetalObjectsInfoEXT* pMetalObjectsInfo,
+                                             const RecordObject& record_obj) override;
+#endif  // VK_USE_PLATFORM_METAL_EXT
+
     void PreCallRecordSignalSemaphoreKHR(VkDevice device, const VkSemaphoreSignalInfo* pSignalInfo,
                                          const RecordObject& record_obj) override;
     void PreCallRecordSignalSemaphore(VkDevice device, const VkSemaphoreSignalInfo* pSignalInfo,

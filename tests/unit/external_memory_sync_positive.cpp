@@ -471,6 +471,68 @@ TEST_F(PositiveExternalMemorySync, ExportMetalObjects) {
         ASSERT_TRUE(eventInfo.mtlSharedEvent != nullptr);
     }
 }
+
+TEST_F(PositiveExternalMemorySync, ExportMetalSharedEventTimelineSemaphore) {
+    TEST_DESCRIPTION("Exporting or importing a Metal MTLSharedEvent marks a timeline semaphore as external");
+
+    SetTargetApiVersion(VK_API_VERSION_1_2);
+    AddRequiredExtensions(VK_EXT_METAL_OBJECTS_EXTENSION_NAME);
+    AddRequiredFeature(vkt::Feature::timelineSemaphore);
+    RETURN_IF_SKIP(Init());
+
+    VkExportMetalObjectCreateInfoEXT export_event_ci = vku::InitStructHelper();
+    export_event_ci.exportObjectType = VK_EXPORT_METAL_OBJECT_TYPE_METAL_SHARED_EVENT_BIT_EXT;
+    VkSemaphoreTypeCreateInfo timeline_ci = vku::InitStructHelper(&export_event_ci);
+    timeline_ci.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    timeline_ci.initialValue = 0;
+    VkSemaphoreCreateInfo semaphore_ci = vku::InitStructHelper(&timeline_ci);
+    vkt::Semaphore export_semaphore(*m_device, semaphore_ci);
+
+    VkExportMetalSharedEventInfoEXT export_shared_event = vku::InitStructHelper();
+    export_shared_event.semaphore = export_semaphore;
+    VkExportMetalObjectsInfoEXT objects_info = vku::InitStructHelper(&export_shared_event);
+    vk::ExportMetalObjectsEXT(device(), &objects_info);
+    ASSERT_TRUE(export_shared_event.mtlSharedEvent != nullptr);
+
+    VkImportMetalSharedEventInfoEXT import_event_ci = vku::InitStructHelper();
+    import_event_ci.mtlSharedEvent = export_shared_event.mtlSharedEvent;
+    VkSemaphoreTypeCreateInfo import_timeline_ci = vku::InitStructHelper(&import_event_ci);
+    import_timeline_ci.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    import_timeline_ci.initialValue = 0;
+    VkSemaphoreCreateInfo import_semaphore_ci = vku::InitStructHelper(&import_timeline_ci);
+    vkt::Semaphore import_semaphore(*m_device, import_semaphore_ci);
+
+    vkt::Semaphore binary_sem(*m_device);
+    auto submit_timeline_wait_binary_signal = [&](VkSemaphore timeline_sem, uint64_t wait_value) {
+        const uint64_t signal_zero = 0;
+        VkTimelineSemaphoreSubmitInfo timeline_submit = vku::InitStructHelper();
+        timeline_submit.waitSemaphoreValueCount = 1;
+        timeline_submit.pWaitSemaphoreValues = &wait_value;
+        timeline_submit.signalSemaphoreValueCount = 1;
+        timeline_submit.pSignalSemaphoreValues = &signal_zero;
+        const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+        VkSubmitInfo submit_info = vku::InitStructHelper(&timeline_submit);
+        submit_info.waitSemaphoreCount = 1;
+        submit_info.pWaitSemaphores = &timeline_sem;
+        submit_info.pWaitDstStageMask = &wait_stage;
+        submit_info.signalSemaphoreCount = 1;
+        submit_info.pSignalSemaphores = &binary_sem.handle();
+        vk::QueueSubmit(m_default_queue->handle(), 1, &submit_info, VK_NULL_HANDLE);
+    };
+
+    // Waiting on a Metal-exported timeline semaphore whose signal comes externally (Metal queue or
+    // imported alias) must not trigger VUID-vkQueueSubmit-pWaitSemaphores-03238 on a dependent binary wait.
+    submit_timeline_wait_binary_signal(export_semaphore, 1);
+    m_default_queue->Submit(vkt::no_cmd, vkt::Wait(binary_sem));
+    import_semaphore.Signal(1);
+    m_default_queue->Wait();
+
+    // Same for a timeline semaphore created via VkImportMetalSharedEventInfoEXT.
+    submit_timeline_wait_binary_signal(import_semaphore, 2);
+    m_default_queue->Submit(vkt::no_cmd, vkt::Wait(binary_sem));
+    export_semaphore.Signal(2);
+    m_default_queue->Wait();
+}
 #endif  // VK_USE_PLATFORM_METAL_EXT
 
 #ifdef VK_USE_PLATFORM_WIN32_KHR

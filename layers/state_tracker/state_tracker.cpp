@@ -4325,6 +4325,24 @@ void DeviceState::PostCallRecordGetSemaphoreZirconHandleFUCHSIA(VkDevice device,
 }
 #endif  // VK_USE_PLATFORM_FUCHSIA
 
+#ifdef VK_USE_PLATFORM_METAL_EXT
+void DeviceState::PostCallRecordExportMetalObjectsEXT(VkDevice device, VkExportMetalObjectsInfoEXT* pMetalObjectsInfo,
+                                                      const RecordObject& record_obj) {
+    if (!pMetalObjectsInfo) {
+        return;
+    }
+    auto* shared_event_info = vku::FindStructInPNextChain<VkExportMetalSharedEventInfoEXT>(pMetalObjectsInfo->pNext);
+    while (shared_event_info) {
+        if (shared_event_info->semaphore != VK_NULL_HANDLE) {
+            if (auto semaphore_state = Get<vvl::Semaphore>(shared_event_info->semaphore)) {
+                semaphore_state->ExportMetalSharedEvent();
+            }
+        }
+        shared_event_info = vku::FindStructInPNextChain<VkExportMetalSharedEventInfoEXT>(shared_event_info->pNext);
+    }
+}
+#endif  // VK_USE_PLATFORM_METAL_EXT
+
 void DeviceState::PostCallRecordGetSemaphoreFdKHR(VkDevice device, const VkSemaphoreGetFdInfoKHR* pGetFdInfo, int* pFd,
                                                   const RecordObject& record_obj) {
     if (record_obj.result != VK_SUCCESS) {

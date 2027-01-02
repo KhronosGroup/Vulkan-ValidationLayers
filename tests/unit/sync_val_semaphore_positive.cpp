@@ -796,6 +796,47 @@ TEST_F(PositiveSyncValTimelineSemaphore, ExternalBinarySemaphoreWaitAfterSignal)
 
 #endif  // VK_USE_PLATFORM_WIN32_KHR
 
+#ifdef VK_USE_PLATFORM_METAL_EXT
+TEST_F(PositiveSyncValTimelineSemaphore, ExportMetalSharedEventWaitBeforeSignal) {
+    TEST_DESCRIPTION("SyncVal treats Metal-exported and Metal-imported timeline semaphores as external");
+    AddRequiredExtensions(VK_EXT_METAL_OBJECTS_EXTENSION_NAME);
+    RETURN_IF_SKIP(InitTimelineSemaphore());
+
+    VkExportMetalObjectCreateInfoEXT export_event_ci = vku::InitStructHelper();
+    export_event_ci.exportObjectType = VK_EXPORT_METAL_OBJECT_TYPE_METAL_SHARED_EVENT_BIT_EXT;
+    VkSemaphoreTypeCreateInfo timeline_ci = vku::InitStructHelper(&export_event_ci);
+    timeline_ci.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    timeline_ci.initialValue = 0;
+    VkSemaphoreCreateInfo semaphore_ci = vku::InitStructHelper(&timeline_ci);
+    vkt::Semaphore export_semaphore(*m_device, semaphore_ci);
+
+    VkExportMetalSharedEventInfoEXT export_shared_event = vku::InitStructHelper();
+    export_shared_event.semaphore = export_semaphore;
+    VkExportMetalObjectsInfoEXT objects_info = vku::InitStructHelper(&export_shared_event);
+    vk::ExportMetalObjectsEXT(device(), &objects_info);
+    ASSERT_TRUE(export_shared_event.mtlSharedEvent != nullptr);
+
+    VkImportMetalSharedEventInfoEXT import_event_ci = vku::InitStructHelper();
+    import_event_ci.mtlSharedEvent = export_shared_event.mtlSharedEvent;
+    VkSemaphoreTypeCreateInfo import_timeline_ci = vku::InitStructHelper(&import_event_ci);
+    import_timeline_ci.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    import_timeline_ci.initialValue = 0;
+    VkSemaphoreCreateInfo import_semaphore_ci = vku::InitStructHelper(&import_timeline_ci);
+    vkt::Semaphore import_semaphore(*m_device, import_semaphore_ci);
+
+    vkt::Semaphore binary_sem(*m_device);
+    m_default_queue->Submit2(vkt::no_cmd, vkt::TimelineWait(export_semaphore, 1), vkt::Signal(binary_sem));
+    m_default_queue->Submit2(vkt::no_cmd, vkt::Wait(binary_sem));
+    import_semaphore.Signal(1);
+    m_default_queue->Wait();
+
+    m_default_queue->Submit2(vkt::no_cmd, vkt::TimelineWait(import_semaphore, 2), vkt::Signal(binary_sem));
+    m_default_queue->Submit2(vkt::no_cmd, vkt::Wait(binary_sem));
+    export_semaphore.Signal(2);
+    m_default_queue->Wait();
+}
+#endif  // VK_USE_PLATFORM_METAL_EXT
+
 TEST_F(PositiveSyncValTimelineSemaphore, QueueWaitIdleRemovesSignals) {
     TEST_DESCRIPTION("Test for manual inspection of registered signals (VK_SYNCVAL_SHOW_STATS can be used)");
     RETURN_IF_SKIP(InitTimelineSemaphore());
