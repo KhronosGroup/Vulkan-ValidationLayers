@@ -432,3 +432,49 @@ TEST_F(NegativeSyncValTimelineSemaphore, RepeatedHostWaitDoesNotSyncLargerSignal
     m_errorMonitor->VerifyFound();
     m_device->Wait();
 }
+
+#ifdef VK_USE_PLATFORM_METAL_EXT
+TEST_F(NegativeSyncValTimelineSemaphore, ExportMetalSharedEventDoesNotBlockValidation) {
+    TEST_DESCRIPTION("Waiting on a Metal-exported timeline semaphore must not stall SyncVal queue validation");
+    AddRequiredExtensions(VK_EXT_METAL_OBJECTS_EXTENSION_NAME);
+    RETURN_IF_SKIP(InitTimelineSemaphore());
+
+    VkExportMetalObjectCreateInfoEXT export_event_ci = vku::InitStructHelper();
+    export_event_ci.exportObjectType = VK_EXPORT_METAL_OBJECT_TYPE_METAL_SHARED_EVENT_BIT_EXT;
+    VkSemaphoreTypeCreateInfo timeline_ci = vku::InitStructHelper(&export_event_ci);
+    timeline_ci.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    timeline_ci.initialValue = 0;
+    VkSemaphoreCreateInfo semaphore_ci = vku::InitStructHelper(&timeline_ci);
+    vkt::Semaphore export_semaphore(*m_device, semaphore_ci);
+
+    VkExportMetalSharedEventInfoEXT export_shared_event = vku::InitStructHelper();
+    export_shared_event.semaphore = export_semaphore;
+    VkExportMetalObjectsInfoEXT objects_info = vku::InitStructHelper(&export_shared_event);
+    vk::ExportMetalObjectsEXT(device(), &objects_info);
+    ASSERT_TRUE(export_shared_event.mtlSharedEvent != nullptr);
+
+    VkImportMetalSharedEventInfoEXT import_event_ci = vku::InitStructHelper();
+    import_event_ci.mtlSharedEvent = export_shared_event.mtlSharedEvent;
+    VkSemaphoreTypeCreateInfo import_timeline_ci = vku::InitStructHelper(&import_event_ci);
+    import_timeline_ci.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+    import_timeline_ci.initialValue = 0;
+    VkSemaphoreCreateInfo import_semaphore_ci = vku::InitStructHelper(&import_timeline_ci);
+    vkt::Semaphore import_semaphore(*m_device, import_semaphore_ci);
+
+    vkt::Buffer buffer(*m_device, 256, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    m_command_buffer.Begin(VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT);
+    vk::CmdFillBuffer(m_command_buffer, buffer, 0, 256, 1);
+    m_command_buffer.End();
+
+    // Without external-scope tracking, this submit stays parked in UnresolvedBatches and
+    // hides the subsequent write-after-write hazard on the same queue.
+    m_default_queue->Submit2(m_command_buffer, vkt::TimelineWait(export_semaphore, 1));
+
+    m_errorMonitor->SetDesiredError("SYNC-HAZARD-WRITE-AFTER-WRITE");
+    m_default_queue->Submit2(m_command_buffer);
+    m_errorMonitor->VerifyFound();
+
+    import_semaphore.Signal(1);
+    m_device->Wait();
+}
+#endif  // VK_USE_PLATFORM_METAL_EXT

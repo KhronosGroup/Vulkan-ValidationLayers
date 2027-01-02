@@ -144,6 +144,9 @@ class Semaphore : public RefcountedStateObject {
 
     void Import(VkExternalSemaphoreHandleTypeFlagBits handle_type, VkSemaphoreImportFlags flags);
     void Export(VkExternalSemaphoreHandleTypeFlagBits handle_type);
+#ifdef VK_USE_PLATFORM_METAL_EXT
+    void ExportMetalSharedEvent();
+#endif  // VK_USE_PLATFORM_METAL_EXT
     std::optional<VkExternalSemaphoreHandleTypeFlagBits> ImportedHandleType() const;
 
     const VkSemaphoreType type;

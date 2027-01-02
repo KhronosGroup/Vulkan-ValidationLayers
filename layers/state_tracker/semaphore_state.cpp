@@ -34,6 +34,10 @@ static bool GetMetalExport(const VkSemaphoreCreateInfo* info) {
     }
     return false;
 }
+
+static bool HasMetalImport(const VkSemaphoreCreateInfo* info) {
+    return vku::FindStructInPNextChain<VkImportMetalSharedEventInfoEXT>(info->pNext) != nullptr;
+}
 #endif  // VK_USE_PLATFORM_METAL_EXT
 
 static bool CanSignalBinarySemaphoreAfterOperation(vvl::Semaphore::OpType op_type) {
@@ -63,6 +67,9 @@ vvl::Semaphore::Semaphore(DeviceState& device, VkSemaphore handle, const VkSemap
       metal_semaphore_export(GetMetalExport(pCreateInfo)),
 #endif  // VK_USE_PLATFORM_METAL_EXT
       device_(device),
+#ifdef VK_USE_PLATFORM_METAL_EXT
+      scope_(HasMetalImport(pCreateInfo) ? kExternalPermanent : kInternal),
+#endif  // VK_USE_PLATFORM_METAL_EXT
       current_payload_(type_create_info ? type_create_info->initialValue : 0),
       next_binary_payload_(current_payload_ + 1),
       completed_op_(type == VK_SEMAPHORE_TYPE_TIMELINE ? kSignal : kNone),
@@ -655,6 +662,15 @@ void vvl::Semaphore::Export(VkExternalSemaphoreHandleTypeFlagBits handle_type) {
         }
     }
 }
+
+#ifdef VK_USE_PLATFORM_METAL_EXT
+void vvl::Semaphore::ExportMetalSharedEvent() {
+    // Exporting a Metal MTLSharedEvent shares the underlying synchronization payload externally
+    // with reference semantics; Vulkan can no longer observe all signals/waits on this semaphore.
+    auto guard = WriteLock();
+    scope_ = kExternalPermanent;
+}
+#endif  // VK_USE_PLATFORM_METAL_EXT
 
 std::optional<VkExternalSemaphoreHandleTypeFlagBits> vvl::Semaphore::ImportedHandleType() const {
     auto guard = ReadLock();
